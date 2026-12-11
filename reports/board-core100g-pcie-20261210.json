@@ -1,0 +1,158 @@
+{
+  "stage": "B3",
+  "title": "Single-Port 100GbE Universal Base Shell + PCIe Gen3 x8 XDMA AXI-Stream Dual-Egress (AF000010)",
+  "date": "2026-12-10",
+  "host": "Ubuntu 81 (10.204.14.125)",
+  "device": "xcku5p-ffvb676-1-i",
+  "vivado": "2025.1",
+  "usr_access": "0xAF000010",
+  "status": {
+    "SIM": "PASS",
+    "SYNTH": "PASS",
+    "ROUTED": "PASS",
+    "BOARD_VIO_AND_100GBE_DUAL_EGRESS": "PASS",
+    "HOST_PCIE_ENUMERATION_AND_XDMA_DMA": "PASS"
+  },
+  "driver_provenance": {
+    "source_url": "https://github.com/Xilinx/dma_ip_drivers.git",
+    "commit": "a918c5196a09f95756af244a607d543d9dce5bfb",
+    "module": "/home/dingjl/apertureforge/build/xdma-driver-20261210/dma_ip_drivers/XDMA/linux-kernel/xdma/xdma.ko",
+    "version": "2025.2.0",
+    "kernel_release": "6.14.0-29-generic",
+    "approved_by_user": true
+  },
+  "sim": {
+    "build_dir": "/home/dingjl/apertureforge/build/cx-core100g-pcie-sim-20261210-02",
+    "testbench": "sim/tb_af_core100g_pcie_bridge.sv",
+    "dut": "rtl/af_core100g_pcie_bridge.sv",
+    "result": "AF_CORE100G_PCIE_BRIDGE_SIM_PASS pkts=5 beats=332 err=0",
+    "clock_domains": "322.266 MHz (512-bit) -> 250.000 MHz (256-bit) via xpm_fifo_axis independent_clock"
+  },
+  "routed": {
+    "build_dir": "/home/dingjl/apertureforge/build/cx-core100g-pcie-20261210-03",
+    "top": "af_board_core100g_pcie",
+    "bitstream": "af_board_core100g_pcie.bit",
+    "ltx": "af_board_core100g_pcie.ltx",
+    "unusedpin": "Pullnone",
+    "timing": {
+      "wns_ns": 0.033,
+      "tns_ns": 0.0,
+      "tns_failing": 0,
+      "tns_total": 113971,
+      "whs_ns": 0.010,
+      "ths_ns": 0.0,
+      "ths_failing": 0,
+      "ths_total": 113259,
+      "wpws_ns": 0.0,
+      "tpws_ns": 0.0,
+      "tpws_failing": 0,
+      "tpws_total": 48164
+    },
+    "utilization": {
+      "clb_luts": 29735,
+      "clb_luts_pct": 13.71,
+      "clb_registers": 44126,
+      "clb_registers_pct": 10.17,
+      "bram_tiles": 69,
+      "bram_tiles_pct": 14.38,
+      "uram": 0,
+      "dsp": 0,
+      "cmace4": 1,
+      "pcie40e4": 1,
+      "gtye4_channel": 12,
+      "ibufds_gte4": 2,
+      "blackboxes": 0,
+      "severe_drc": 0
+    }
+  },
+  "board": {
+    "build_dirs": [
+      "/home/dingjl/apertureforge/build/cx-core100g-pcie-board-20261210-01",
+      "/home/dingjl/apertureforge/build/cx-core100g-pcie-dma-20261210-01"
+    ],
+    "programming_mode": "volatile SRAM only (preserved across warm reboot; no Flash write, no Si5338 NVM write)",
+    "pcie_enumeration": {
+      "bdf": "0000:b1:00.0",
+      "vendor_device": "10ee:9038",
+      "subsystem": "10ee:0007",
+      "current_link_speed": "8.0 GT/s PCIe",
+      "current_link_width": 8,
+      "bar0": "0xe6600000-0xe660ffff (64 KB)",
+      "msi_enable": 1,
+      "char_devices": ["/dev/xdma0_h2c_0", "/dev/xdma0_c2h_0", "/dev/xdma0_control"]
+    },
+    "simultaneous_clocks_mhz": {
+      "qsfp0_refclk": 161.133,
+      "cmac_txusrclk2": 322.265,
+      "pcie_axi_aclk": 250.000
+    },
+    "egress_a_100gbe_dynamic_echo": {
+      "ports_tested": [51001, 52002, 40001],
+      "sent": 110,
+      "ok": 110,
+      "miss": 0,
+      "mismatch": 0,
+      "min_rtt_us": 15.58,
+      "vio_seq_gap": 1,
+      "vio_seq_ooo": 1,
+      "vio_bad_fcs": 0,
+      "vio_rsfec_corr": 0,
+      "vio_rsfec_uncorr": 0
+    },
+    "pcie_h2c_c2h_loopback": {
+      "vio_cmd": "0x818C00",
+      "integrity_64mb": {
+        "tx_bytes": 67108864,
+        "rx_bytes": 67108864,
+        "byte_errors": 0,
+        "elapsed_s": 0.0232,
+        "unidir_GB_s": 2.890,
+        "status": "PASS"
+      },
+      "sustained_2048mb": {
+        "chunk_kb": 4096,
+        "chunks": 512,
+        "tx_bytes": 2147483648,
+        "rx_bytes": 2147483648,
+        "elapsed_s": 0.5643,
+        "unidir_GB_s": 3.805,
+        "unidir_Gb_s": 30.443,
+        "bidir_GB_s": 7.611,
+        "status": "PASS"
+      }
+    },
+    "end_to_end_100gbe_to_pcie_c2h": {
+      "vio_cmd": "0x618C00",
+      "profile_1472b": {
+        "sent": 1000,
+        "rx_pkts": 1000,
+        "rx_bytes": 1472000,
+        "len_err": 0,
+        "seq_err": 0,
+        "pay_err": 0,
+        "status": "PASS"
+      },
+      "profile_8972b_jumbo": {
+        "sent": 2000,
+        "rx_pkts": 2000,
+        "rx_bytes": 17944000,
+        "len_err": 0,
+        "seq_err": 0,
+        "pay_err": 0,
+        "status": "PASS"
+      },
+      "vio_totals": {
+        "uok": 3000,
+        "br_in": 3000,
+        "br_out_delta": 3000,
+        "br_drop": 0,
+        "fifo_peak": 141,
+        "bad_fcs": 0,
+        "rsfec_corr": 0,
+        "rsfec_uncorr": 0
+      },
+      "engineering_note": "Single-descriptor blocking read() on /dev/xdma0_c2h_0 has ~10-15 us syscall turnaround per packet; unpaced Jumbo burst without super-frame batching overflows 32 KB FIFO in drop-on-full mode. For sustained multi-GB/s 100GbE->PCIe capture, batch packets into 256 KB-4 MB DMA super-frames or use async multi-descriptor C2H rings."
+    },
+    "final_sram_state": "AF000010 active in KU5P volatile SRAM, vio_cmd=0x018C00 (100GbE External Dynamic Echo + ARP + RS-FEC ON, PCIe Gen3 x8 0000:b1:00.0 enumerated & xdma.ko loaded)"
+  }
+}

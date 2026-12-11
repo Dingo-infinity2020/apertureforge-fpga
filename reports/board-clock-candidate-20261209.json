@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "observed_utc": "2026-12-09T04:15:13.907548+00:00",
+  "candidate": "/home/dingjl/apertureforge/build/cx-board-clock-20261209-03",
+  "status": "READY_FOR_USER_APPROVAL",
+  "tool": "Vivado 2025.1",
+  "part": "xcku5p-ffvb676-1-i",
+  "identity": "AF000001",
+  "pins": [
+    {
+      "name": "SYS_CLK",
+      "package_pin": "AB21",
+      "iostandard": "LVCMOS18",
+      "direction": "INPUT"
+    }
+  ],
+  "unused_pins": "Pullnone",
+  "external_outputs": 0,
+  "routed": {
+    "wns_ns": 7.008,
+    "whs_ns": 0.018,
+    "wpws_ns": 4.427,
+    "route_errors": 0,
+    "severe_drc_rows": [],
+    "drc_warnings": "3 debug-hub LUT equation warnings; 1 no-routable-loads warning"
+  },
+  "source_match": true,
+  "input_checkpoint_verified": true,
+  "artifacts": [
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-20261209-03/af_board_clock.bit",
+      "sha256": "b9fcf84e9623df664415a43b98580bdbfe2160749dc0dc3f605855b30e6e06d7"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-20261209-03/af_board_clock.ltx",
+      "sha256": "48171fd31fd2b62474d952880a6fb392b933c384ff9b0de6697b936fbab92273"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-20261209-03/source_snapshot.json",
+      "sha256": "39796b84c0278b9214e9ebd6a96b9ab97e40393a296f1878b5eb1eaf21402eaa"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-20261209-03/input_checkpoint.json",
+      "sha256": "e3297d08ec0fd0ae9712ae942e2b145180e04729a2614e751a248677cd6de3be"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-20261209-03/reports/design_properties.txt",
+      "sha256": "5af1e07ac1da43c91cd7fda8647962f8f3958a5cec8e6b1e5241cc55b298a0a2"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-20261209-03/reports/utilization.rpt",
+      "sha256": "c591d3e1fb1d7f24886bf16c56bb83df07988b6bcd3a9b1c1f1dd54207077b84"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-20261209-03/reports/timing.rpt",
+      "sha256": "7b10160bfb193444b78dcdd3b0c22896a3909c186044313119d0dd23a670818b"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-20261209-03/reports/route.rpt",
+      "sha256": "c6afb3dbcb8432473e707569ef802bf43e8468c6767f7813268596e4be8609e4"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-20261209-03/reports/drc.rpt",
+      "sha256": "037f7d21c93da1286c6d7782aae9f873c7fd9dcba9ebf0b4c1558570c6a5b1e5"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-20261209-03/vivado.stdout.txt",
+      "sha256": "69a7fa520160e61fd4c02b68a8db3b7f457956c191eb530430cdbd2ed9bcb879"
+    }
+  ],
+  "programming": {
+    "performed": false,
+    "flash_write": false,
+    "approval_required": true,
+    "effect": "Replace currently unknown SRAM configuration with clock observer; Flash stays untouched"
+  },
+  "limits": [
+    "No board clock measurement until actual approved download and VIO samples",
+    "No 100G, GT, PCIe, DDR, Si5338 configuration or NIC driver actions",
+    "Original SRAM image unidentified; exact rollback file not established"
+  ],
+  "history": [
+    {
+      "build": "cx-board-clock-20261209-01",
+      "status": "ROUTED_BIT_CREATED_NOT_PROGRAMMED",
+      "note": "Parent logic/route; superseded by explicit unused-pin configuration in 03"
+    },
+    {
+      "build": "cx-board-clock-20261209-02",
+      "status": "STOPPED_BY_DESIGN_NAME_GUARD",
+      "note": "Checkpoint NAME differs from top; corrected to inspect TOP in new directory 03"
+    }
+  ]
+}

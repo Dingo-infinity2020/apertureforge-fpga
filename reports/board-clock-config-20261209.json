@@ -1,0 +1,136 @@
+{
+  "status": "BOARD_CLK0_NOMINAL_RATIO_PASS",
+  "firmware": "AF000004",
+  "ram_config_applied": true,
+  "fpga_sram_downloads": 1,
+  "si5338_nvm_written": false,
+  "flash_written": false,
+  "transactions": 1041,
+  "i2c_errors": 0,
+  "last_registers": {
+    "255": 0,
+    "218": 8,
+    "230": 0
+  },
+  "initial": {
+    "status": "CLK0_OUTSIDE_NOMINAL_RATIO",
+    "targetHz": 161132812.5,
+    "targetCounts": 1007080.078125,
+    "tolerancePpm": 100,
+    "samples": 30,
+    "badWindows": 1,
+    "minCounts": 50,
+    "maxCounts": 1007081,
+    "scope": "Frequency relative to nominal SYS_CLK; GT lock and jitter not measured"
+  },
+  "steady_state": {
+    "status": "CLK0_NOMINAL_RATIO_PASS",
+    "targetHz": 161132812.5,
+    "targetCounts": 1007080.078125,
+    "tolerancePpm": 100,
+    "samples": 30,
+    "badWindows": 0,
+    "minCounts": 1007080,
+    "maxCounts": 1007081,
+    "scope": "Frequency relative to nominal SYS_CLK; GT lock and jitter not measured"
+  },
+  "steady_counts": [
+    {
+      "pin_index": 0,
+      "minimum": 1007080,
+      "maximum": 1007081
+    },
+    {
+      "pin_index": 1,
+      "minimum": 1007080,
+      "maximum": 1007081
+    },
+    {
+      "pin_index": 2,
+      "minimum": 625000,
+      "maximum": 625001
+    }
+  ],
+  "gt": "NOT_RUN",
+  "synth_and_routed": {
+    "wns_ns": 0.943,
+    "whs_ns": 0.006,
+    "lut": 1765,
+    "ff": 3161,
+    "severe_drc": 0
+  },
+  "artifacts": [
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-config-20261209-01/source_snapshot.json",
+      "sha256": "4ecccdca7f566c27790275ba837ad3e4a3ccdbdbeac41896989f07b40fb4cf33"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-config-20261209-01/reports/timing.rpt",
+      "sha256": "ebfe63a41a14305346f8bb4fcb3a7c46986b9d4060d0e3acd4358f78a4eb0a3b"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-config-20261209-01/reports/drc.rpt",
+      "sha256": "2877bf6800f7e241e8a31c7b460480aa3bb496ca05f3ad108c296c59bed42f66"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-config-20261209-01/af_board_clock_config.bit",
+      "sha256": "c2c881802e3f9c34ecc48743a567357bb548c547d52a742413033d49aa79afb1"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-config-20261209-01/af_board_clock_config.ltx",
+      "sha256": "79ac2dd36b16d59b68e6e694f156d46976c6fbd84de14994b851ca3a076250c7"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-config-sim-20261209-01/source_snapshot.json",
+      "sha256": "a98559b13e1bec19c5821efb7600f42bd3927231d74304c8582cd5589c56f21d"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-config-sim-20261209-01/sim-readonly.txt",
+      "sha256": "29ff5d20a0c33b2141f72b6b456eb17f03adff4ad495754e386c5ff895b96991"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-config-sim-20261209-01/sim-write.txt",
+      "sha256": "09c27aad30c795e0d3df57e2c5226e063d0574a4a0194b200db6e9bafe19291e"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-config-apply-20261209-03/source_snapshot.json",
+      "sha256": "8ae0058d79a3ea6115f6a449e87b7f4507380e5a95327900951bacfe0b7a7321"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-config-apply-20261209-03/plan.tsv",
+      "sha256": "5453eaa372a307be1d0b4ad8a358d16aa08bc5661aba29e7adb42b90ebcacf42"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-config-apply-20261209-03/backup.tcldict",
+      "sha256": "a4bf500e110e23b7e541e6479f471abeda7dbe25deb35733a64445edc5e15428"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-config-apply-20261209-03/transactions.txt",
+      "sha256": "e6df83ed1b1f9d1c67b2cbac0b432698fae91b2b61d2ff4ff840bb21d32f5768"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-config-apply-20261209-03/reference_windows.tsv",
+      "sha256": "144599f579f5ce3f3d8cfda6505408a5668a953db5ae4f927b1690a9ac312dc5"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-config-apply-20261209-03/apply.stdout.txt",
+      "sha256": "3857e23af14eaa843bad1e388727d3adff16c12eb7178b21d355b33ce9418289"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-config-repeat-20261209-01/source_snapshot.json",
+      "sha256": "d5162c2822a9331c271b7dd3f2cde78ea2bf7a79533bcba560801379ac634803"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-config-repeat-20261209-01/capture.tcl",
+      "sha256": "948fbf6565f32349bf379131be095d93ff4f22d046bff255118eccab747ebd4d"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-config-repeat-20261209-01/capture.stdout.txt",
+      "sha256": "95f48bc38f67f186e3a6b22fe93618cddec864cf1ca0db5db452c3702d13a97d"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-config-repeat-20261209-01/reference_windows.tsv",
+      "sha256": "26de295e91dc3205b7d5556f6c617af4df1c469077719780222f2550fb362307"
+    }
+  ]
+}

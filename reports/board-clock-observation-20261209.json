@@ -1,0 +1,80 @@
+{
+  "schema": 1,
+  "observed_utc": "2026-12-09T04:25:05.188431+00:00",
+  "scope": "BOARD_JTAG_SRAM_SYSTEM_CLOCK_ACTIVITY_ONLY",
+  "status": "PASS",
+  "tool": "Vivado 2025.1",
+  "part_from_jtag": "xcku5p",
+  "idcode_hex": "04A62093",
+  "candidate": "/home/dingjl/apertureforge/build/cx-board-clock-20261209-03",
+  "approved_artifact_sha256": {
+    "af_board_clock.bit": "b9fcf84e9623df664415a43b98580bdbfe2160749dc0dc3f605855b30e6e06d7",
+    "af_board_clock.ltx": "48171fd31fd2b62474d952880a6fb392b933c384ff9b0de6697b936fbab92273"
+  },
+  "sram_programs_completed": 1,
+  "flash_written": false,
+  "clock_activity_confirmed": true,
+  "samples": [
+    {
+      "host_us": 1796790281352987,
+      "counter_hex": "02fe6336",
+      "counter": 50225974,
+      "firmware_id": "af000001"
+    },
+    {
+      "host_us": 1796790281858512,
+      "counter_hex": "06018dfa",
+      "counter": 100765178,
+      "firmware_id": "af000001"
+    },
+    {
+      "host_us": 1796790282368473,
+      "counter_hex": "0904f56b",
+      "counter": 151319915,
+      "firmware_id": "af000001"
+    }
+  ],
+  "intervals": [
+    {
+      "delta_counter": 50539204,
+      "host_interval_us": 505525,
+      "coarse_frequency_hz": 99973698.63013698
+    },
+    {
+      "delta_counter": 50554737,
+      "host_interval_us": 509961,
+      "coarse_frequency_hz": 99134516.1688835
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-program-20261209-01/job_status.json",
+      "sha256": "74b4bfad0c3930afd8d631f153859d584a65cc67486203186184004af5cf9946"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-program-20261209-01/approved_candidate.json",
+      "sha256": "5b3c2d78e1d65f2aaf728e65bd1c10aaec3078877274f25fff9c3120d413ec2a"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-program-20261209-01/source_snapshot.json",
+      "sha256": "5607d1dfc4a51b58ae2d529a68972eabe2ae8805bee8b92db33c509590e262d7"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-program-20261209-01/clock_samples.tsv",
+      "sha256": "4985591cf3fd7bbe77cc94c856f613baab25908f0fb0afef8db289767deda7a2"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-program-20261209-01/vivado.stdout.txt",
+      "sha256": "f2ecead8b2a5015504820c186081494eee430f74005f273e67fd11771050bf7a"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-program-20261209-01/vivado.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "limits": [
+    "Host timestamps are taken after VIO refresh; frequency estimates are coarse, not calibrated or jitter measurements",
+    "Firmware ID plus three changing counter samples only; no CMAC/GT/network, PCIe, DDR or science-throughput BOARD claim",
+    "Current SRAM now contains clock observer; previous SRAM image unidentified, Flash unchanged"
+  ]
+}

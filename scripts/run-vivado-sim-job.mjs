@@ -1,8 +1,8 @@
-// Background execution of Vivado-generated simulation BATs. No hard timeout,
+// Background execution of Vivado-generated simulation BAT/SH scripts. No hard timeout,
 // no process termination and no alteration of generated simulator/model code.
 import fs from 'node:fs';import path from 'node:path';import {spawn} from 'node:child_process';import {fileURLToPath} from 'node:url';
 const [mode,arg]=process.argv.slice(2),job=path.resolve(arg??'');
-const allowed=path.resolve('D:/work/build/apertureforge-fpga'),relative=path.relative(allowed,job);
+const allowed=path.resolve(process.env.AF_BUILD_ROOT ?? (process.platform==='win32'?'D:/work/build/apertureforge-fpga':path.join(process.env.HOME,'apertureforge/build'))),relative=path.relative(allowed,job);
 if(!arg||relative.startsWith('..')||path.isAbsolute(relative)||!relative.split(path.sep)[0].startsWith('cx-'))throw Error('Owned external cx- job required');
 const spec=JSON.parse(fs.readFileSync(path.join(job,'job_spec.json'),'utf8'));
 for(const p of [spec.script_dir,spec.marker]){const rel=path.relative(allowed,path.resolve(p));if(rel.startsWith('..')||path.isAbsolute(rel)||rel.split(path.sep)[0]!==relative.split(path.sep)[0])throw Error('Job path escapes owned build');}
@@ -19,9 +19,9 @@ if(mode==='--start'){
  try{
   record({status:'RUNNING',phase:'startup',verification_scope:spec.scope??'FUNCTIONAL_TEST'});
   for(const phase of ['compile','elaborate','simulate']){
-   const bat=phase+'.bat';if(!fs.existsSync(path.join(spec.script_dir,bat)))throw Error('Missing '+bat);
+   const script=phase+(process.platform==='win32'?'.bat':'.sh');if(!fs.existsSync(path.join(spec.script_dir,script)))throw Error('Missing '+script);
    const out=fs.openSync(path.join(job,phase+'.stdout.txt'),'wx'),err=fs.openSync(path.join(job,phase+'.stderr.txt'),'wx');
-   const child=spawn('cmd.exe',['/d','/c',bat],{cwd:spec.script_dir,windowsHide:true,
+   const child=spawn(process.platform==='win32'?'cmd.exe':'/bin/bash',process.platform==='win32'?['/d','/c',script]:[script],{cwd:spec.script_dir,windowsHide:true,
     env:{...process.env,...(spec.license_file?{XILINXD_LICENSE_FILE:spec.license_file}:{}),PATH:spec.vivado_bin+path.delimiter+process.env.PATH},stdio:['ignore',out,err]});
    record({phase,phase_pid:child.pid,phase_started_utc:new Date().toISOString()});
    const code=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',resolve);});

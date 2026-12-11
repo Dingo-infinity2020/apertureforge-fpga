@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "observed_utc": "2026-12-09T04:01:31.890797+00:00",
+  "host": "dingjl@10.204.14.125",
+  "scope": "USB_ACL_PCI_INVENTORY_JTAG_IDENTIFICATION_ONLY",
+  "usb": {
+    "vendor_product": "0403:6010",
+    "acl_user": "dingjl",
+    "persistent": false
+  },
+  "jtag": {
+    "completed": true,
+    "targets": 1,
+    "devices": 1,
+    "part": "xcku5p",
+    "idcode_hex": "04A62093",
+    "existing_done": "1",
+    "clock_hz": 1000000,
+    "bitstream_downloaded": false,
+    "flash_written": false
+  },
+  "network_devices": [
+    {
+      "pci": "0000:17:00.0",
+      "slot": 9,
+      "role": "Ethernet",
+      "description": "0000:17:00.0 Ethernet controller [0200]: Mellanox Technologies MT27800 Family [ConnectX-5] [15b3:1017]",
+      "driver": null,
+      "interfaces": []
+    },
+    {
+      "pci": "0000:e3:00.0",
+      "slot": 10,
+      "role": "InfiniBand",
+      "description": "0000:e3:00.0 Infiniband controller [0207]: Mellanox Technologies MT27800 Family [ConnectX-5] [15b3:1017]",
+      "driver": null,
+      "interfaces": []
+    },
+    {
+      "pci": "0000:04:00.0",
+      "slot": null,
+      "role": "Broadcom 10G port 0",
+      "description": "0000:04:00.0 Ethernet controller [0200]: Broadcom Inc. and subsidiaries BCM57416 NetXtreme-E Dual-Media 10G RDMA Ethernet Controller [14e4:16d8] (rev 01)",
+      "driver": "bnxt_en",
+      "interfaces": [
+        "eno1np0"
+      ]
+    },
+    {
+      "pci": "0000:04:00.1",
+      "slot": null,
+      "role": "Broadcom 10G port 1",
+      "description": "0000:04:00.1 Ethernet controller [0200]: Broadcom Inc. and subsidiaries BCM57416 NetXtreme-E Dual-Media 10G RDMA Ethernet Controller [14e4:16d8] (rev 01)",
+      "driver": "bnxt_en",
+      "interfaces": [
+        "eno2np1"
+      ]
+    }
+  ],
+  "dmi_slot_map": {
+    "9": "CPU1 SLOT9 PCI-E 4.0 X16",
+    "10": "CPU2 SLOT10 PCI-E 4.0 X16"
+  },
+  "physical_left_right_mapping": "NOT_VERIFIED",
+  "ku5p_pci_enumerated": false,
+  "artifacts": [
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-preflight-20261209-01/board-usb-preflight-admin.py",
+      "sha256": "0b5202149762dd3590c6013d30ffbe6f6e00ccaf68e51ca768c370eca7205896"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-preflight-20261209-01/admin-result.json",
+      "sha256": "d1cfc0836fb921e6c0662fd3c1299070c9fbd08719d6d218442bc64be37381d6"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-preflight-20261209-01/board_jtag_identify.tcl",
+      "sha256": "01a11aebe493c7a1d98d3991deb8c8c97c677d1a11e7614b2fef790dedbf49a5"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-preflight-20261209-01/jtag.stdout.txt",
+      "sha256": "fb618560b83ba4736b9c21a073655000bf26eb41ba216e2ca3eb7b81f04905dc"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-preflight-20261209-01/jtag.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-preflight-20261209-01/device_properties.txt",
+      "sha256": "a109bc8cb7ce1e709c263edf3b671c7964b77adfedd7c08a133455a52b5c4358"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-preflight-20261209-01/hw_server_process.json",
+      "sha256": "0335ef6d804b7ef4c42fd34a41b533e0eebb70b20972c6ddaf2135923d0c2269"
+    }
+  ],
+  "limits": [
+    "JTAG does not identify package or speed grade",
+    "Existing DONE=1 means an unidentified configuration is already active",
+    "No NIC driver load, link-mode changes, IP changes, PCIe rescan, reset, firmware download or flash operations",
+    "First board clock candidate is built separately and must be approved before SRAM download"
+  ]
+}

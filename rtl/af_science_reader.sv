@@ -2,7 +2,7 @@
 // Present-source samples only; block_mask/block_count tell downstream which sources are zero.
 module af_science_reader #(
  parameter integer SOURCES=256,WORDS=10,SLOT_W=4,
- parameter integer WW=$clog2(WORDS),CW=$clog2(SOURCES+1),
+ parameter integer WW=$clog2(WORDS+1),CW=$clog2(SOURCES+1),
  parameter integer TAG_DEPTH=8,TW=$clog2(TAG_DEPTH)
 )(
  input wire clk,rst_n,

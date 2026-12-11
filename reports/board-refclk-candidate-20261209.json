@@ -1,0 +1,200 @@
+{
+  "schema": 1,
+  "observed_utc": "2026-12-09T05:07:02.429476+00:00",
+  "candidate": "/home/dingjl/apertureforge/build/cx-board-refclk-20261209-02",
+  "status": "READY_FOR_NEW_SRAM_APPROVAL",
+  "scope": "PASSIVE_REFERENCE_CLOCK_OBSERVATION_PREPARATION_ONLY",
+  "identity": "AF000002",
+  "external_outputs": 0,
+  "gt_channels": 0,
+  "gt_plls": 0,
+  "flash_written": false,
+  "cable_connected": false,
+  "board_reference_measurement": "NOT_RUN",
+  "simulation": {
+    "build": "/home/dingjl/apertureforge/build/cx-board-refclk-sim-20261209-02",
+    "status": "PASS",
+    "marker": "PASS windows=10 divider=16 absent=1 stopped=1 restarted=1 vendor_primitives=1",
+    "marker_fresh": true,
+    "artifacts": [
+      {
+        "path": "/home/dingjl/apertureforge/build/cx-board-refclk-sim-20261209-02/source_snapshot.json",
+        "sha256": "9eace90a4542360306cb29aedea32578d049e8cb3e27f0e86413b58acbc8d7af"
+      },
+      {
+        "path": "/home/dingjl/apertureforge/build/cx-board-refclk-sim-20261209-02/job_status.json",
+        "sha256": "e5230ff1257dd4a042ac60d46b0d3e0c7ac74bae0a8debda8da1715951dd905c"
+      },
+      {
+        "path": "/home/dingjl/apertureforge/build/cx-board-refclk-sim-20261209-02/compile.stdout.txt",
+        "sha256": "eb36351d0592aea46df5590cffb4f36501f43e054d93513ea7555c1ac4458061"
+      },
+      {
+        "path": "/home/dingjl/apertureforge/build/cx-board-refclk-sim-20261209-02/elaborate.stdout.txt",
+        "sha256": "04e2a3131461ea6ee34e7874e61d62ad6efd77827797548873349abc4cf008ac"
+      },
+      {
+        "path": "/home/dingjl/apertureforge/build/cx-board-refclk-sim-20261209-02/simulate.stdout.txt",
+        "sha256": "6fc033d96a11f172fbbb712ed9dd7b43972a4f6dcd6489fac5d2a69cc8e8e628"
+      }
+    ]
+  },
+  "routed": {
+    "wns_ns": 1.278,
+    "whs_ns": 0.023,
+    "wpws_ns": 2.501,
+    "no_clock": 0,
+    "unconstrained_internal": 0,
+    "route_errors": 0,
+    "severe_drc": 0
+  },
+  "cdc_review": {
+    "tool_summary": [
+      [
+        "CDC-3",
+        "Info",
+        "9",
+        "1-bit synchronized with ASYNC_REG property"
+      ],
+      [
+        "CDC-6",
+        "Warning",
+        "3",
+        "Multi-bit synchronized with ASYNC_REG property"
+      ],
+      [
+        "CDC-9",
+        "Info",
+        "2",
+        "Asynchronous reset synchronized with ASYNC_REG property"
+      ],
+      [
+        "CDC-15",
+        "Warning",
+        "4",
+        "Clock enable controlled CDC structure detected"
+      ]
+    ],
+    "gray_rows": [
+      "1  CDC-6  Warning   Multi-bit synchronized with ASYNC_REG property      2  Max Delay Datapath Only  observation/channels[0].meter/gray_reg[31:0]/C  observation/channels[0].meter/sync1_reg[31:0]/D",
+      "1  CDC-6  Warning   Multi-bit synchronized with ASYNC_REG property      2  Max Delay Datapath Only  observation/channels[1].meter/gray_reg[31:0]/C  observation/channels[1].meter/sync1_reg[31:0]/D",
+      "1  CDC-6  Warning   Multi-bit synchronized with ASYNC_REG property      2  Max Delay Datapath Only  observation/channels[2].meter/gray_reg[31:0]/C  observation/channels[2].meter/sync1_reg[31:0]/D"
+    ],
+    "gray_bus_skew_ns_and_slack_ns": [
+      [
+        "0.609",
+        "1.391"
+      ],
+      [
+        "0.706",
+        "1.294"
+      ],
+      [
+        "0.767",
+        "1.233"
+      ]
+    ],
+    "warnings_preserved": true,
+    "waivers_applied": false,
+    "assessment": "Three registered Gray buses, two ASYNC_REG stages, per-edge single-bit Gray change, 2ns max-delay and bus-skew below 32ns source period; 4 CDC-15 warnings confined to vendor debug hub. Accepted for passive counters, not claimed tool CDC-warning-free."
+  },
+  "divider": {
+    "ibuf_hrow": "2'b01",
+    "ibuf_divide": 2,
+    "bufg_div": "3'b111",
+    "bufg_divide": 8,
+    "total": 16,
+    "vendor_model_sources": [
+      {
+        "path": "/opt/amd/vivado-2025.1/2025.1/Vivado/data/verilog/src/unisims/IBUFDS_GTE4.v",
+        "sha256": "828be91aaa8b9b341798c47ac0009eebbba48a295886c5227b2d2e99925d98f2"
+      },
+      {
+        "path": "/opt/amd/vivado-2025.1/2025.1/Vivado/data/verilog/src/unisims/BUFG_GT.v",
+        "sha256": "790d7b105e27c125411c1e458016a694e3f173c4fdda9d6248003f65962ef1bd"
+      }
+    ]
+  },
+  "pins": [
+    {
+      "index": 0,
+      "positive": "K7",
+      "negative": "K6",
+      "source": "Si5338 CLK0"
+    },
+    {
+      "index": 1,
+      "positive": "P7",
+      "negative": "P6",
+      "source": "Si5338 CLK1"
+    },
+    {
+      "index": 2,
+      "positive": "V7",
+      "negative": "V6",
+      "source": "Si5338 CLK2"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-refclk-20261209-02/af_board_refclks.bit",
+      "sha256": "bd70e7eb336c49cc3f7cbf58f58902e6906ad585f747637010fcda2761761cb1"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-refclk-20261209-02/af_board_refclks.ltx",
+      "sha256": "d7d034e9ea61ed21c427e8be20e6c1822c74370134a67464a31ed9e0ad39b78c"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-refclk-20261209-02/source_snapshot.json",
+      "sha256": "9eace90a4542360306cb29aedea32578d049e8cb3e27f0e86413b58acbc8d7af"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-refclk-20261209-02/reports/timing.rpt",
+      "sha256": "2445de10227098efed6fd291cd433f6a4bac0d213b5cef1a165d300d91af735c"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-refclk-20261209-02/reports/clocks.rpt",
+      "sha256": "b7681812b4aab9a5d30453ea6bccc3979fda231aa45eda888eec938c8ab34b5a"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-refclk-20261209-02/reports/cdc.rpt",
+      "sha256": "c4c2ebb70cf09ef747b53b77213166387ff5f36a703319c238fb5e35795c00da"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-refclk-20261209-02/reports/bus_skew.rpt",
+      "sha256": "b4472231cb007b895dce379e834250a966da6283be83950f885a6a63fea3e385"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-refclk-20261209-02/reports/drc.rpt",
+      "sha256": "f34535906aef8d8a9dfa9524708b2b117355b082c7c0a61a9e94dfa749c05d85"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-refclk-20261209-02/reports/route.rpt",
+      "sha256": "fabb52474a4f59511d7d852ee141cc50abfc50022b493eaa4c40ce14b32d8bc5"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-refclk-20261209-02/reports/utilization.rpt",
+      "sha256": "c9ef61c656d24597b5a04ea254665ffd353f8ebe357a560b943a8ef7cc7e0aad"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-refclk-20261209-02/reports/design_properties.txt",
+      "sha256": "f06b31dda74c8c2699a1aa0324112588631ae024b09926ad8ccad841aac6267c"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-refclk-20261209-02/vivado.stdout.txt",
+      "sha256": "a759ea07e7f9f9f9bc75b9be996d5df87072937b850357f524c82ce910048087"
+    }
+  ],
+  "limits": [
+    "No reference frequency/activity has been measured on the board yet",
+    "Frequencies are ratios to SYS_CLK; absolute Hz assumes SYS_CLK=100MHz",
+    "No cable, GT/CMAC, external loop or packet throughput claim",
+    "No Si5338, NIC-driver, PCIe, DDR or Flash writes"
+  ],
+  "rejected_builds": [
+    {
+      "build": "/home/dingjl/apertureforge/build/cx-board-refclk-20261209-01",
+      "reason": "Unsupported for command in XDC; missing IBUF LOC constraints; severe DRC prevented candidate generation"
+    }
+  ]
+}

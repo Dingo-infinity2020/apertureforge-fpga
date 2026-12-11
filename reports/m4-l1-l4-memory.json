@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "date": "2026-11-05",
+  "agent": "opencode",
+  "branch": "opencode/m4-science",
+  "status": "M4_L1_L4_RECEIVE_LEDGER",
+  "tool": "Vivado 2025.1",
+  "part": "xcku5p-ffvb676-1-i",
+  "clock_mhz": 125,
+  "scope": "M3 receive pipeline, T8/5 slots/256 sources, non-stallable 512-bit boundary; no science kernel or CMAC IP",
+  "builds": {
+    "L1": {
+      "build": "D:/work/build/apertureforge-fpga/oc-m4-l1-20261105-01",
+      "source_snapshot_sha256": "9ab3beb1beccdb738093991df05b8cf1d2ca2eaf552914eed09c3b9fd6cd570d",
+      "config": {"nf": 1, "tlog2": 3, "slots": 5, "wpp": 2, "desc_depth": 256, "burst": true, "blocks": 16},
+      "sim": {"status": "PASS", "packets": 4096, "read_words": 8192, "end_to_end_cycles": 209826, "ingress_peak_words": 871, "pause_cycles": 2500, "pause_windows": 1},
+      "synth": {"status": "synth_design Complete!", "lut": 16742, "ff": 13174, "bram36": 64.5, "uram": 8, "dsp": 8},
+      "routed": {"status": "route_design Complete!", "lut": 16359, "ff": 13174, "bram36": 64.5, "uram": 8, "dsp": 8, "wns_ns": 0.104, "whs_ns": 0.038, "routing_errors": 0, "drc_checks": 9, "drc_error_critical": 0, "no_clock": 0, "unconstrained_internal": 0}
+    },
+    "L4": {
+      "build": "D:/work/build/apertureforge-fpga/oc-m4-l4-20261105-01",
+      "source_snapshot_sha256": "9ab3beb1beccdb738093991df05b8cf1d2ca2eaf552914eed09c3b9fd6cd570d",
+      "config": {"nf": 4, "tlog2": 3, "slots": 5, "wpp": 8, "desc_depth": 256, "burst": true, "blocks": 16},
+      "sim": {"status": "PASS", "packets": 4096, "read_words": 32768, "end_to_end_cycles": 213328, "ingress_peak_words": 1854, "pause_cycles": 2500, "pause_windows": 1},
+      "synth": {"status": "synth_design Complete!", "lut": 16735, "ff": 13684, "bram36": 64.5, "uram": 24, "dsp": 8},
+      "routed": {"status": "route_design Complete!", "lut": 16366, "ff": 13684, "bram36": 64.5, "uram": 24, "dsp": 8, "wns_ns": 0.098, "whs_ns": 0.040, "routing_errors": 0, "drc_checks": 9, "drc_error_critical": 0, "no_clock": 0, "unconstrained_internal": 0}
+    }
+  },
+  "memory_review_prediction": {
+    "L1_uram": 8,
+    "L4_uram": 24,
+    "L12_uram": 64,
+    "result": "Measured L1/L4 URAM matches the memory-review analysis mapping; L1 releases 56 of 64 URAM, L4 releases 40."
+  },
+  "limits": [
+    "OOC receive pipeline only; no real CMAC/GT, board, DDR or science consumer",
+    "No post-route netlist simulation or SDF",
+    "DRC has 9 warnings; no Error/Critical Warning",
+    "Pause is 2500 cycles at 125MHz = 20us, matching the existing benchmark",
+    "Small L changes science bandwidth but does not prove a full L1/L4 science core",
+    "L1/L4 builds use burst ingress and existing 5-slot raw ring; separate science core still required"
+  ],
+  "next": [
+    "Connect af_science_reader to the real af_receive_pipeline descriptor/read/data/done boundary",
+    "Add time/frequency microtile, full 512-bit independent scoreboard and slot-occupancy ledger",
+    "Then start the one-beam, L1, 1024-antenna dual-polarization low-L closure"
+  ]
+}

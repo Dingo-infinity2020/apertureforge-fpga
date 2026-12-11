@@ -1,0 +1,179 @@
+{
+  "status": "BOARD_READBACK_COMPLETE",
+  "firmware": "AF000003",
+  "clk_sel": [
+    0
+  ],
+  "register_snapshots_page_zero": [
+    {
+      "255": 0,
+      "0": 1,
+      "2": 38,
+      "3": 16,
+      "27": 112,
+      "28": 131,
+      "29": 0,
+      "30": 0,
+      "31": 2,
+      "32": 2,
+      "33": 2,
+      "34": 2,
+      "36": 0,
+      "37": 0,
+      "38": 0,
+      "39": 0,
+      "218": 4,
+      "230": 0,
+      "241": 5
+    },
+    {
+      "255": 0,
+      "0": 1,
+      "2": 38,
+      "3": 16,
+      "27": 112,
+      "28": 131,
+      "29": 0,
+      "30": 0,
+      "31": 2,
+      "32": 2,
+      "33": 2,
+      "34": 2,
+      "36": 0,
+      "37": 0,
+      "38": 0,
+      "39": 0,
+      "218": 4,
+      "230": 0,
+      "241": 5
+    }
+  ],
+  "decoded_snapshots": [
+    {
+      "family_code": 38,
+      "revision_code": 1,
+      "device_grade_code": 2,
+      "p1_input_code": 0,
+      "p1_input": "IN1_IN2",
+      "pfd_reference_code": 0,
+      "los_clkin": true,
+      "los_fdbk": false,
+      "pll_lol": false,
+      "sys_cal": false,
+      "all_outputs_disabled": false,
+      "outputs": [
+        {
+          "clock": 0,
+          "mux_code": 0,
+          "multisynth_power_down": true,
+          "driver_power_down": false,
+          "oe_bar": false,
+          "format_code": 0
+        },
+        {
+          "clock": 1,
+          "mux_code": 0,
+          "multisynth_power_down": true,
+          "driver_power_down": false,
+          "oe_bar": false,
+          "format_code": 0
+        },
+        {
+          "clock": 2,
+          "mux_code": 0,
+          "multisynth_power_down": true,
+          "driver_power_down": false,
+          "oe_bar": false,
+          "format_code": 0
+        },
+        {
+          "clock": 3,
+          "mux_code": 0,
+          "multisynth_power_down": true,
+          "driver_power_down": false,
+          "oe_bar": false,
+          "format_code": 0
+        }
+      ]
+    },
+    {
+      "family_code": 38,
+      "revision_code": 1,
+      "device_grade_code": 2,
+      "p1_input_code": 0,
+      "p1_input": "IN1_IN2",
+      "pfd_reference_code": 0,
+      "los_clkin": true,
+      "los_fdbk": false,
+      "pll_lol": false,
+      "sys_cal": false,
+      "all_outputs_disabled": false,
+      "outputs": [
+        {
+          "clock": 0,
+          "mux_code": 0,
+          "multisynth_power_down": true,
+          "driver_power_down": false,
+          "oe_bar": false,
+          "format_code": 0
+        },
+        {
+          "clock": 1,
+          "mux_code": 0,
+          "multisynth_power_down": true,
+          "driver_power_down": false,
+          "oe_bar": false,
+          "format_code": 0
+        },
+        {
+          "clock": 2,
+          "mux_code": 0,
+          "multisynth_power_down": true,
+          "driver_power_down": false,
+          "oe_bar": false,
+          "format_code": 0
+        },
+        {
+          "clock": 3,
+          "mux_code": 0,
+          "multisynth_power_down": true,
+          "driver_power_down": false,
+          "oe_bar": false,
+          "format_code": 0
+        }
+      ]
+    }
+  ],
+  "changed_registers": [],
+  "limit": "Readback only. No frequency, configuration-write or GT/100GbE acceptance.",
+  "artifacts": [
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-diagnostic-sim-20261209-02/simulation_pass.txt",
+      "sha256": "07780dd04f5e97572b633d9eaeea2ebf5b07a0177eabc2360b5753c7681ded7e"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-diagnostic-20261209-01/source_snapshot.json",
+      "sha256": "dcbfc8fbbcaf6aaee42e80cbf7a98e4413a95f5d5228e51b71ff6c62177dbf6d"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-diagnostic-20261209-01/af_board_clock_diagnostic.bit",
+      "sha256": "186aa6d27295f1458f68fe7b88658d7a97db5fa00556f6ce44dee87a2ba33a4c"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-diagnostic-20261209-01/af_board_clock_diagnostic.ltx",
+      "sha256": "bafc3b01dc367456e6842dcef8fbe0f5cec6a59e5c98bc5bb838af9218720042"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-diagnostic-capture-20261209-01/source_snapshot.json",
+      "sha256": "53f088527750a1eee5fd94bcb4327b992a1f3500b72620f60063c23614aadc29"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-diagnostic-capture-20261209-01/si5338_reads.tsv",
+      "sha256": "2db71e6b522e6fde511dac769bb1fb21d1e78ae35f2d27e3abedef155497f0e3"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-diagnostic-capture-20261209-01/capture.stdout.txt",
+      "sha256": "f0aaa17932372379b3c7fbbd432c69d87201af5f6ad404d139e72f5a0d7287c5"
+    }
+  ]
+}

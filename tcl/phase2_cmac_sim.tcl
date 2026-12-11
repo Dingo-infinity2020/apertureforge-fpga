@@ -1,3 +1,4 @@
+if {![info exists ::env(XILINXD_LICENSE_FILE)]} {set ::env(XILINXD_LICENSE_FILE) ""}
 set ::af_cmac_sim_root [file normalize [file join [file dirname [info script]] ..]]
 proc af_cmac_sim_generate {build_dir} {
  set build_dir [file normalize $build_dir]

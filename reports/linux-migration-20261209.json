@@ -1,0 +1,2254 @@
+{
+  "schema": 1,
+  "observed_utc": "2026-12-09T07:47:01.040Z",
+  "host": "dingjl@10.204.14.125",
+  "workspace": "/home/dingjl/apertureforge/workspaces/codex-linux-20261209-01/",
+  "tool": "Vivado 2025.1",
+  "collector": {
+    "path": "/home/dingjl/apertureforge/workspaces/codex-linux-20261209-01/scripts/linux-migration-evidence.mjs",
+    "sha256": "4f27beaec272bcde485e631a38f59771258e62283ac8ce0d0a7e3d4f817db576"
+  },
+  "builds": [
+    {
+      "kind": "beam",
+      "build": "/home/dingjl/apertureforge/build/cx-linux-beam-20261209-01",
+      "state": {
+        "kind": "beam",
+        "worker_pid": 1562016,
+        "started_utc": "2026-12-09T02:23:00.201Z",
+        "scope": "RTL_SIMULATION",
+        "status": "COMPLETE",
+        "phase": "done",
+        "phase_pid": null,
+        "observed_utc": "2026-12-09T02:23:43.100Z",
+        "acceptance": "PASS frames=24 antennas=1024 polarizations=2 runtime_weights=1 extreme_sum=1 missing_zero=1 weight_switch=1 pending_commit=1 backpressure=1 flush=1",
+        "metrics": {
+          "frames": 24,
+          "antennas": 1024,
+          "polarizations": 2,
+          "runtime_weights": 1,
+          "extreme_sum": 1,
+          "missing_zero": 1,
+          "weight_switch": 1,
+          "pending_commit": 1,
+          "backpressure": 1,
+          "flush": 1
+        }
+      },
+      "source_snapshots": [
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-beam-20261209-01/source_snapshot.json",
+          "sha256": "565f0da565959dc5823bf948d727d77566ca0d2dac364ed5f0683cdb7a61b4b6"
+        }
+      ],
+      "frozen_sources_match": true,
+      "frozen_sources": [
+        {
+          "file": "rtl/af_beam_l1.sv",
+          "template_expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+          "expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+          "normalization": "CRLF converted to LF",
+          "actual": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee"
+        },
+        {
+          "file": "sim/tb_af_beam_l1.sv",
+          "template_expected": "6597c1faf178c6e2c4ebcfe1297dde5e2cb427423d744c507927e1a695473909",
+          "expected": "6597c1faf178c6e2c4ebcfe1297dde5e2cb427423d744c507927e1a695473909",
+          "normalization": "CRLF converted to LF",
+          "actual": "6597c1faf178c6e2c4ebcfe1297dde5e2cb427423d744c507927e1a695473909"
+        },
+        {
+          "file": "tcl/m4_beam_l1.tcl",
+          "template_expected": "ea04490af6ea0693512a55e202a3f54cf43fa7d5bf88b51fdb32dacac2c73eef",
+          "expected": "ea04490af6ea0693512a55e202a3f54cf43fa7d5bf88b51fdb32dacac2c73eef",
+          "normalization": "CRLF converted to LF",
+          "actual": "ea04490af6ea0693512a55e202a3f54cf43fa7d5bf88b51fdb32dacac2c73eef"
+        },
+        {
+          "file": "scripts/prepare-m4-beam-l1.mjs",
+          "template_expected": "bc106661cbd208edcfeac6afe349f3adaeb910a51bbaa42226a6e132e6f9c23c",
+          "expected": "bc106661cbd208edcfeac6afe349f3adaeb910a51bbaa42226a6e132e6f9c23c",
+          "normalization": "CRLF converted to LF",
+          "actual": "bc106661cbd208edcfeac6afe349f3adaeb910a51bbaa42226a6e132e6f9c23c"
+        },
+        {
+          "file": "scripts/run-vivado-sim-job.mjs",
+          "template_expected": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace",
+          "expected": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace",
+          "normalization": "CRLF converted to LF",
+          "actual": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace"
+        }
+      ],
+      "migration_driver": {
+        "path": "/home/dingjl/apertureforge/build/cx-linux-beam-20261209-01/migration_source_snapshot.json",
+        "sha256": "990a7d515abd9af854d07dd7bbabb4968ff3d0a8ef88c554775e570df2f6281b"
+      },
+      "reader_metrics": null,
+      "reader_metrics_artifact": {
+        "path": "/home/dingjl/apertureforge/build/cx-linux-beam-20261209-01/vectors/reader_metrics.json",
+        "sha256": null
+      },
+      "generated_artifacts": [],
+      "simulation": {
+        "status": "COMPLETE",
+        "verification_scope": "BEAM_L1_EXACT",
+        "passed": true,
+        "marker_fresh": true,
+        "acceptance": "PASS frames=24 antennas=1024 polarizations=2 runtime_weights=1 extreme_sum=1 missing_zero=1 weight_switch=1 pending_commit=1 backpressure=1 flush=1",
+        "metrics": {
+          "frames": 24,
+          "antennas": 1024,
+          "polarizations": 2,
+          "runtime_weights": 1,
+          "extreme_sum": 1,
+          "missing_zero": 1,
+          "weight_switch": 1,
+          "pending_commit": 1,
+          "backpressure": 1,
+          "flush": 1
+        },
+        "error": null,
+        "artifacts": [
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-beam-20261209-01/job_status.json",
+            "sha256": "54ed7bfc9e234075b763efba16764153bc19390bf875e9ab0d53a7139648e26c"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-beam-20261209-01/compile.stdout.txt",
+            "sha256": "c2561ed5e3df789affe53e94c155e5c0105d7d855f33828f34b7d35173763b0f"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-beam-20261209-01/elaborate.stdout.txt",
+            "sha256": "220a99497957862e09db1658361e5628d8b39f8fac6df408933d22377a076a2d"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-beam-20261209-01/simulate.stdout.txt",
+            "sha256": "988e36f02368f4c4d03830dac31a7fe361a5a76d0eb0ad139f2f87ee9a2d8df4"
+          }
+        ],
+        "marker": {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-beam-20261209-01/vectors/beam_pass.txt",
+          "sha256": "b40e1ece8b47dd33794168e9f6443e5d630f40ddde2d7d85492f0ee0299f78b5"
+        }
+      },
+      "synth": {
+        "status": "NOT_COLLECTED"
+      },
+      "routed": {
+        "status": "NOT_COLLECTED"
+      },
+      "report_artifacts": []
+    },
+    {
+      "kind": "pipeline",
+      "build": "/home/dingjl/apertureforge/build/cx-linux-pipeline-20261209-01",
+      "state": {
+        "kind": "pipeline",
+        "worker_pid": 1562181,
+        "started_utc": "2026-12-09T02:23:01.520Z",
+        "scope": "RTL_SIMULATION",
+        "status": "COMPLETE",
+        "phase": "done",
+        "phase_pid": null,
+        "observed_utc": "2026-12-09T02:24:38.804Z",
+        "acceptance": "PASS packets=32768 words=65536 reads=65536 blocks=128 end_to_end_cycles=1649454 ingress_peak_words=871 peak_resident_sources=256 pause_cycles=40000 pause_windows=16 fragments=262144 overlap_cycles=0 beam_frames=1024",
+        "metrics": {
+          "packets": 32768,
+          "words": 65536,
+          "reads": 65536,
+          "blocks": 128,
+          "end_to_end_cycles": 1649454,
+          "ingress_peak_words": 871,
+          "peak_resident_sources": 256,
+          "pause_cycles": 40000,
+          "pause_windows": 16,
+          "fragments": 262144,
+          "overlap_cycles": 0,
+          "beam_frames": 1024
+        }
+      },
+      "source_snapshots": [
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-pipeline-20261209-01/source_snapshot.json",
+          "sha256": "f3a711f066048e3445abe6c56e82057aa3ecb8e949fd2e04c8b08c5df678c526"
+        }
+      ],
+      "frozen_sources_match": true,
+      "frozen_sources": [
+        {
+          "file": "rtl/af_afp1_header_check.sv",
+          "template_expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+          "expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+          "normalization": "CRLF converted to LF",
+          "actual": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3"
+        },
+        {
+          "file": "rtl/af_packet_parser.sv",
+          "template_expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+          "expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+          "normalization": "CRLF converted to LF",
+          "actual": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32"
+        },
+        {
+          "file": "rtl/af_ring_control.sv",
+          "template_expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+          "expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+          "normalization": "CRLF converted to LF",
+          "actual": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0"
+        },
+        {
+          "file": "rtl/af_ring_store.sv",
+          "template_expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+          "expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+          "normalization": "CRLF converted to LF",
+          "actual": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03"
+        },
+        {
+          "file": "rtl/af_receive_core.sv",
+          "template_expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+          "expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+          "normalization": "CRLF converted to LF",
+          "actual": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80"
+        },
+        {
+          "file": "rtl/af_rx_ingress.sv",
+          "template_expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+          "expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+          "normalization": "CRLF converted to LF",
+          "actual": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23"
+        },
+        {
+          "file": "rtl/af_receive_pipeline.sv",
+          "template_expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+          "expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+          "normalization": "CRLF converted to LF",
+          "actual": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462"
+        },
+        {
+          "file": "rtl/af_science_reader.sv",
+          "template_expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+          "expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+          "normalization": "CRLF converted to LF",
+          "actual": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63"
+        },
+        {
+          "file": "rtl/af_science_tile_stream.sv",
+          "template_expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+          "expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+          "normalization": "CRLF converted to LF",
+          "actual": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c"
+        },
+        {
+          "file": "sim/tb_af_m4_pipeline_reader.sv",
+          "template_expected": "cedd1b8c7c5ba9ec4038e40231446f4df1429a7531e839695c52bf00b1857075",
+          "expected": "cedd1b8c7c5ba9ec4038e40231446f4df1429a7531e839695c52bf00b1857075",
+          "normalization": "CRLF converted to LF",
+          "actual": "cedd1b8c7c5ba9ec4038e40231446f4df1429a7531e839695c52bf00b1857075"
+        },
+        {
+          "file": "scripts/prepare-m4-pipeline-tile.mjs",
+          "template_expected": "d1a6cb4d2c2a890e729aa1e228b157f55fdfc0effdf2f2615bc2c6f839d23236",
+          "expected": "d1a6cb4d2c2a890e729aa1e228b157f55fdfc0effdf2f2615bc2c6f839d23236",
+          "normalization": "CRLF converted to LF",
+          "actual": "d1a6cb4d2c2a890e729aa1e228b157f55fdfc0effdf2f2615bc2c6f839d23236"
+        },
+        {
+          "file": "scripts/generate-phase2-pipeline-vectors.mjs",
+          "template_expected": "e1863b786fcef33618d9e477bbb27fec9082840ff11c9bbc6ad56e50b03c13ac",
+          "expected": "e1863b786fcef33618d9e477bbb27fec9082840ff11c9bbc6ad56e50b03c13ac",
+          "normalization": "CRLF converted to LF",
+          "actual": "e1863b786fcef33618d9e477bbb27fec9082840ff11c9bbc6ad56e50b03c13ac"
+        },
+        {
+          "file": "scripts/run-vivado-sim-job.mjs",
+          "template_expected": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace",
+          "expected": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace",
+          "normalization": "CRLF converted to LF",
+          "actual": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace"
+        },
+        {
+          "file": "models/packet.mjs",
+          "template_expected": "e1fbbc61f67f286a90f01d03a8d55e94d96a3ea75e41fe865168815243251033",
+          "expected": "e1fbbc61f67f286a90f01d03a8d55e94d96a3ea75e41fe865168815243251033",
+          "normalization": "CRLF converted to LF",
+          "actual": "e1fbbc61f67f286a90f01d03a8d55e94d96a3ea75e41fe865168815243251033"
+        },
+        {
+          "file": "models/ethernet-frame.mjs",
+          "template_expected": "46a52dfa02ea68e2105a9b0ea02a3eedd54822c839d156cc80a0ed0d22158a84",
+          "expected": "46a52dfa02ea68e2105a9b0ea02a3eedd54822c839d156cc80a0ed0d22158a84",
+          "normalization": "CRLF converted to LF",
+          "actual": "46a52dfa02ea68e2105a9b0ea02a3eedd54822c839d156cc80a0ed0d22158a84"
+        },
+        {
+          "file": "tcl/m4_pipeline_tile.tcl",
+          "template_expected": "6be23a99de8b6edfd026d9d369cd8c3aa52e167844c55f768de907fca570e8c1",
+          "expected": "6be23a99de8b6edfd026d9d369cd8c3aa52e167844c55f768de907fca570e8c1",
+          "normalization": "CRLF converted to LF",
+          "actual": "6be23a99de8b6edfd026d9d369cd8c3aa52e167844c55f768de907fca570e8c1"
+        },
+        {
+          "file": "constraints/af_pipeline_ooc.xdc",
+          "template_expected": "b4ab6c9aba6ddda8603d1ea31b85a400fb16aaadeb60d92fda63fa8ff0a83fd4",
+          "expected": "b4ab6c9aba6ddda8603d1ea31b85a400fb16aaadeb60d92fda63fa8ff0a83fd4",
+          "normalization": "CRLF converted to LF",
+          "actual": "b4ab6c9aba6ddda8603d1ea31b85a400fb16aaadeb60d92fda63fa8ff0a83fd4"
+        },
+        {
+          "file": "rtl/af_beam_l1.sv",
+          "template_expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+          "expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+          "normalization": "CRLF converted to LF",
+          "actual": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee"
+        },
+        {
+          "file": "rtl/af_science_result_fifo.sv",
+          "template_expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+          "expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+          "normalization": "CRLF converted to LF",
+          "actual": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed"
+        }
+      ],
+      "migration_driver": {
+        "path": "/home/dingjl/apertureforge/build/cx-linux-pipeline-20261209-01/migration_source_snapshot.json",
+        "sha256": "990a7d515abd9af854d07dd7bbabb4968ff3d0a8ef88c554775e570df2f6281b"
+      },
+      "reader_metrics": null,
+      "reader_metrics_artifact": {
+        "path": "/home/dingjl/apertureforge/build/cx-linux-pipeline-20261209-01/vectors/reader_metrics.json",
+        "sha256": null
+      },
+      "generated_artifacts": [
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-pipeline-20261209-01/source/sim/tb_af_m4_pipeline_tile.sv",
+          "sha256": "4cace6f0d16833348d33f92eea03a39b6243abd9c405d89bc179d14286b7a103"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-pipeline-20261209-01/vectors/beam_weights.mem",
+          "sha256": "426197a00c44e75a7f8641536f153706118b7dbf34a4c3a6ead9ec0ac920b559"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-pipeline-20261209-01/vectors/beam_gold.mem",
+          "sha256": "b68acfd944d76d66b642955c275bb4483bc5f444bdc5e7385945369b104d2b6b"
+        }
+      ],
+      "simulation": {
+        "status": "COMPLETE",
+        "verification_scope": "REAL_RECEIVER_BEAM",
+        "passed": true,
+        "marker_fresh": true,
+        "acceptance": "PASS packets=32768 words=65536 reads=65536 blocks=128 end_to_end_cycles=1649454 ingress_peak_words=871 peak_resident_sources=256 pause_cycles=40000 pause_windows=16 fragments=262144 overlap_cycles=0 beam_frames=1024",
+        "metrics": {
+          "packets": 32768,
+          "words": 65536,
+          "reads": 65536,
+          "blocks": 128,
+          "end_to_end_cycles": 1649454,
+          "ingress_peak_words": 871,
+          "peak_resident_sources": 256,
+          "pause_cycles": 40000,
+          "pause_windows": 16,
+          "fragments": 262144,
+          "overlap_cycles": 0,
+          "beam_frames": 1024
+        },
+        "error": null,
+        "artifacts": [
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-pipeline-20261209-01/job_status.json",
+            "sha256": "5eb79292ad727bdb67133b4210c59fce99b757f23c9cadca39fd3e53aaad61d1"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-pipeline-20261209-01/generated_config.json",
+            "sha256": "46f22db10f917df2adb8016ae0be8c14aa9443961c827944c67a0b9fe86c121d"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-pipeline-20261209-01/compile.stdout.txt",
+            "sha256": "47925d919c31d4daed29d0744e7bf2712dbdf5ba4fbf0e1b2fc46edd4fbdf4ee"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-pipeline-20261209-01/elaborate.stdout.txt",
+            "sha256": "2761752a6ba7b0e17291e857f3adea62832e631c90473ee87d4e65e3f11403dc"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-pipeline-20261209-01/simulate.stdout.txt",
+            "sha256": "388dfa8b703e610faab8c536146847573d1ebb7d81bf480a681d9f05137e26ac"
+          }
+        ],
+        "marker": {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-pipeline-20261209-01/vectors/pipeline_tile_pass.txt",
+          "sha256": "7b12e0f7943182e71f87a05341fa3236bc4a292975e67d9dc6a5e5915d619950"
+        }
+      },
+      "synth": {
+        "status": "NOT_COLLECTED"
+      },
+      "routed": {
+        "status": "NOT_COLLECTED"
+      },
+      "report_artifacts": []
+    },
+    {
+      "kind": "products",
+      "build": "/home/dingjl/apertureforge/build/cx-linux-products-20261209-01",
+      "state": {
+        "kind": "products",
+        "worker_pid": 1563069,
+        "started_utc": "2026-12-09T02:23:32.356Z",
+        "scope": "RTL_SIMULATION",
+        "status": "COMPLETE",
+        "phase": "done",
+        "phase_pid": null,
+        "observed_utc": "2026-12-09T02:24:15.743Z",
+        "acceptance": "PASS frames=24 windows=3 stokes=4 extreme_36bit=1 missing_exposure=1 backpressure=1 noncontiguous_rejected=1 partial_flush=1",
+        "metrics": {
+          "frames": 24,
+          "windows": 3,
+          "stokes": 4,
+          "extreme_36bit": 1,
+          "missing_exposure": 1,
+          "backpressure": 1,
+          "noncontiguous_rejected": 1,
+          "partial_flush": 1
+        }
+      },
+      "source_snapshots": [
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-products-20261209-01/source_snapshot.json",
+          "sha256": "5e7f952fa167b98c561d19cc4a8f8e5e6e29dca3cfa70dbda52dff0922fddad4"
+        }
+      ],
+      "frozen_sources_match": true,
+      "frozen_sources": [
+        {
+          "file": "rtl/af_pol_products.sv",
+          "template_expected": "ea2d8c51400d54618e917d139622d09e02844cb6fac76327694ed84c7f7c0bbb",
+          "expected": "ea2d8c51400d54618e917d139622d09e02844cb6fac76327694ed84c7f7c0bbb",
+          "normalization": "CRLF converted to LF",
+          "actual": "ea2d8c51400d54618e917d139622d09e02844cb6fac76327694ed84c7f7c0bbb"
+        },
+        {
+          "file": "rtl/af_stokes_integrator.sv",
+          "template_expected": "23dd797dd5c4a98118c40fcf0dd5016d7bc606bfc88b3f9602f4577b2ba196b9",
+          "expected": "23dd797dd5c4a98118c40fcf0dd5016d7bc606bfc88b3f9602f4577b2ba196b9",
+          "normalization": "CRLF converted to LF",
+          "actual": "23dd797dd5c4a98118c40fcf0dd5016d7bc606bfc88b3f9602f4577b2ba196b9"
+        },
+        {
+          "file": "sim/tb_af_m4_products.sv",
+          "template_expected": "6aee2b1696c994c2f4ede9d1b367a896b2210d1e572f76e8506f36982bc139d4",
+          "expected": "6aee2b1696c994c2f4ede9d1b367a896b2210d1e572f76e8506f36982bc139d4",
+          "normalization": "CRLF converted to LF",
+          "actual": "6aee2b1696c994c2f4ede9d1b367a896b2210d1e572f76e8506f36982bc139d4"
+        },
+        {
+          "file": "scripts/prepare-m4-products.mjs",
+          "template_expected": "cb0658f5b40608f622653c61a26522c4f5c8697f06609fd88ee27d6274c751ea",
+          "expected": "cb0658f5b40608f622653c61a26522c4f5c8697f06609fd88ee27d6274c751ea",
+          "normalization": "CRLF converted to LF",
+          "actual": "cb0658f5b40608f622653c61a26522c4f5c8697f06609fd88ee27d6274c751ea"
+        },
+        {
+          "file": "scripts/run-vivado-sim-job.mjs",
+          "template_expected": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace",
+          "expected": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace",
+          "normalization": "CRLF converted to LF",
+          "actual": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace"
+        },
+        {
+          "file": "tcl/m4_products.tcl",
+          "template_expected": "d4a749ff3f7f3ed0ac6c7cb8396b331ca86cda4286c7a96c3aa1f4d891751732",
+          "expected": "d4a749ff3f7f3ed0ac6c7cb8396b331ca86cda4286c7a96c3aa1f4d891751732",
+          "normalization": "CRLF converted to LF",
+          "actual": "d4a749ff3f7f3ed0ac6c7cb8396b331ca86cda4286c7a96c3aa1f4d891751732"
+        }
+      ],
+      "migration_driver": {
+        "path": "/home/dingjl/apertureforge/build/cx-linux-products-20261209-01/migration_source_snapshot.json",
+        "sha256": "990a7d515abd9af854d07dd7bbabb4968ff3d0a8ef88c554775e570df2f6281b"
+      },
+      "reader_metrics": null,
+      "reader_metrics_artifact": {
+        "path": "/home/dingjl/apertureforge/build/cx-linux-products-20261209-01/vectors/reader_metrics.json",
+        "sha256": null
+      },
+      "generated_artifacts": [],
+      "simulation": {
+        "status": "COMPLETE",
+        "verification_scope": "EXACT_POL_PRODUCTS_INTEGRAL",
+        "passed": true,
+        "marker_fresh": true,
+        "acceptance": "PASS frames=24 windows=3 stokes=4 extreme_36bit=1 missing_exposure=1 backpressure=1 noncontiguous_rejected=1 partial_flush=1",
+        "metrics": {
+          "frames": 24,
+          "windows": 3,
+          "stokes": 4,
+          "extreme_36bit": 1,
+          "missing_exposure": 1,
+          "backpressure": 1,
+          "noncontiguous_rejected": 1,
+          "partial_flush": 1
+        },
+        "error": null,
+        "artifacts": [
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-products-20261209-01/job_status.json",
+            "sha256": "6f0e62c7efe97f338b1b8de542d92118405f207a70de3bb7eafd14834c107f37"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-products-20261209-01/compile.stdout.txt",
+            "sha256": "7a82bc7be4c25a0a3c5da744b1568f5ab3af5508549cebb30c8de913a6ff1ea7"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-products-20261209-01/elaborate.stdout.txt",
+            "sha256": "00aaf25c9e23b97d6296d47190cb41c9ca1ba155ab519ecbdbbb6e7d6deed013"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-products-20261209-01/simulate.stdout.txt",
+            "sha256": "c1ad921f648022e8cdb95ff8825a25f1f901acb897b9d705f1bc8e41fae3659a"
+          }
+        ],
+        "marker": {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-products-20261209-01/vectors/products_pass.txt",
+          "sha256": "c02f3a0203c904849e10f4609fb7117d1fcd9a523533814029274c12467d700b"
+        }
+      },
+      "synth": {
+        "status": "NOT_COLLECTED"
+      },
+      "routed": {
+        "status": "NOT_COLLECTED"
+      },
+      "report_artifacts": []
+    },
+    {
+      "kind": "faults",
+      "build": "/home/dingjl/apertureforge/build/cx-linux-faults-20261209-01",
+      "state": {
+        "kind": "faults",
+        "worker_pid": 1563205,
+        "started_utc": "2026-12-09T02:23:32.532Z",
+        "scope": "RTL_SIMULATION",
+        "status": "COMPLETE",
+        "phase": "done",
+        "phase_pid": null,
+        "observed_utc": "2026-12-09T02:24:22.135Z",
+        "acceptance": "PASS frames=16 missing_sources=2 bad_frame=1 duplicate=1 all_missing=1 config_flush=1 pause_cycles=2500",
+        "metrics": {
+          "frames": 16,
+          "missing_sources": 2,
+          "bad_frame": 1,
+          "duplicate": 1,
+          "all_missing": 1,
+          "config_flush": 1,
+          "pause_cycles": 2500
+        }
+      },
+      "source_snapshots": [
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-faults-20261209-01/source_snapshot.json",
+          "sha256": "bad78ba01be29004ae8665fdfaff4ba1eecd06168177483eb0be587aa1b5393b"
+        }
+      ],
+      "frozen_sources_match": true,
+      "frozen_sources": [
+        {
+          "file": "rtl/af_afp1_header_check.sv",
+          "template_expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+          "expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+          "normalization": "CRLF converted to LF",
+          "actual": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3"
+        },
+        {
+          "file": "rtl/af_packet_parser.sv",
+          "template_expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+          "expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+          "normalization": "CRLF converted to LF",
+          "actual": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32"
+        },
+        {
+          "file": "rtl/af_ring_control.sv",
+          "template_expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+          "expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+          "normalization": "CRLF converted to LF",
+          "actual": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0"
+        },
+        {
+          "file": "rtl/af_ring_store.sv",
+          "template_expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+          "expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+          "normalization": "CRLF converted to LF",
+          "actual": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03"
+        },
+        {
+          "file": "rtl/af_receive_core.sv",
+          "template_expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+          "expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+          "normalization": "CRLF converted to LF",
+          "actual": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80"
+        },
+        {
+          "file": "rtl/af_rx_ingress.sv",
+          "template_expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+          "expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+          "normalization": "CRLF converted to LF",
+          "actual": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23"
+        },
+        {
+          "file": "rtl/af_receive_pipeline.sv",
+          "template_expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+          "expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+          "normalization": "CRLF converted to LF",
+          "actual": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462"
+        },
+        {
+          "file": "rtl/af_science_reader.sv",
+          "template_expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+          "expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+          "normalization": "CRLF converted to LF",
+          "actual": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63"
+        },
+        {
+          "file": "rtl/af_science_tile_stream.sv",
+          "template_expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+          "expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+          "normalization": "CRLF converted to LF",
+          "actual": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c"
+        },
+        {
+          "file": "rtl/af_beam_l1.sv",
+          "template_expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+          "expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+          "normalization": "CRLF converted to LF",
+          "actual": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee"
+        },
+        {
+          "file": "rtl/af_science_result_fifo.sv",
+          "template_expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+          "expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+          "normalization": "CRLF converted to LF",
+          "actual": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed"
+        },
+        {
+          "file": "rtl/af_l1_science_consumer.sv",
+          "template_expected": "17eb33bba7740038d3c9b5979d381120a5aaea0978908bef3b9f808511d2f361",
+          "expected": "17eb33bba7740038d3c9b5979d381120a5aaea0978908bef3b9f808511d2f361",
+          "normalization": "CRLF converted to LF",
+          "actual": "17eb33bba7740038d3c9b5979d381120a5aaea0978908bef3b9f808511d2f361"
+        },
+        {
+          "file": "sim/tb_af_m4_science_faults.sv",
+          "template_expected": "cbd8cd7c8f35b88e3cca418cb9d85e2f49e4b2c33bcaff1d90da91828c09142d",
+          "expected": "cbd8cd7c8f35b88e3cca418cb9d85e2f49e4b2c33bcaff1d90da91828c09142d",
+          "normalization": "CRLF converted to LF",
+          "actual": "cbd8cd7c8f35b88e3cca418cb9d85e2f49e4b2c33bcaff1d90da91828c09142d"
+        },
+        {
+          "file": "scripts/prepare-m4-science-faults.mjs",
+          "template_expected": "585bf7cefe08c0d0b3414e3a6ae88905bc744b7e69a0996e954895526f9bc9d4",
+          "expected": "585bf7cefe08c0d0b3414e3a6ae88905bc744b7e69a0996e954895526f9bc9d4",
+          "normalization": "CRLF converted to LF",
+          "actual": "585bf7cefe08c0d0b3414e3a6ae88905bc744b7e69a0996e954895526f9bc9d4"
+        },
+        {
+          "file": "scripts/run-vivado-sim-job.mjs",
+          "template_expected": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace",
+          "expected": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace",
+          "normalization": "CRLF converted to LF",
+          "actual": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace"
+        },
+        {
+          "file": "tcl/m4_science_faults.tcl",
+          "template_expected": "20037733066d275bb0f3b7238b7d8e2e079f8aca78817d16c48f3659a75b7857",
+          "expected": "20037733066d275bb0f3b7238b7d8e2e079f8aca78817d16c48f3659a75b7857",
+          "normalization": "CRLF converted to LF",
+          "actual": "20037733066d275bb0f3b7238b7d8e2e079f8aca78817d16c48f3659a75b7857"
+        },
+        {
+          "file": "models/packet.mjs",
+          "template_expected": "e1fbbc61f67f286a90f01d03a8d55e94d96a3ea75e41fe865168815243251033",
+          "expected": "e1fbbc61f67f286a90f01d03a8d55e94d96a3ea75e41fe865168815243251033",
+          "normalization": "CRLF converted to LF",
+          "actual": "e1fbbc61f67f286a90f01d03a8d55e94d96a3ea75e41fe865168815243251033"
+        },
+        {
+          "file": "models/ethernet-frame.mjs",
+          "template_expected": "46a52dfa02ea68e2105a9b0ea02a3eedd54822c839d156cc80a0ed0d22158a84",
+          "expected": "46a52dfa02ea68e2105a9b0ea02a3eedd54822c839d156cc80a0ed0d22158a84",
+          "normalization": "CRLF converted to LF",
+          "actual": "46a52dfa02ea68e2105a9b0ea02a3eedd54822c839d156cc80a0ed0d22158a84"
+        }
+      ],
+      "migration_driver": {
+        "path": "/home/dingjl/apertureforge/build/cx-linux-faults-20261209-01/migration_source_snapshot.json",
+        "sha256": "990a7d515abd9af854d07dd7bbabb4968ff3d0a8ef88c554775e570df2f6281b"
+      },
+      "reader_metrics": null,
+      "reader_metrics_artifact": {
+        "path": "/home/dingjl/apertureforge/build/cx-linux-faults-20261209-01/vectors/reader_metrics.json",
+        "sha256": null
+      },
+      "generated_artifacts": [],
+      "simulation": {
+        "status": "COMPLETE",
+        "verification_scope": "REAL_RECEIVER_SCIENCE_FAULTS",
+        "passed": true,
+        "marker_fresh": true,
+        "acceptance": "PASS frames=16 missing_sources=2 bad_frame=1 duplicate=1 all_missing=1 config_flush=1 pause_cycles=2500",
+        "metrics": {
+          "frames": 16,
+          "missing_sources": 2,
+          "bad_frame": 1,
+          "duplicate": 1,
+          "all_missing": 1,
+          "config_flush": 1,
+          "pause_cycles": 2500
+        },
+        "error": null,
+        "artifacts": [
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-faults-20261209-01/job_status.json",
+            "sha256": "fab5a1d48d1a0e69686af87a33bc5882c5b774068b66b711d7f366a7467090e9"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-faults-20261209-01/compile.stdout.txt",
+            "sha256": "3cd788fc170d1480942f8211eec70d4ae11dd0a27361464af2142629b43968dd"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-faults-20261209-01/elaborate.stdout.txt",
+            "sha256": "0e84604733683da1346577117535d84dbe4e4eb6757b5ad9f0f51145e763ec12"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-faults-20261209-01/simulate.stdout.txt",
+            "sha256": "02d7dd08e8227f4c5d66c0fa8a23949ea9c31aaf399b08c468c205e46bcf06e2"
+          }
+        ],
+        "marker": {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-faults-20261209-01/vectors/science_faults_pass.txt",
+          "sha256": "79e27965f355b625ddaae92a8159a9a869c01c8a425152720ac019ddc730eaf9"
+        }
+      },
+      "synth": {
+        "status": "NOT_COLLECTED"
+      },
+      "routed": {
+        "status": "NOT_COLLECTED"
+      },
+      "report_artifacts": []
+    },
+    {
+      "kind": "cmac",
+      "build": "/home/dingjl/apertureforge/build/cx-linux-cmac-20261209-01",
+      "state": {
+        "kind": "cmac",
+        "worker_pid": 1562317,
+        "started_utc": "2026-12-09T02:23:01.645Z",
+        "scope": "CMAC_SCIENCE_SYNTH_ROUTE",
+        "status": "COMPLETE",
+        "phase": "done",
+        "phase_pid": null,
+        "observed_utc": "2026-12-09T02:37:06.880Z"
+      },
+      "source_snapshots": [
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-cmac-20261209-01/source_snapshot.json",
+          "sha256": "0c55209e8fdc8e793a2f5f78a0d466c885b36bc65438e01579ab64d06a77a125"
+        }
+      ],
+      "frozen_sources_match": true,
+      "frozen_sources": [
+        {
+          "file": "rtl/af_afp1_header_check.sv",
+          "template_expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+          "expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+          "normalization": "CRLF converted to LF",
+          "actual": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3"
+        },
+        {
+          "file": "rtl/af_packet_parser.sv",
+          "template_expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+          "expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+          "normalization": "CRLF converted to LF",
+          "actual": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32"
+        },
+        {
+          "file": "rtl/af_ring_control.sv",
+          "template_expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+          "expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+          "normalization": "CRLF converted to LF",
+          "actual": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0"
+        },
+        {
+          "file": "rtl/af_ring_store.sv",
+          "template_expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+          "expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+          "normalization": "CRLF converted to LF",
+          "actual": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03"
+        },
+        {
+          "file": "rtl/af_receive_core.sv",
+          "template_expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+          "expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+          "normalization": "CRLF converted to LF",
+          "actual": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80"
+        },
+        {
+          "file": "rtl/af_rx_ingress.sv",
+          "template_expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+          "expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+          "normalization": "CRLF converted to LF",
+          "actual": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23"
+        },
+        {
+          "file": "rtl/af_receive_pipeline.sv",
+          "template_expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+          "expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+          "normalization": "CRLF converted to LF",
+          "actual": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462"
+        },
+        {
+          "file": "rtl/af_science_reader.sv",
+          "template_expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+          "expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+          "normalization": "CRLF converted to LF",
+          "actual": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63"
+        },
+        {
+          "file": "rtl/af_science_tile_stream.sv",
+          "template_expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+          "expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+          "normalization": "CRLF converted to LF",
+          "actual": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c"
+        },
+        {
+          "file": "rtl/af_beam_l1.sv",
+          "template_expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+          "expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+          "normalization": "CRLF converted to LF",
+          "actual": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee"
+        },
+        {
+          "file": "rtl/af_science_result_fifo.sv",
+          "template_expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+          "expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+          "normalization": "CRLF converted to LF",
+          "actual": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed"
+        },
+        {
+          "file": "rtl/af_l1_science_consumer.sv",
+          "template_expected": "17eb33bba7740038d3c9b5979d381120a5aaea0978908bef3b9f808511d2f361",
+          "expected": "17eb33bba7740038d3c9b5979d381120a5aaea0978908bef3b9f808511d2f361",
+          "normalization": "CRLF converted to LF",
+          "actual": "17eb33bba7740038d3c9b5979d381120a5aaea0978908bef3b9f808511d2f361"
+        },
+        {
+          "file": "rtl/af_cmac_rx.sv",
+          "template_expected": "b3dad9f252f3333ca7778e4eb48a4f93c5e096738b3966ce3b5d391149a3a7a1",
+          "expected": "b3dad9f252f3333ca7778e4eb48a4f93c5e096738b3966ce3b5d391149a3a7a1",
+          "normalization": "CRLF converted to LF",
+          "actual": "b3dad9f252f3333ca7778e4eb48a4f93c5e096738b3966ce3b5d391149a3a7a1"
+        },
+        {
+          "file": "rtl/af_cmac_beam_l1_shell.sv",
+          "template_expected": "189e4da751a996235fc5b50e8c90c117991b0586806bd4e4bf6d67228729f3b2",
+          "expected": "189e4da751a996235fc5b50e8c90c117991b0586806bd4e4bf6d67228729f3b2",
+          "normalization": "CRLF converted to LF",
+          "actual": "189e4da751a996235fc5b50e8c90c117991b0586806bd4e4bf6d67228729f3b2"
+        },
+        {
+          "file": "constraints/af_cmac_shell_ooc.xdc",
+          "template_expected": "33b590013947a0079da9a876fea50a9b5e7296517d5ed655898c9f08dfa70181",
+          "expected": "33b590013947a0079da9a876fea50a9b5e7296517d5ed655898c9f08dfa70181",
+          "normalization": "CRLF converted to LF",
+          "actual": "33b590013947a0079da9a876fea50a9b5e7296517d5ed655898c9f08dfa70181"
+        },
+        {
+          "file": "tcl/m4_cmac_beam.tcl",
+          "template_expected": "d0c00c5965a2d0548b9c11f86bf324afb33fba15fb9787d8c3dc9c2542681dcb",
+          "expected": "d0c00c5965a2d0548b9c11f86bf324afb33fba15fb9787d8c3dc9c2542681dcb",
+          "normalization": "CRLF converted to LF",
+          "actual": "d0c00c5965a2d0548b9c11f86bf324afb33fba15fb9787d8c3dc9c2542681dcb"
+        },
+        {
+          "file": "scripts/prepare-m4-cmac-beam.mjs",
+          "template_expected": "c7db101e69e4206de821128eaf7c2458b3ab1285c1b7b68d107836197684125a",
+          "expected": "c7db101e69e4206de821128eaf7c2458b3ab1285c1b7b68d107836197684125a",
+          "normalization": "CRLF converted to LF",
+          "actual": "c7db101e69e4206de821128eaf7c2458b3ab1285c1b7b68d107836197684125a"
+        },
+        {
+          "file": "scripts/generate-m4-cmac-beam-shell.mjs",
+          "template_expected": "e7054cd17f377ebe6352b1b3897644ff400dfe1f00e1fb2672b9507d8b9ff175",
+          "expected": "e7054cd17f377ebe6352b1b3897644ff400dfe1f00e1fb2672b9507d8b9ff175",
+          "normalization": "CRLF converted to LF",
+          "actual": "e7054cd17f377ebe6352b1b3897644ff400dfe1f00e1fb2672b9507d8b9ff175"
+        }
+      ],
+      "migration_driver": {
+        "path": "/home/dingjl/apertureforge/build/cx-linux-cmac-20261209-01/migration_source_snapshot.json",
+        "sha256": "990a7d515abd9af854d07dd7bbabb4968ff3d0a8ef88c554775e570df2f6281b"
+      },
+      "reader_metrics": null,
+      "reader_metrics_artifact": {
+        "path": "/home/dingjl/apertureforge/build/cx-linux-cmac-20261209-01/vectors/reader_metrics.json",
+        "sha256": null
+      },
+      "generated_artifacts": [],
+      "simulation": {
+        "status": "NOT_RUN",
+        "verification_scope": null,
+        "passed": false,
+        "marker_fresh": false,
+        "acceptance": null,
+        "metrics": null,
+        "error": null,
+        "artifacts": [],
+        "marker": null
+      },
+      "synth": {
+        "status": "REPORTS_COLLECTED",
+        "lut": 22000,
+        "ff": 21551,
+        "bram36": 84.5,
+        "uram": 8,
+        "dsp": 44
+      },
+      "routed": {
+        "status": "REPORTS_COLLECTED",
+        "lut": 21464,
+        "ff": 20753,
+        "bram36": 84.5,
+        "uram": 8,
+        "dsp": 44,
+        "wns_ns": 0.047,
+        "whs_ns": 0.019,
+        "wpws_ns": 0.003,
+        "no_clock": 0,
+        "unconstrained_internal": 0,
+        "cdc_unsafe": 0,
+        "cdc_unknown": 0,
+        "route_errors": 0,
+        "severe_drc_rows": [],
+        "physical_cells": [
+          "network/cmac/inst/IBUFDS_GTE4_GTREFCLK_INST\tIBUFDS_GTE4\tGTYE4_COMMON_X0Y3",
+          "network/cmac/inst/af_cmac_gt_i/inst/gen_gtwizard_gtye4_top.af_cmac_gt_gtwizard_gtye4_inst/gen_gtwizard_gtye4.gen_channel_container[3].gen_enabled_channel.gtye4_channel_wrapper_inst/channel_inst/gtye4_channel_gen.gen_gtye4_channel_inst[0].GTYE4_CHANNEL_PRIM_INST\tGTYE4_CHANNEL\tGTYE4_CHANNEL_X0Y12",
+          "network/cmac/inst/af_cmac_gt_i/inst/gen_gtwizard_gtye4_top.af_cmac_gt_gtwizard_gtye4_inst/gen_gtwizard_gtye4.gen_channel_container[3].gen_enabled_channel.gtye4_channel_wrapper_inst/channel_inst/gtye4_channel_gen.gen_gtye4_channel_inst[1].GTYE4_CHANNEL_PRIM_INST\tGTYE4_CHANNEL\tGTYE4_CHANNEL_X0Y13",
+          "network/cmac/inst/af_cmac_gt_i/inst/gen_gtwizard_gtye4_top.af_cmac_gt_gtwizard_gtye4_inst/gen_gtwizard_gtye4.gen_channel_container[3].gen_enabled_channel.gtye4_channel_wrapper_inst/channel_inst/gtye4_channel_gen.gen_gtye4_channel_inst[2].GTYE4_CHANNEL_PRIM_INST\tGTYE4_CHANNEL\tGTYE4_CHANNEL_X0Y14",
+          "network/cmac/inst/af_cmac_gt_i/inst/gen_gtwizard_gtye4_top.af_cmac_gt_gtwizard_gtye4_inst/gen_gtwizard_gtye4.gen_channel_container[3].gen_enabled_channel.gtye4_channel_wrapper_inst/channel_inst/gtye4_channel_gen.gen_gtye4_channel_inst[3].GTYE4_CHANNEL_PRIM_INST\tGTYE4_CHANNEL\tGTYE4_CHANNEL_X0Y15",
+          "network/cmac/inst/af_cmac_gt_i/inst/gen_gtwizard_gtye4_top.af_cmac_gt_gtwizard_gtye4_inst/gen_gtwizard_gtye4.gen_common.gen_common_container[3].gen_enabled_common.gtye4_common_wrapper_inst/common_inst/gtye4_common_gen.GTYE4_COMMON_PRIM_INST\tGTYE4_COMMON\tGTYE4_COMMON_X0Y3",
+          "network/cmac/inst/cmac_gtwiz_userclk_rx_inst/gen_gtwiz_userclk_rx_main.bufg_gt_usrclk_inst\tBUFG_GT\tBUFG_GT_X0Y85",
+          "network/cmac/inst/cmac_gtwiz_userclk_tx_inst/gen_gtwiz_userclk_tx_main.bufg_gt_usrclk_inst\tBUFG_GT\tBUFG_GT_X0Y82",
+          "network/cmac/inst/i_af_cmac_top/obsibdaaf4ker2wujpra0sjb\tCMACE4\tCMACE4_X0Y0"
+        ]
+      },
+      "report_artifacts": [
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-cmac-20261209-01/reports/utilization_synth_1.rpt",
+          "sha256": "42a9b3affc1aed7f8671a7cf28163b73f29fdc230a5ea38a501aa8f9c021aa04"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-cmac-20261209-01/reports/timing_synth_1.rpt",
+          "sha256": "2ab027cbe73a1846f349daeeedf3dd649d8232420c3a58b857e81d51f41da567"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-cmac-20261209-01/reports/utilization_impl_1.rpt",
+          "sha256": "23009e273c2d9dfffbc04312c9651cb3c238f87d212d3c531c2335cccf5a20a3"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-cmac-20261209-01/reports/timing_impl_1.rpt",
+          "sha256": "de7f3dfc0da6ce78e192872a196dcbd3962c1a7a0acbb2979d5c8a36acc37d31"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-cmac-20261209-01/reports/cdc_impl_1.rpt",
+          "sha256": "2b1e3197d9bd7f0e492424a60877586d7e0a9c383bf0c66c5d6b6b7fad381cc3"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-cmac-20261209-01/reports/drc.rpt",
+          "sha256": "a80943612201e3b5d8181e40f04d0cd53264f415b01cbff457371b1ca4695276"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-cmac-20261209-01/reports/route_status.rpt",
+          "sha256": "0c6cee89c63ca12228669bd3ff81b99b8e83f136dbbdca59ce0fc6be76d4f41e"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-cmac-20261209-01/reports/bus_skew.rpt",
+          "sha256": "12f434d4343fd0baf35be4a30fb540a9ded64b41121c91df2319548130040361"
+        }
+      ]
+    },
+    {
+      "kind": "serial",
+      "build": "/home/dingjl/apertureforge/build/cx-linux-serial-20261209-01",
+      "state": {
+        "kind": "serial",
+        "worker_pid": 1565248,
+        "started_utc": "2026-12-09T02:24:10.396Z",
+        "scope": "RTL_SIMULATION",
+        "status": "COMPLETE",
+        "phase": "done",
+        "phase_pid": null,
+        "observed_utc": "2026-12-09T05:23:49.392Z",
+        "acceptance": "PASS packets=4096 read_words=8192 end_to_end_cycles=215886 ingress_peak_words=870 peak_resident_sources=256 pause_cycles=2500 pause_windows=1 beam_frames=128",
+        "metrics": {
+          "packets": 4096,
+          "read_words": 8192,
+          "end_to_end_cycles": 215886,
+          "ingress_peak_words": 870,
+          "peak_resident_sources": 256,
+          "pause_cycles": 2500,
+          "pause_windows": 1,
+          "beam_frames": 128
+        }
+      },
+      "source_snapshots": [
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-serial-20261209-01/source_snapshot.json",
+          "sha256": "0c55209e8fdc8e793a2f5f78a0d466c885b36bc65438e01579ab64d06a77a125"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-serial-20261209-01/serial_beam_verification/source_snapshot.json",
+          "sha256": "47de17d95b682e59f014471e7dbe905a5050c368bd02e4ce0c138cf887017487"
+        }
+      ],
+      "frozen_sources_match": true,
+      "frozen_sources": [
+        {
+          "file": "rtl/af_afp1_header_check.sv",
+          "template_expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+          "expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+          "normalization": "CRLF converted to LF",
+          "actual": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3"
+        },
+        {
+          "file": "rtl/af_packet_parser.sv",
+          "template_expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+          "expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+          "normalization": "CRLF converted to LF",
+          "actual": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32"
+        },
+        {
+          "file": "rtl/af_ring_control.sv",
+          "template_expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+          "expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+          "normalization": "CRLF converted to LF",
+          "actual": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0"
+        },
+        {
+          "file": "rtl/af_ring_store.sv",
+          "template_expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+          "expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+          "normalization": "CRLF converted to LF",
+          "actual": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03"
+        },
+        {
+          "file": "rtl/af_receive_core.sv",
+          "template_expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+          "expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+          "normalization": "CRLF converted to LF",
+          "actual": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80"
+        },
+        {
+          "file": "rtl/af_rx_ingress.sv",
+          "template_expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+          "expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+          "normalization": "CRLF converted to LF",
+          "actual": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23"
+        },
+        {
+          "file": "rtl/af_receive_pipeline.sv",
+          "template_expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+          "expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+          "normalization": "CRLF converted to LF",
+          "actual": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462"
+        },
+        {
+          "file": "rtl/af_science_reader.sv",
+          "template_expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+          "expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+          "normalization": "CRLF converted to LF",
+          "actual": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63"
+        },
+        {
+          "file": "rtl/af_science_tile_stream.sv",
+          "template_expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+          "expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+          "normalization": "CRLF converted to LF",
+          "actual": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c"
+        },
+        {
+          "file": "rtl/af_beam_l1.sv",
+          "template_expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+          "expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+          "normalization": "CRLF converted to LF",
+          "actual": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee"
+        },
+        {
+          "file": "rtl/af_science_result_fifo.sv",
+          "template_expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+          "expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+          "normalization": "CRLF converted to LF",
+          "actual": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed"
+        },
+        {
+          "file": "rtl/af_l1_science_consumer.sv",
+          "template_expected": "17eb33bba7740038d3c9b5979d381120a5aaea0978908bef3b9f808511d2f361",
+          "expected": "17eb33bba7740038d3c9b5979d381120a5aaea0978908bef3b9f808511d2f361",
+          "normalization": "CRLF converted to LF",
+          "actual": "17eb33bba7740038d3c9b5979d381120a5aaea0978908bef3b9f808511d2f361"
+        },
+        {
+          "file": "rtl/af_cmac_rx.sv",
+          "template_expected": "b3dad9f252f3333ca7778e4eb48a4f93c5e096738b3966ce3b5d391149a3a7a1",
+          "expected": "b3dad9f252f3333ca7778e4eb48a4f93c5e096738b3966ce3b5d391149a3a7a1",
+          "normalization": "CRLF converted to LF",
+          "actual": "b3dad9f252f3333ca7778e4eb48a4f93c5e096738b3966ce3b5d391149a3a7a1"
+        },
+        {
+          "file": "rtl/af_cmac_beam_l1_shell.sv",
+          "template_expected": "189e4da751a996235fc5b50e8c90c117991b0586806bd4e4bf6d67228729f3b2",
+          "expected": "189e4da751a996235fc5b50e8c90c117991b0586806bd4e4bf6d67228729f3b2",
+          "normalization": "CRLF converted to LF",
+          "actual": "189e4da751a996235fc5b50e8c90c117991b0586806bd4e4bf6d67228729f3b2"
+        },
+        {
+          "file": "constraints/af_cmac_shell_ooc.xdc",
+          "template_expected": "33b590013947a0079da9a876fea50a9b5e7296517d5ed655898c9f08dfa70181",
+          "expected": "33b590013947a0079da9a876fea50a9b5e7296517d5ed655898c9f08dfa70181",
+          "normalization": "CRLF converted to LF",
+          "actual": "33b590013947a0079da9a876fea50a9b5e7296517d5ed655898c9f08dfa70181"
+        },
+        {
+          "file": "tcl/m4_cmac_beam.tcl",
+          "template_expected": "d0c00c5965a2d0548b9c11f86bf324afb33fba15fb9787d8c3dc9c2542681dcb",
+          "expected": "d0c00c5965a2d0548b9c11f86bf324afb33fba15fb9787d8c3dc9c2542681dcb",
+          "normalization": "CRLF converted to LF",
+          "actual": "d0c00c5965a2d0548b9c11f86bf324afb33fba15fb9787d8c3dc9c2542681dcb"
+        },
+        {
+          "file": "scripts/prepare-m4-cmac-beam.mjs",
+          "template_expected": "c7db101e69e4206de821128eaf7c2458b3ab1285c1b7b68d107836197684125a",
+          "expected": "c7db101e69e4206de821128eaf7c2458b3ab1285c1b7b68d107836197684125a",
+          "normalization": "CRLF converted to LF",
+          "actual": "c7db101e69e4206de821128eaf7c2458b3ab1285c1b7b68d107836197684125a"
+        },
+        {
+          "file": "scripts/generate-m4-cmac-beam-shell.mjs",
+          "template_expected": "e7054cd17f377ebe6352b1b3897644ff400dfe1f00e1fb2672b9507d8b9ff175",
+          "expected": "e7054cd17f377ebe6352b1b3897644ff400dfe1f00e1fb2672b9507d8b9ff175",
+          "normalization": "CRLF converted to LF",
+          "actual": "e7054cd17f377ebe6352b1b3897644ff400dfe1f00e1fb2672b9507d8b9ff175"
+        },
+        {
+          "file": "sim/tb_af_cmac_receive_shell.sv",
+          "template_expected": "b8c09aaf19c453363b8e7f80c9572998bcbe3b8d0f2a38ba76607481e07c1e2e",
+          "expected": "940ebba96df68a3ccb6a0a4b353f12a386c082a765aece7b49f9dc6635c42715",
+          "normalization": "raw generated bytes",
+          "actual": "940ebba96df68a3ccb6a0a4b353f12a386c082a765aece7b49f9dc6635c42715"
+        },
+        {
+          "file": "tcl/phase2_cmac_sim.tcl",
+          "template_expected": "63b8155879c3b9d902cd007842f1651a724a68bbf9c115b82872769ca6391f1f",
+          "expected": "a4cc8a568fa8c0301eab21ce939c5e102f9dc23e6f93d5e8b70aa2e72c15ce88",
+          "normalization": "raw generated bytes",
+          "actual": "a4cc8a568fa8c0301eab21ce939c5e102f9dc23e6f93d5e8b70aa2e72c15ce88"
+        },
+        {
+          "file": "tcl/phase2_cmac_serial_run.tcl",
+          "template_expected": "dc2a95764f7be69574b70e209c6f9f1fe775579043168b0fb4cd3c977037d782",
+          "expected": "dc2a95764f7be69574b70e209c6f9f1fe775579043168b0fb4cd3c977037d782",
+          "normalization": "CRLF converted to LF",
+          "actual": "dc2a95764f7be69574b70e209c6f9f1fe775579043168b0fb4cd3c977037d782"
+        },
+        {
+          "file": "scripts/prepare-m4-serial-beam.mjs",
+          "template_expected": "b2c1a4a77cfed2dbfbeae60320ebdd610676a03b42e4624666969b07d5f976e3",
+          "expected": "b2c1a4a77cfed2dbfbeae60320ebdd610676a03b42e4624666969b07d5f976e3",
+          "normalization": "CRLF converted to LF",
+          "actual": "b2c1a4a77cfed2dbfbeae60320ebdd610676a03b42e4624666969b07d5f976e3"
+        },
+        {
+          "file": "scripts/generate-phase2-pipeline-vectors.mjs",
+          "template_expected": "e1863b786fcef33618d9e477bbb27fec9082840ff11c9bbc6ad56e50b03c13ac",
+          "expected": "e1863b786fcef33618d9e477bbb27fec9082840ff11c9bbc6ad56e50b03c13ac",
+          "normalization": "CRLF converted to LF",
+          "actual": "e1863b786fcef33618d9e477bbb27fec9082840ff11c9bbc6ad56e50b03c13ac"
+        },
+        {
+          "file": "scripts/run-vivado-sim-job.mjs",
+          "template_expected": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace",
+          "expected": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace",
+          "normalization": "CRLF converted to LF",
+          "actual": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace"
+        },
+        {
+          "file": "models/packet.mjs",
+          "template_expected": "e1fbbc61f67f286a90f01d03a8d55e94d96a3ea75e41fe865168815243251033",
+          "expected": "e1fbbc61f67f286a90f01d03a8d55e94d96a3ea75e41fe865168815243251033",
+          "normalization": "CRLF converted to LF",
+          "actual": "e1fbbc61f67f286a90f01d03a8d55e94d96a3ea75e41fe865168815243251033"
+        },
+        {
+          "file": "models/ethernet-frame.mjs",
+          "template_expected": "46a52dfa02ea68e2105a9b0ea02a3eedd54822c839d156cc80a0ed0d22158a84",
+          "expected": "46a52dfa02ea68e2105a9b0ea02a3eedd54822c839d156cc80a0ed0d22158a84",
+          "normalization": "CRLF converted to LF",
+          "actual": "46a52dfa02ea68e2105a9b0ea02a3eedd54822c839d156cc80a0ed0d22158a84"
+        }
+      ],
+      "migration_driver": {
+        "path": "/home/dingjl/apertureforge/build/cx-linux-serial-20261209-01/migration_source_snapshot.json",
+        "sha256": "53fef106f4d46c9c7a98a4d1954720bc7755d3dbe319371c515ec927ce0526da"
+      },
+      "reader_metrics": null,
+      "reader_metrics_artifact": {
+        "path": "/home/dingjl/apertureforge/build/cx-linux-serial-20261209-01/vectors/reader_metrics.json",
+        "sha256": null
+      },
+      "generated_artifacts": [
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-serial-20261209-01/serial_beam_verification/source/sim/tb_af_cmac_receive_shell.sv",
+          "sha256": "940ebba96df68a3ccb6a0a4b353f12a386c082a765aece7b49f9dc6635c42715"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-serial-20261209-01/serial_beam_verification/source/tcl/phase2_cmac_sim.tcl",
+          "sha256": "a4cc8a568fa8c0301eab21ce939c5e102f9dc23e6f93d5e8b70aa2e72c15ce88"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-serial-20261209-01/serial_beam_verification/vectors/beam_weights.mem",
+          "sha256": "426197a00c44e75a7f8641536f153706118b7dbf34a4c3a6ead9ec0ac920b559"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-serial-20261209-01/serial_beam_verification/vectors/beam_gold.mem",
+          "sha256": "940a2b374564f25701cd14ceaf3cc64e3e1827552c38d612effd0a761921f50a"
+        }
+      ],
+      "simulation": {
+        "status": "COMPLETE",
+        "verification_scope": "CMAC_GT_SERIAL_BEAM",
+        "passed": true,
+        "marker_fresh": true,
+        "acceptance": "PASS packets=4096 read_words=8192 end_to_end_cycles=215886 ingress_peak_words=870 peak_resident_sources=256 pause_cycles=2500 pause_windows=1 beam_frames=128",
+        "metrics": {
+          "packets": 4096,
+          "read_words": 8192,
+          "end_to_end_cycles": 215886,
+          "ingress_peak_words": 870,
+          "peak_resident_sources": 256,
+          "pause_cycles": 2500,
+          "pause_windows": 1,
+          "beam_frames": 128
+        },
+        "error": null,
+        "artifacts": [
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-serial-20261209-01/serial_beam_verification/job_status.json",
+            "sha256": "3f94c334ce5b5f111244996ca2f9276de2e10bcee771908375fbe984fca931da"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-serial-20261209-01/serial_beam_verification/generated_config.json",
+            "sha256": "668425c8f39de6f63164c05a3ae142d56c69c41c8e3f5d6e0dd3dc0c13dd317e"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-serial-20261209-01/serial_beam_verification/compile.stdout.txt",
+            "sha256": "a54d3212b9181bf47a49414ab78078891cd581be06d0ca2963469b6fb49fb1db"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-serial-20261209-01/serial_beam_verification/elaborate.stdout.txt",
+            "sha256": "4cf9a8cea98777a6959794ca83f806e52ec7227d31eb908bc89847bb8a26e0cd"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-serial-20261209-01/serial_beam_verification/simulate.stdout.txt",
+            "sha256": "85d4b312acff41f2ce7a547e9a09ddef57be9ed9f3e7968679b1cbe65b8a9da1"
+          }
+        ],
+        "marker": {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-serial-20261209-01/serial_beam_verification/vectors/pipeline_pass.txt",
+          "sha256": "0af6e8ba3f558a8ba371eb5fd749dab2f6044a877eff3282ed74697a7f136702"
+        }
+      },
+      "synth": {
+        "status": "NOT_COLLECTED"
+      },
+      "routed": {
+        "status": "NOT_COLLECTED"
+      },
+      "report_artifacts": []
+    },
+    {
+      "kind": "stokes",
+      "build": "/home/dingjl/apertureforge/build/cx-linux-stokes-20261209-01",
+      "state": {
+        "kind": "stokes",
+        "worker_pid": 1642724,
+        "started_utc": "2026-12-09T02:47:17.667Z",
+        "scope": "RTL_SIMULATION",
+        "status": "COMPLETE",
+        "phase": "done",
+        "phase_pid": null,
+        "observed_utc": "2026-12-09T02:48:53.589Z",
+        "acceptance": "PASS packets=32768 words=65536 reads=65536 blocks=128 end_to_end_cycles=1649455 ingress_peak_words=871 peak_resident_sources=256 pause_cycles=40000 pause_windows=16 fragments=262144 overlap_cycles=0 beam_frames=1024 stokes_windows=128",
+        "metrics": {
+          "packets": 32768,
+          "words": 65536,
+          "reads": 65536,
+          "blocks": 128,
+          "end_to_end_cycles": 1649455,
+          "ingress_peak_words": 871,
+          "peak_resident_sources": 256,
+          "pause_cycles": 40000,
+          "pause_windows": 16,
+          "fragments": 262144,
+          "overlap_cycles": 0,
+          "beam_frames": 1024,
+          "stokes_windows": 128
+        }
+      },
+      "source_snapshots": [
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-stokes-20261209-01/source_snapshot.json",
+          "sha256": "deba242ffaeaeafa8c03016399183c8eb4d6df26bf5b61ccc762954b5fd24d7f"
+        }
+      ],
+      "frozen_sources_match": true,
+      "frozen_sources": [
+        {
+          "file": "rtl/af_afp1_header_check.sv",
+          "template_expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+          "expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+          "normalization": "CRLF converted to LF",
+          "actual": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3"
+        },
+        {
+          "file": "rtl/af_packet_parser.sv",
+          "template_expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+          "expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+          "normalization": "CRLF converted to LF",
+          "actual": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32"
+        },
+        {
+          "file": "rtl/af_ring_control.sv",
+          "template_expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+          "expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+          "normalization": "CRLF converted to LF",
+          "actual": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0"
+        },
+        {
+          "file": "rtl/af_ring_store.sv",
+          "template_expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+          "expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+          "normalization": "CRLF converted to LF",
+          "actual": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03"
+        },
+        {
+          "file": "rtl/af_receive_core.sv",
+          "template_expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+          "expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+          "normalization": "CRLF converted to LF",
+          "actual": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80"
+        },
+        {
+          "file": "rtl/af_rx_ingress.sv",
+          "template_expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+          "expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+          "normalization": "CRLF converted to LF",
+          "actual": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23"
+        },
+        {
+          "file": "rtl/af_receive_pipeline.sv",
+          "template_expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+          "expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+          "normalization": "CRLF converted to LF",
+          "actual": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462"
+        },
+        {
+          "file": "rtl/af_science_reader.sv",
+          "template_expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+          "expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+          "normalization": "CRLF converted to LF",
+          "actual": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63"
+        },
+        {
+          "file": "rtl/af_science_tile_stream.sv",
+          "template_expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+          "expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+          "normalization": "CRLF converted to LF",
+          "actual": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c"
+        },
+        {
+          "file": "sim/tb_af_m4_pipeline_reader.sv",
+          "template_expected": "cedd1b8c7c5ba9ec4038e40231446f4df1429a7531e839695c52bf00b1857075",
+          "expected": "cedd1b8c7c5ba9ec4038e40231446f4df1429a7531e839695c52bf00b1857075",
+          "normalization": "CRLF converted to LF",
+          "actual": "cedd1b8c7c5ba9ec4038e40231446f4df1429a7531e839695c52bf00b1857075"
+        },
+        {
+          "file": "scripts/prepare-m4-pipeline-tile.mjs",
+          "template_expected": "730815399bfc46b980d8258c2eada0679c8b3e5bee53c57deb910a08146bbf63",
+          "expected": "730815399bfc46b980d8258c2eada0679c8b3e5bee53c57deb910a08146bbf63",
+          "normalization": "CRLF converted to LF",
+          "actual": "730815399bfc46b980d8258c2eada0679c8b3e5bee53c57deb910a08146bbf63"
+        },
+        {
+          "file": "scripts/generate-phase2-pipeline-vectors.mjs",
+          "template_expected": "e1863b786fcef33618d9e477bbb27fec9082840ff11c9bbc6ad56e50b03c13ac",
+          "expected": "e1863b786fcef33618d9e477bbb27fec9082840ff11c9bbc6ad56e50b03c13ac",
+          "normalization": "CRLF converted to LF",
+          "actual": "e1863b786fcef33618d9e477bbb27fec9082840ff11c9bbc6ad56e50b03c13ac"
+        },
+        {
+          "file": "scripts/run-vivado-sim-job.mjs",
+          "template_expected": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace",
+          "expected": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace",
+          "normalization": "CRLF converted to LF",
+          "actual": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace"
+        },
+        {
+          "file": "models/packet.mjs",
+          "template_expected": "e1fbbc61f67f286a90f01d03a8d55e94d96a3ea75e41fe865168815243251033",
+          "expected": "e1fbbc61f67f286a90f01d03a8d55e94d96a3ea75e41fe865168815243251033",
+          "normalization": "CRLF converted to LF",
+          "actual": "e1fbbc61f67f286a90f01d03a8d55e94d96a3ea75e41fe865168815243251033"
+        },
+        {
+          "file": "models/ethernet-frame.mjs",
+          "template_expected": "46a52dfa02ea68e2105a9b0ea02a3eedd54822c839d156cc80a0ed0d22158a84",
+          "expected": "46a52dfa02ea68e2105a9b0ea02a3eedd54822c839d156cc80a0ed0d22158a84",
+          "normalization": "CRLF converted to LF",
+          "actual": "46a52dfa02ea68e2105a9b0ea02a3eedd54822c839d156cc80a0ed0d22158a84"
+        },
+        {
+          "file": "tcl/m4_pipeline_tile.tcl",
+          "template_expected": "f2beb8660a4e7da74c5c8f2fd4c0eaa8d461a2495c33225811b925733c22e2a6",
+          "expected": "f2beb8660a4e7da74c5c8f2fd4c0eaa8d461a2495c33225811b925733c22e2a6",
+          "normalization": "CRLF converted to LF",
+          "actual": "f2beb8660a4e7da74c5c8f2fd4c0eaa8d461a2495c33225811b925733c22e2a6"
+        },
+        {
+          "file": "constraints/af_pipeline_ooc.xdc",
+          "template_expected": "b4ab6c9aba6ddda8603d1ea31b85a400fb16aaadeb60d92fda63fa8ff0a83fd4",
+          "expected": "b4ab6c9aba6ddda8603d1ea31b85a400fb16aaadeb60d92fda63fa8ff0a83fd4",
+          "normalization": "CRLF converted to LF",
+          "actual": "b4ab6c9aba6ddda8603d1ea31b85a400fb16aaadeb60d92fda63fa8ff0a83fd4"
+        },
+        {
+          "file": "rtl/af_beam_l1.sv",
+          "template_expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+          "expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+          "normalization": "CRLF converted to LF",
+          "actual": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee"
+        },
+        {
+          "file": "rtl/af_science_result_fifo.sv",
+          "template_expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+          "expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+          "normalization": "CRLF converted to LF",
+          "actual": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed"
+        },
+        {
+          "file": "rtl/af_pol_products.sv",
+          "template_expected": "ea2d8c51400d54618e917d139622d09e02844cb6fac76327694ed84c7f7c0bbb",
+          "expected": "ea2d8c51400d54618e917d139622d09e02844cb6fac76327694ed84c7f7c0bbb",
+          "normalization": "CRLF converted to LF",
+          "actual": "ea2d8c51400d54618e917d139622d09e02844cb6fac76327694ed84c7f7c0bbb"
+        },
+        {
+          "file": "rtl/af_stokes_integrator.sv",
+          "template_expected": "23dd797dd5c4a98118c40fcf0dd5016d7bc606bfc88b3f9602f4577b2ba196b9",
+          "expected": "23dd797dd5c4a98118c40fcf0dd5016d7bc606bfc88b3f9602f4577b2ba196b9",
+          "normalization": "CRLF converted to LF",
+          "actual": "23dd797dd5c4a98118c40fcf0dd5016d7bc606bfc88b3f9602f4577b2ba196b9"
+        },
+        {
+          "file": "rtl/af_stokes_output.sv",
+          "template_expected": "f31379428be237837e8c7ab8e841ac48a7a6d911d577ac1a2b514c1d162139d8",
+          "expected": "f31379428be237837e8c7ab8e841ac48a7a6d911d577ac1a2b514c1d162139d8",
+          "normalization": "CRLF converted to LF",
+          "actual": "f31379428be237837e8c7ab8e841ac48a7a6d911d577ac1a2b514c1d162139d8"
+        }
+      ],
+      "migration_driver": {
+        "path": "/home/dingjl/apertureforge/build/cx-linux-stokes-20261209-01/migration_source_snapshot.json",
+        "sha256": "7e654ccd29de57bfd6897891d6c2f4189cc70d7e26aaa821f5607bcd88d20f90"
+      },
+      "reader_metrics": null,
+      "reader_metrics_artifact": {
+        "path": "/home/dingjl/apertureforge/build/cx-linux-stokes-20261209-01/vectors/reader_metrics.json",
+        "sha256": null
+      },
+      "generated_artifacts": [
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-stokes-20261209-01/source/sim/tb_af_m4_pipeline_tile.sv",
+          "sha256": "6b78408f1dbce2a4b6ee588970eb4208d96f91c3e2cfd935287ddd170e02a3e4"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-stokes-20261209-01/vectors/beam_weights.mem",
+          "sha256": "426197a00c44e75a7f8641536f153706118b7dbf34a4c3a6ead9ec0ac920b559"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-stokes-20261209-01/vectors/beam_gold.mem",
+          "sha256": "b68acfd944d76d66b642955c275bb4483bc5f444bdc5e7385945369b104d2b6b"
+        }
+      ],
+      "simulation": {
+        "status": "COMPLETE",
+        "verification_scope": "REAL_RECEIVER_STOKES_K8",
+        "passed": true,
+        "marker_fresh": true,
+        "acceptance": "PASS packets=32768 words=65536 reads=65536 blocks=128 end_to_end_cycles=1649455 ingress_peak_words=871 peak_resident_sources=256 pause_cycles=40000 pause_windows=16 fragments=262144 overlap_cycles=0 beam_frames=1024 stokes_windows=128",
+        "metrics": {
+          "packets": 32768,
+          "words": 65536,
+          "reads": 65536,
+          "blocks": 128,
+          "end_to_end_cycles": 1649455,
+          "ingress_peak_words": 871,
+          "peak_resident_sources": 256,
+          "pause_cycles": 40000,
+          "pause_windows": 16,
+          "fragments": 262144,
+          "overlap_cycles": 0,
+          "beam_frames": 1024,
+          "stokes_windows": 128
+        },
+        "error": null,
+        "artifacts": [
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-stokes-20261209-01/job_status.json",
+            "sha256": "e1d3fff32096978dffb95676f504458dae163226e35b3b5acea5ec9c20d6564c"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-stokes-20261209-01/generated_config.json",
+            "sha256": "e519275a3c489d05b2a5abf1f023d2a8a4267de452b7cfacaa2e4e20e00273c9"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-stokes-20261209-01/compile.stdout.txt",
+            "sha256": "e253903c017fcdeab9bd94585544528e76076dd88b3f76e90dc942c4db0599c5"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-stokes-20261209-01/elaborate.stdout.txt",
+            "sha256": "033fbfc5099b52099622afa123f8d6d23dbb60fa52843fe91972bade1505099d"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-stokes-20261209-01/simulate.stdout.txt",
+            "sha256": "adb77687138d7c620f079b3df303908f514475d7f81c9472bb01a8294eaa69ac"
+          }
+        ],
+        "marker": {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-stokes-20261209-01/vectors/pipeline_tile_pass.txt",
+          "sha256": "eba8d8dfa70959d5a36426b1fbdd5eb2e1fc8782931282472b39abcd3194fa38"
+        }
+      },
+      "synth": {
+        "status": "NOT_COLLECTED"
+      },
+      "routed": {
+        "status": "NOT_COLLECTED"
+      },
+      "report_artifacts": []
+    },
+    {
+      "kind": "output",
+      "build": "/home/dingjl/apertureforge/build/cx-linux-output-20261209-01",
+      "state": {
+        "kind": "output",
+        "worker_pid": 1643758,
+        "started_utc": "2026-12-09T02:48:39.216Z",
+        "scope": "RTL_SIMULATION",
+        "status": "COMPLETE",
+        "phase": "done",
+        "phase_pid": null,
+        "observed_utc": "2026-12-09T02:49:22.846Z",
+        "acceptance": "PASS frames=88 windows=11 stokes=4 queue_full=1 upstream_stall=1 output_stable=1 queued_flush=1 generation_clean=1",
+        "metrics": {
+          "frames": 88,
+          "windows": 11,
+          "stokes": 4,
+          "queue_full": 1,
+          "upstream_stall": 1,
+          "output_stable": 1,
+          "queued_flush": 1,
+          "generation_clean": 1
+        }
+      },
+      "source_snapshots": [
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-output-20261209-01/source_snapshot.json",
+          "sha256": "776626c3092257f89e41848535044584bb0adda6556422d8d2faf75b11fc689e"
+        }
+      ],
+      "frozen_sources_match": true,
+      "frozen_sources": [
+        {
+          "file": "rtl/af_pol_products.sv",
+          "template_expected": "ea2d8c51400d54618e917d139622d09e02844cb6fac76327694ed84c7f7c0bbb",
+          "expected": "ea2d8c51400d54618e917d139622d09e02844cb6fac76327694ed84c7f7c0bbb",
+          "normalization": "CRLF converted to LF",
+          "actual": "ea2d8c51400d54618e917d139622d09e02844cb6fac76327694ed84c7f7c0bbb"
+        },
+        {
+          "file": "rtl/af_stokes_integrator.sv",
+          "template_expected": "23dd797dd5c4a98118c40fcf0dd5016d7bc606bfc88b3f9602f4577b2ba196b9",
+          "expected": "23dd797dd5c4a98118c40fcf0dd5016d7bc606bfc88b3f9602f4577b2ba196b9",
+          "normalization": "CRLF converted to LF",
+          "actual": "23dd797dd5c4a98118c40fcf0dd5016d7bc606bfc88b3f9602f4577b2ba196b9"
+        },
+        {
+          "file": "sim/tb_af_m4_products.sv",
+          "template_expected": "6aee2b1696c994c2f4ede9d1b367a896b2210d1e572f76e8506f36982bc139d4",
+          "expected": "6aee2b1696c994c2f4ede9d1b367a896b2210d1e572f76e8506f36982bc139d4",
+          "normalization": "CRLF converted to LF",
+          "actual": "6aee2b1696c994c2f4ede9d1b367a896b2210d1e572f76e8506f36982bc139d4"
+        },
+        {
+          "file": "scripts/prepare-m4-products.mjs",
+          "template_expected": "fd6ea7bece68e5acac7b8d3c6b9f0f4193327f0994bb640d4bda5b22184dd7a0",
+          "expected": "fd6ea7bece68e5acac7b8d3c6b9f0f4193327f0994bb640d4bda5b22184dd7a0",
+          "normalization": "CRLF converted to LF",
+          "actual": "fd6ea7bece68e5acac7b8d3c6b9f0f4193327f0994bb640d4bda5b22184dd7a0"
+        },
+        {
+          "file": "scripts/run-vivado-sim-job.mjs",
+          "template_expected": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace",
+          "expected": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace",
+          "normalization": "CRLF converted to LF",
+          "actual": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace"
+        },
+        {
+          "file": "tcl/m4_products.tcl",
+          "template_expected": "de2b336b806be5b50260fa2d2cb9c7b848dbe9e7ff48c7fbd20534b22d25dacd",
+          "expected": "de2b336b806be5b50260fa2d2cb9c7b848dbe9e7ff48c7fbd20534b22d25dacd",
+          "normalization": "CRLF converted to LF",
+          "actual": "de2b336b806be5b50260fa2d2cb9c7b848dbe9e7ff48c7fbd20534b22d25dacd"
+        },
+        {
+          "file": "rtl/af_stokes_output.sv",
+          "template_expected": "f31379428be237837e8c7ab8e841ac48a7a6d911d577ac1a2b514c1d162139d8",
+          "expected": "f31379428be237837e8c7ab8e841ac48a7a6d911d577ac1a2b514c1d162139d8",
+          "normalization": "CRLF converted to LF",
+          "actual": "f31379428be237837e8c7ab8e841ac48a7a6d911d577ac1a2b514c1d162139d8"
+        },
+        {
+          "file": "rtl/af_science_result_fifo.sv",
+          "template_expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+          "expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+          "normalization": "CRLF converted to LF",
+          "actual": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed"
+        },
+        {
+          "file": "sim/tb_af_stokes_output.sv",
+          "template_expected": "c59ba9980d97d7e9cf87fb444cdfa36ff874f18c7a803f6915d064af62ae0ac6",
+          "expected": "c59ba9980d97d7e9cf87fb444cdfa36ff874f18c7a803f6915d064af62ae0ac6",
+          "normalization": "CRLF converted to LF",
+          "actual": "c59ba9980d97d7e9cf87fb444cdfa36ff874f18c7a803f6915d064af62ae0ac6"
+        }
+      ],
+      "migration_driver": {
+        "path": "/home/dingjl/apertureforge/build/cx-linux-output-20261209-01/migration_source_snapshot.json",
+        "sha256": "b1a7c831cb7e24bd45fef42caaae0bda9ad82ce7a46113660c89b3f790a4e887"
+      },
+      "reader_metrics": null,
+      "reader_metrics_artifact": {
+        "path": "/home/dingjl/apertureforge/build/cx-linux-output-20261209-01/vectors/reader_metrics.json",
+        "sha256": null
+      },
+      "generated_artifacts": [],
+      "simulation": {
+        "status": "COMPLETE",
+        "verification_scope": "STOKES_FINITE_OUTPUT_QUEUE",
+        "passed": true,
+        "marker_fresh": true,
+        "acceptance": "PASS frames=88 windows=11 stokes=4 queue_full=1 upstream_stall=1 output_stable=1 queued_flush=1 generation_clean=1",
+        "metrics": {
+          "frames": 88,
+          "windows": 11,
+          "stokes": 4,
+          "queue_full": 1,
+          "upstream_stall": 1,
+          "output_stable": 1,
+          "queued_flush": 1,
+          "generation_clean": 1
+        },
+        "error": null,
+        "artifacts": [
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-output-20261209-01/job_status.json",
+            "sha256": "366dd3566cdaaea42d271f0578dd46e93a57dcd19a6e670d06555e47a16a70c2"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-output-20261209-01/compile.stdout.txt",
+            "sha256": "3dd6fa187d26281453c890c19b2b920d46b11e6246aeecbaafc0dbafbca32528"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-output-20261209-01/elaborate.stdout.txt",
+            "sha256": "43e7d12ad4bc2a73e7becadecc6a8d624ae3eb72f65dce063ab7c235010df8f9"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-output-20261209-01/simulate.stdout.txt",
+            "sha256": "755aca152202211142acda1bd6e1874d9f04fe2e2d886786922ee1178c623109"
+          }
+        ],
+        "marker": {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-output-20261209-01/vectors/products_pass.txt",
+          "sha256": "19d3951eb0109706d4104d79335a54676eab0ee082b5d43b8ccbf263766bc3e1"
+        }
+      },
+      "synth": {
+        "status": "NOT_COLLECTED"
+      },
+      "routed": {
+        "status": "NOT_COLLECTED"
+      },
+      "report_artifacts": []
+    },
+    {
+      "kind": "metrics",
+      "build": "/home/dingjl/apertureforge/build/cx-linux-metrics-20261209-01",
+      "state": {
+        "kind": "metrics",
+        "worker_pid": 1647521,
+        "started_utc": "2026-12-09T02:51:29.964Z",
+        "scope": "RTL_SIMULATION",
+        "status": "COMPLETE",
+        "phase": "done",
+        "phase_pid": null,
+        "observed_utc": "2026-12-09T02:53:06.667Z",
+        "acceptance": "PASS packets=32768 words=65536 reads=65536 blocks=128 end_to_end_cycles=1649455 ingress_peak_words=871 peak_resident_sources=256 pause_cycles=40000 pause_windows=16 fragments=262144 overlap_cycles=0 beam_frames=1024 stokes_windows=128",
+        "metrics": {
+          "packets": 32768,
+          "words": 65536,
+          "reads": 65536,
+          "blocks": 128,
+          "end_to_end_cycles": 1649455,
+          "ingress_peak_words": 871,
+          "peak_resident_sources": 256,
+          "pause_cycles": 40000,
+          "pause_windows": 16,
+          "fragments": 262144,
+          "overlap_cycles": 0,
+          "beam_frames": 1024,
+          "stokes_windows": 128
+        }
+      },
+      "source_snapshots": [
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-metrics-20261209-01/source_snapshot.json",
+          "sha256": "074e08e9bb3bac31d2daac48ee342557e5afaf988a1fc1b51e4594931a0b46c8"
+        }
+      ],
+      "frozen_sources_match": true,
+      "frozen_sources": [
+        {
+          "file": "rtl/af_afp1_header_check.sv",
+          "template_expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+          "expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+          "normalization": "CRLF converted to LF",
+          "actual": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3"
+        },
+        {
+          "file": "rtl/af_packet_parser.sv",
+          "template_expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+          "expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+          "normalization": "CRLF converted to LF",
+          "actual": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32"
+        },
+        {
+          "file": "rtl/af_ring_control.sv",
+          "template_expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+          "expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+          "normalization": "CRLF converted to LF",
+          "actual": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0"
+        },
+        {
+          "file": "rtl/af_ring_store.sv",
+          "template_expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+          "expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+          "normalization": "CRLF converted to LF",
+          "actual": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03"
+        },
+        {
+          "file": "rtl/af_receive_core.sv",
+          "template_expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+          "expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+          "normalization": "CRLF converted to LF",
+          "actual": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80"
+        },
+        {
+          "file": "rtl/af_rx_ingress.sv",
+          "template_expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+          "expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+          "normalization": "CRLF converted to LF",
+          "actual": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23"
+        },
+        {
+          "file": "rtl/af_receive_pipeline.sv",
+          "template_expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+          "expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+          "normalization": "CRLF converted to LF",
+          "actual": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462"
+        },
+        {
+          "file": "rtl/af_science_reader.sv",
+          "template_expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+          "expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+          "normalization": "CRLF converted to LF",
+          "actual": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63"
+        },
+        {
+          "file": "rtl/af_science_tile_stream.sv",
+          "template_expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+          "expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+          "normalization": "CRLF converted to LF",
+          "actual": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c"
+        },
+        {
+          "file": "sim/tb_af_m4_pipeline_reader.sv",
+          "template_expected": "cedd1b8c7c5ba9ec4038e40231446f4df1429a7531e839695c52bf00b1857075",
+          "expected": "cedd1b8c7c5ba9ec4038e40231446f4df1429a7531e839695c52bf00b1857075",
+          "normalization": "CRLF converted to LF",
+          "actual": "cedd1b8c7c5ba9ec4038e40231446f4df1429a7531e839695c52bf00b1857075"
+        },
+        {
+          "file": "scripts/prepare-m4-pipeline-tile.mjs",
+          "template_expected": "7a195c26f0ea77da6f5d42a026ae32617487f50be5a465b13f648159ec5fb53f",
+          "expected": "7a195c26f0ea77da6f5d42a026ae32617487f50be5a465b13f648159ec5fb53f",
+          "normalization": "CRLF converted to LF",
+          "actual": "7a195c26f0ea77da6f5d42a026ae32617487f50be5a465b13f648159ec5fb53f"
+        },
+        {
+          "file": "scripts/generate-phase2-pipeline-vectors.mjs",
+          "template_expected": "e1863b786fcef33618d9e477bbb27fec9082840ff11c9bbc6ad56e50b03c13ac",
+          "expected": "e1863b786fcef33618d9e477bbb27fec9082840ff11c9bbc6ad56e50b03c13ac",
+          "normalization": "CRLF converted to LF",
+          "actual": "e1863b786fcef33618d9e477bbb27fec9082840ff11c9bbc6ad56e50b03c13ac"
+        },
+        {
+          "file": "scripts/run-vivado-sim-job.mjs",
+          "template_expected": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace",
+          "expected": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace",
+          "normalization": "CRLF converted to LF",
+          "actual": "88e870106cb6a87c14740db9e19c7fa41bc010a61abe16024387c1e877c7eace"
+        },
+        {
+          "file": "models/packet.mjs",
+          "template_expected": "e1fbbc61f67f286a90f01d03a8d55e94d96a3ea75e41fe865168815243251033",
+          "expected": "e1fbbc61f67f286a90f01d03a8d55e94d96a3ea75e41fe865168815243251033",
+          "normalization": "CRLF converted to LF",
+          "actual": "e1fbbc61f67f286a90f01d03a8d55e94d96a3ea75e41fe865168815243251033"
+        },
+        {
+          "file": "models/ethernet-frame.mjs",
+          "template_expected": "46a52dfa02ea68e2105a9b0ea02a3eedd54822c839d156cc80a0ed0d22158a84",
+          "expected": "46a52dfa02ea68e2105a9b0ea02a3eedd54822c839d156cc80a0ed0d22158a84",
+          "normalization": "CRLF converted to LF",
+          "actual": "46a52dfa02ea68e2105a9b0ea02a3eedd54822c839d156cc80a0ed0d22158a84"
+        },
+        {
+          "file": "tcl/m4_pipeline_tile.tcl",
+          "template_expected": "f2beb8660a4e7da74c5c8f2fd4c0eaa8d461a2495c33225811b925733c22e2a6",
+          "expected": "f2beb8660a4e7da74c5c8f2fd4c0eaa8d461a2495c33225811b925733c22e2a6",
+          "normalization": "CRLF converted to LF",
+          "actual": "f2beb8660a4e7da74c5c8f2fd4c0eaa8d461a2495c33225811b925733c22e2a6"
+        },
+        {
+          "file": "constraints/af_pipeline_ooc.xdc",
+          "template_expected": "b4ab6c9aba6ddda8603d1ea31b85a400fb16aaadeb60d92fda63fa8ff0a83fd4",
+          "expected": "b4ab6c9aba6ddda8603d1ea31b85a400fb16aaadeb60d92fda63fa8ff0a83fd4",
+          "normalization": "CRLF converted to LF",
+          "actual": "b4ab6c9aba6ddda8603d1ea31b85a400fb16aaadeb60d92fda63fa8ff0a83fd4"
+        },
+        {
+          "file": "rtl/af_beam_l1.sv",
+          "template_expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+          "expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+          "normalization": "CRLF converted to LF",
+          "actual": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee"
+        },
+        {
+          "file": "rtl/af_science_result_fifo.sv",
+          "template_expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+          "expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+          "normalization": "CRLF converted to LF",
+          "actual": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed"
+        },
+        {
+          "file": "rtl/af_pol_products.sv",
+          "template_expected": "ea2d8c51400d54618e917d139622d09e02844cb6fac76327694ed84c7f7c0bbb",
+          "expected": "ea2d8c51400d54618e917d139622d09e02844cb6fac76327694ed84c7f7c0bbb",
+          "normalization": "CRLF converted to LF",
+          "actual": "ea2d8c51400d54618e917d139622d09e02844cb6fac76327694ed84c7f7c0bbb"
+        },
+        {
+          "file": "rtl/af_stokes_integrator.sv",
+          "template_expected": "23dd797dd5c4a98118c40fcf0dd5016d7bc606bfc88b3f9602f4577b2ba196b9",
+          "expected": "23dd797dd5c4a98118c40fcf0dd5016d7bc606bfc88b3f9602f4577b2ba196b9",
+          "normalization": "CRLF converted to LF",
+          "actual": "23dd797dd5c4a98118c40fcf0dd5016d7bc606bfc88b3f9602f4577b2ba196b9"
+        },
+        {
+          "file": "rtl/af_stokes_output.sv",
+          "template_expected": "f31379428be237837e8c7ab8e841ac48a7a6d911d577ac1a2b514c1d162139d8",
+          "expected": "f31379428be237837e8c7ab8e841ac48a7a6d911d577ac1a2b514c1d162139d8",
+          "normalization": "CRLF converted to LF",
+          "actual": "f31379428be237837e8c7ab8e841ac48a7a6d911d577ac1a2b514c1d162139d8"
+        }
+      ],
+      "migration_driver": {
+        "path": "/home/dingjl/apertureforge/build/cx-linux-metrics-20261209-01/migration_source_snapshot.json",
+        "sha256": "aa47e8bad82ddb44c9f23d4bb9a07f2ffab8e998cbbb42384a52add55fcb8f31"
+      },
+      "reader_metrics": {
+        "blocks": 128,
+        "reads": 65536,
+        "busy_cycles": 66304,
+        "sample_backpressure_cycles": 0,
+        "reserve_to_done_min_cycles": 4860,
+        "reserve_to_done_max_cycles": 4860,
+        "reserve_to_done_sum_cycles": 622080,
+        "desc_to_done_min_cycles": 518,
+        "desc_to_done_max_cycles": 518,
+        "desc_to_done_sum_cycles": 66304
+      },
+      "reader_metrics_artifact": {
+        "path": "/home/dingjl/apertureforge/build/cx-linux-metrics-20261209-01/vectors/reader_metrics.json",
+        "sha256": "8eaaf1ff070052ad55c70a342831d7e79dd74f50ba77b98e708c4c129ec42ccc"
+      },
+      "generated_artifacts": [
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-metrics-20261209-01/source/sim/tb_af_m4_pipeline_tile.sv",
+          "sha256": "0dd681a3a631c911eecd8e4ec3ca473b6c49078a59fadd205cad68708af8331c"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-metrics-20261209-01/vectors/beam_weights.mem",
+          "sha256": "426197a00c44e75a7f8641536f153706118b7dbf34a4c3a6ead9ec0ac920b559"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-metrics-20261209-01/vectors/beam_gold.mem",
+          "sha256": "b68acfd944d76d66b642955c275bb4483bc5f444bdc5e7385945369b104d2b6b"
+        }
+      ],
+      "simulation": {
+        "status": "COMPLETE",
+        "verification_scope": "REAL_RECEIVER_STOKES_K8",
+        "passed": true,
+        "marker_fresh": true,
+        "acceptance": "PASS packets=32768 words=65536 reads=65536 blocks=128 end_to_end_cycles=1649455 ingress_peak_words=871 peak_resident_sources=256 pause_cycles=40000 pause_windows=16 fragments=262144 overlap_cycles=0 beam_frames=1024 stokes_windows=128",
+        "metrics": {
+          "packets": 32768,
+          "words": 65536,
+          "reads": 65536,
+          "blocks": 128,
+          "end_to_end_cycles": 1649455,
+          "ingress_peak_words": 871,
+          "peak_resident_sources": 256,
+          "pause_cycles": 40000,
+          "pause_windows": 16,
+          "fragments": 262144,
+          "overlap_cycles": 0,
+          "beam_frames": 1024,
+          "stokes_windows": 128
+        },
+        "error": null,
+        "artifacts": [
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-metrics-20261209-01/job_status.json",
+            "sha256": "c5edadda91dadd3d62edfcc500ce689f431c3449733b4ec17438a964e96053d7"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-metrics-20261209-01/generated_config.json",
+            "sha256": "e519275a3c489d05b2a5abf1f023d2a8a4267de452b7cfacaa2e4e20e00273c9"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-metrics-20261209-01/compile.stdout.txt",
+            "sha256": "4f001b8e91fa34cd23f1cd0f43cbb237ee3d97a229fb5b420fd12ef9c2dfb0c2"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-metrics-20261209-01/elaborate.stdout.txt",
+            "sha256": "d4d80774f1809b9eefd753588706adba517ac693d6906ff5bc24448c95c150d6"
+          },
+          {
+            "path": "/home/dingjl/apertureforge/build/cx-linux-metrics-20261209-01/simulate.stdout.txt",
+            "sha256": "492467f2d5b0259c0684b0d40d45685b51c82054ff71ede8c2dd5b52a4016418"
+          }
+        ],
+        "marker": {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-metrics-20261209-01/vectors/pipeline_tile_pass.txt",
+          "sha256": "eba8d8dfa70959d5a36426b1fbdd5eb2e1fc8782931282472b39abcd3194fa38"
+        }
+      },
+      "synth": {
+        "status": "NOT_COLLECTED"
+      },
+      "routed": {
+        "status": "NOT_COLLECTED"
+      },
+      "report_artifacts": []
+    },
+    {
+      "kind": "cmac_stokes",
+      "build": "/home/dingjl/apertureforge/build/cx-linux-cmac_stokes-20261209-01",
+      "state": {
+        "kind": "cmac_stokes",
+        "worker_pid": 1644843,
+        "started_utc": "2026-12-09T02:49:55.826Z",
+        "scope": "RTL_SIMULATION",
+        "status": "COMPLETE",
+        "phase": "done",
+        "phase_pid": null,
+        "observed_utc": "2026-12-09T03:04:29.141Z"
+      },
+      "source_snapshots": [
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-cmac_stokes-20261209-01/source_snapshot.json",
+          "sha256": "b3dd225082da72134585e2dffa63d7acf152a821dcd03e56154c59f161586874"
+        }
+      ],
+      "frozen_sources_match": true,
+      "frozen_sources": [
+        {
+          "file": "rtl/af_afp1_header_check.sv",
+          "template_expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+          "expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+          "normalization": "CRLF converted to LF",
+          "actual": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3"
+        },
+        {
+          "file": "rtl/af_packet_parser.sv",
+          "template_expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+          "expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+          "normalization": "CRLF converted to LF",
+          "actual": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32"
+        },
+        {
+          "file": "rtl/af_ring_control.sv",
+          "template_expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+          "expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+          "normalization": "CRLF converted to LF",
+          "actual": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0"
+        },
+        {
+          "file": "rtl/af_ring_store.sv",
+          "template_expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+          "expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+          "normalization": "CRLF converted to LF",
+          "actual": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03"
+        },
+        {
+          "file": "rtl/af_receive_core.sv",
+          "template_expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+          "expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+          "normalization": "CRLF converted to LF",
+          "actual": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80"
+        },
+        {
+          "file": "rtl/af_rx_ingress.sv",
+          "template_expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+          "expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+          "normalization": "CRLF converted to LF",
+          "actual": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23"
+        },
+        {
+          "file": "rtl/af_receive_pipeline.sv",
+          "template_expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+          "expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+          "normalization": "CRLF converted to LF",
+          "actual": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462"
+        },
+        {
+          "file": "rtl/af_science_reader.sv",
+          "template_expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+          "expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+          "normalization": "CRLF converted to LF",
+          "actual": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63"
+        },
+        {
+          "file": "rtl/af_science_tile_stream.sv",
+          "template_expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+          "expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+          "normalization": "CRLF converted to LF",
+          "actual": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c"
+        },
+        {
+          "file": "rtl/af_beam_l1.sv",
+          "template_expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+          "expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+          "normalization": "CRLF converted to LF",
+          "actual": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee"
+        },
+        {
+          "file": "rtl/af_science_result_fifo.sv",
+          "template_expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+          "expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+          "normalization": "CRLF converted to LF",
+          "actual": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed"
+        },
+        {
+          "file": "rtl/af_l1_science_consumer.sv",
+          "template_expected": "17eb33bba7740038d3c9b5979d381120a5aaea0978908bef3b9f808511d2f361",
+          "expected": "17eb33bba7740038d3c9b5979d381120a5aaea0978908bef3b9f808511d2f361",
+          "normalization": "CRLF converted to LF",
+          "actual": "17eb33bba7740038d3c9b5979d381120a5aaea0978908bef3b9f808511d2f361"
+        },
+        {
+          "file": "rtl/af_cmac_rx.sv",
+          "template_expected": "b3dad9f252f3333ca7778e4eb48a4f93c5e096738b3966ce3b5d391149a3a7a1",
+          "expected": "b3dad9f252f3333ca7778e4eb48a4f93c5e096738b3966ce3b5d391149a3a7a1",
+          "normalization": "CRLF converted to LF",
+          "actual": "b3dad9f252f3333ca7778e4eb48a4f93c5e096738b3966ce3b5d391149a3a7a1"
+        },
+        {
+          "file": "rtl/af_pol_products.sv",
+          "template_expected": "ea2d8c51400d54618e917d139622d09e02844cb6fac76327694ed84c7f7c0bbb",
+          "expected": "ea2d8c51400d54618e917d139622d09e02844cb6fac76327694ed84c7f7c0bbb",
+          "normalization": "CRLF converted to LF",
+          "actual": "ea2d8c51400d54618e917d139622d09e02844cb6fac76327694ed84c7f7c0bbb"
+        },
+        {
+          "file": "rtl/af_stokes_integrator.sv",
+          "template_expected": "23dd797dd5c4a98118c40fcf0dd5016d7bc606bfc88b3f9602f4577b2ba196b9",
+          "expected": "23dd797dd5c4a98118c40fcf0dd5016d7bc606bfc88b3f9602f4577b2ba196b9",
+          "normalization": "CRLF converted to LF",
+          "actual": "23dd797dd5c4a98118c40fcf0dd5016d7bc606bfc88b3f9602f4577b2ba196b9"
+        },
+        {
+          "file": "rtl/af_stokes_output.sv",
+          "template_expected": "f31379428be237837e8c7ab8e841ac48a7a6d911d577ac1a2b514c1d162139d8",
+          "expected": "f31379428be237837e8c7ab8e841ac48a7a6d911d577ac1a2b514c1d162139d8",
+          "normalization": "CRLF converted to LF",
+          "actual": "f31379428be237837e8c7ab8e841ac48a7a6d911d577ac1a2b514c1d162139d8"
+        },
+        {
+          "file": "rtl/af_cmac_stokes_l1_shell.sv",
+          "template_expected": "7e549c2482a51b4db22c765bc3ae1e5c77032cb1679f6f087371cb95d8f2414c",
+          "expected": "7e549c2482a51b4db22c765bc3ae1e5c77032cb1679f6f087371cb95d8f2414c",
+          "normalization": "CRLF converted to LF",
+          "actual": "7e549c2482a51b4db22c765bc3ae1e5c77032cb1679f6f087371cb95d8f2414c"
+        },
+        {
+          "file": "constraints/af_cmac_shell_ooc.xdc",
+          "template_expected": "33b590013947a0079da9a876fea50a9b5e7296517d5ed655898c9f08dfa70181",
+          "expected": "33b590013947a0079da9a876fea50a9b5e7296517d5ed655898c9f08dfa70181",
+          "normalization": "CRLF converted to LF",
+          "actual": "33b590013947a0079da9a876fea50a9b5e7296517d5ed655898c9f08dfa70181"
+        },
+        {
+          "file": "tcl/m4_cmac_stokes.tcl",
+          "template_expected": "b6f2097beb963104fa86d91258a7d4a50a16861a4ab5751c15cf0055333ed7d8",
+          "expected": "b6f2097beb963104fa86d91258a7d4a50a16861a4ab5751c15cf0055333ed7d8",
+          "normalization": "CRLF converted to LF",
+          "actual": "b6f2097beb963104fa86d91258a7d4a50a16861a4ab5751c15cf0055333ed7d8"
+        },
+        {
+          "file": "scripts/prepare-m4-cmac-stokes.mjs",
+          "template_expected": "d6d2e19778187f9e60a46e19c961756b6f88eb324f9697a4b24b94e056be0518",
+          "expected": "d6d2e19778187f9e60a46e19c961756b6f88eb324f9697a4b24b94e056be0518",
+          "normalization": "CRLF converted to LF",
+          "actual": "d6d2e19778187f9e60a46e19c961756b6f88eb324f9697a4b24b94e056be0518"
+        },
+        {
+          "file": "scripts/generate-m4-cmac-stokes-shell.mjs",
+          "template_expected": "b21f2abb65b77c9e38e47a18cb783cdaaa1f311afe89c198f164073edcfa1fd9",
+          "expected": "b21f2abb65b77c9e38e47a18cb783cdaaa1f311afe89c198f164073edcfa1fd9",
+          "normalization": "CRLF converted to LF",
+          "actual": "b21f2abb65b77c9e38e47a18cb783cdaaa1f311afe89c198f164073edcfa1fd9"
+        }
+      ],
+      "migration_driver": {
+        "path": "/home/dingjl/apertureforge/build/cx-linux-cmac_stokes-20261209-01/migration_source_snapshot.json",
+        "sha256": "1cf8bf116ef2ff0826c13f9b4ecc75836272b85fe038e676b4e3e86e612b3486"
+      },
+      "reader_metrics": null,
+      "reader_metrics_artifact": {
+        "path": "/home/dingjl/apertureforge/build/cx-linux-cmac_stokes-20261209-01/vectors/reader_metrics.json",
+        "sha256": null
+      },
+      "generated_artifacts": [],
+      "simulation": {
+        "status": "NOT_RUN",
+        "verification_scope": null,
+        "passed": false,
+        "marker_fresh": false,
+        "acceptance": null,
+        "metrics": null,
+        "error": null,
+        "artifacts": [],
+        "marker": null
+      },
+      "synth": {
+        "status": "REPORTS_COLLECTED",
+        "lut": 24234,
+        "ff": 23980,
+        "bram36": 84.5,
+        "uram": 8,
+        "dsp": 76
+      },
+      "routed": {
+        "status": "REPORTS_COLLECTED",
+        "lut": 23602,
+        "ff": 23182,
+        "bram36": 84.5,
+        "uram": 8,
+        "dsp": 76,
+        "wns_ns": 0.056,
+        "whs_ns": 0.02,
+        "wpws_ns": 0.003,
+        "no_clock": 0,
+        "unconstrained_internal": 0,
+        "cdc_unsafe": 0,
+        "cdc_unknown": 0,
+        "route_errors": 0,
+        "severe_drc_rows": [],
+        "physical_cells": [
+          "network/cmac/inst/IBUFDS_GTE4_GTREFCLK_INST\tIBUFDS_GTE4\tGTYE4_COMMON_X0Y3",
+          "network/cmac/inst/af_cmac_gt_i/inst/gen_gtwizard_gtye4_top.af_cmac_gt_gtwizard_gtye4_inst/gen_gtwizard_gtye4.gen_channel_container[3].gen_enabled_channel.gtye4_channel_wrapper_inst/channel_inst/gtye4_channel_gen.gen_gtye4_channel_inst[0].GTYE4_CHANNEL_PRIM_INST\tGTYE4_CHANNEL\tGTYE4_CHANNEL_X0Y12",
+          "network/cmac/inst/af_cmac_gt_i/inst/gen_gtwizard_gtye4_top.af_cmac_gt_gtwizard_gtye4_inst/gen_gtwizard_gtye4.gen_channel_container[3].gen_enabled_channel.gtye4_channel_wrapper_inst/channel_inst/gtye4_channel_gen.gen_gtye4_channel_inst[1].GTYE4_CHANNEL_PRIM_INST\tGTYE4_CHANNEL\tGTYE4_CHANNEL_X0Y13",
+          "network/cmac/inst/af_cmac_gt_i/inst/gen_gtwizard_gtye4_top.af_cmac_gt_gtwizard_gtye4_inst/gen_gtwizard_gtye4.gen_channel_container[3].gen_enabled_channel.gtye4_channel_wrapper_inst/channel_inst/gtye4_channel_gen.gen_gtye4_channel_inst[2].GTYE4_CHANNEL_PRIM_INST\tGTYE4_CHANNEL\tGTYE4_CHANNEL_X0Y14",
+          "network/cmac/inst/af_cmac_gt_i/inst/gen_gtwizard_gtye4_top.af_cmac_gt_gtwizard_gtye4_inst/gen_gtwizard_gtye4.gen_channel_container[3].gen_enabled_channel.gtye4_channel_wrapper_inst/channel_inst/gtye4_channel_gen.gen_gtye4_channel_inst[3].GTYE4_CHANNEL_PRIM_INST\tGTYE4_CHANNEL\tGTYE4_CHANNEL_X0Y15",
+          "network/cmac/inst/af_cmac_gt_i/inst/gen_gtwizard_gtye4_top.af_cmac_gt_gtwizard_gtye4_inst/gen_gtwizard_gtye4.gen_common.gen_common_container[3].gen_enabled_common.gtye4_common_wrapper_inst/common_inst/gtye4_common_gen.GTYE4_COMMON_PRIM_INST\tGTYE4_COMMON\tGTYE4_COMMON_X0Y3",
+          "network/cmac/inst/cmac_gtwiz_userclk_rx_inst/gen_gtwiz_userclk_rx_main.bufg_gt_usrclk_inst\tBUFG_GT\tBUFG_GT_X0Y85",
+          "network/cmac/inst/cmac_gtwiz_userclk_tx_inst/gen_gtwiz_userclk_tx_main.bufg_gt_usrclk_inst\tBUFG_GT\tBUFG_GT_X0Y82",
+          "network/cmac/inst/i_af_cmac_top/obsibdaaf4ker2wujpra0sjb\tCMACE4\tCMACE4_X0Y0"
+        ]
+      },
+      "report_artifacts": [
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-cmac_stokes-20261209-01/reports/utilization_synth_1.rpt",
+          "sha256": "a39aa5dac171f6a95415f6fb09d0817c7570ab136a77792cca7c63ceef1cbac8"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-cmac_stokes-20261209-01/reports/timing_synth_1.rpt",
+          "sha256": "eef9b9cdd2fbff9dddb4d6913fdcf47ed82cfbaecc32f5f3ea6c706c3bb7aba8"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-cmac_stokes-20261209-01/reports/utilization_impl_1.rpt",
+          "sha256": "48131028f4e0ff8dde12a8368ad06004f0775c7c4ddd1ff6ddcc54a5fe3ab15f"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-cmac_stokes-20261209-01/reports/timing_impl_1.rpt",
+          "sha256": "c76714e2e8212cabae1415ebdd04c439cf9658ea7b63fd107fbc386a40298556"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-cmac_stokes-20261209-01/reports/cdc_impl_1.rpt",
+          "sha256": "5c20115968834dee810993f79d0c9d4f20800a8ca1702bc9df0cb1b4f124f301"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-cmac_stokes-20261209-01/reports/drc.rpt",
+          "sha256": "7d4c5e1197b90421e1bca039354720f733e4eb7464adb66009de878bbf843f69"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-cmac_stokes-20261209-01/reports/route_status.rpt",
+          "sha256": "c91c2c259822fb23395ad6866c9821b94f1ba535a899f5f2228a622c0f042bc7"
+        },
+        {
+          "path": "/home/dingjl/apertureforge/build/cx-linux-cmac_stokes-20261209-01/reports/bus_skew.rpt",
+          "sha256": "567e0c7873dcb3cb5af98b5828a4ae0fb04aab80d1cbe1f163aea638ee2f1eec"
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "Rebuilt Linux results are independent of historical Windows results",
+    "No board, JTAG, DDR, PCIe, driver or RFSoC operations",
+    "CMAC hardware FAST_SIM_MODE=0; separate serial simulation FAST_SIM_MODE=1",
+    "OOC port constraints do not prove board-level timing; no SDF claim"
+  ]
+}

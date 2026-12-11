@@ -1,0 +1,104 @@
+{
+  "date": "2026-12-09",
+  "board": "FNIC-KU5P (xcku5p-ffvb676-1-i)",
+  "host": "Ubuntu 81 (10.204.14.125)",
+  "vivado_version": "2025.1",
+  "stage_summary": {
+    "ext_100gbe_qsfp0_fix": {
+      "usr_access": "0xAF000007",
+      "build_dir": "/home/dingjl/apertureforge/build/cx-core100g-base-20261209-09",
+      "routed_status": "PASS",
+      "timing": {
+        "wns_ns": 0.122,
+        "tns_ns": 0.0,
+        "whs_ns": 0.01,
+        "wpws_ns": 0.003
+      },
+      "fixes_verified": [
+        "QSFP0 sideband pins driven (G10 ModSelL=1, G9 ResetL=1, F9 LPMode=0; F10 ModPrsL=0, E11 IntL=0 observed in VIO)",
+        "CMAC TX_FLOW_CONTROL=0 and RX_FLOW_CONTROL=0 (eliminated 105.9 Mpps PAUSE flood; rx_global_pause delta=0)",
+        "Echo mode targets ConnectX-5 ens9f0np0 (10:70:fd:1e:2a:be / 10.100.0.1:40001)"
+      ],
+      "board_status": "PASS_PHYSICAL_AND_UNICAST_UDP_ECHO",
+      "board_evidence": {
+        "run_dir": "/home/dingjl/apertureforge/build/cx-core100g-ext-echo-20261209-03",
+        "ethtool_ens9f0np0": {
+          "speed": "100000Mb/s",
+          "duplex": "Full",
+          "autoneg": "off",
+          "link_detected": "yes"
+        },
+        "cmac_vio": {
+          "pg": "0xf",
+          "modprsl": 0,
+          "intl": 0,
+          "refclk_100ms": 16113271,
+          "txusr_100ms": 32226541,
+          "rxusr_100ms": 32226592,
+          "aln": 1,
+          "rxs": 1,
+          "lf": 0,
+          "rf": 0,
+          "rsfec_en": 1,
+          "rsfec_aln": 1,
+          "am_lock": "0xf",
+          "corr_cw": 0,
+          "uncorr_cw": 0
+        },
+        "unicast_udp_echo_strict_filter": {
+          "status": "PASS",
+          "local": "10.100.0.1:40001",
+          "fpga": "10.100.0.6:40001",
+          "sizes_18_64_1472_8972_each_100_pkts": {
+            "total_sent": 400,
+            "total_received": 400,
+            "total_exact_match": 400,
+            "total_loss": 0,
+            "total_mismatch": 0,
+            "rtt_p50_us_by_size": {
+              "18": 20.95,
+              "64": 18.88,
+              "1472": 18.85,
+              "8972": 24.57
+            }
+          }
+        }
+      }
+    },
+    "pcie_gen3x8_xdma_smoke": {
+      "usr_access": "0xAF000008",
+      "build_dir": "/home/dingjl/apertureforge/build/cx-pcie-xdma-smoke-20261209-03",
+      "routed_status": "PASS",
+      "timing": {
+        "wns_ns": 0.437,
+        "tns_ns": 0.0,
+        "whs_ns": 0.01,
+        "wpws_ns": 0.0
+      },
+      "utilization": {
+        "clb_luts": 23943,
+        "clb_luts_pct": 11.04,
+        "clb_registers": 28929,
+        "clb_registers_pct": 6.67,
+        "bram_tiles": 66,
+        "bram_tiles_pct": 13.75,
+        "uram": 0,
+        "dsps": 0,
+        "pcie40e4": 1,
+        "gtye4_channel": 8
+      },
+      "board_status": "PASS_LINK_UP_VIO",
+      "board_evidence": {
+        "run_dir": "/home/dingjl/apertureforge/build/cx-pcie-xdma-smoke-board-20261209-01",
+        "usr_access_readback": "0xaf000008",
+        "user_lnk_up": 1,
+        "axi_aresetn": 1,
+        "pcie_reset_n_perstn0": 1,
+        "axi_aclk_100ms_counts": 24999976,
+        "axi_aclk_mhz": 249.99976,
+        "sram_resident": false,
+        "lspci_status": "ROOT_PORT_HIDDEN_BY_ICE_LAKE_BIOS_AT_COLD_BOOT"
+      }
+    }
+  }
+}

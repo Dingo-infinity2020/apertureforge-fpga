@@ -1,0 +1,315 @@
+{
+  "status": "BOARD_CAPTURE_COMPLETE",
+  "scope": "AF000003_READ_ONLY_NO_DOWNLOAD",
+  "registers_page_0": {
+    "255": 0,
+    "0": 1,
+    "2": 38,
+    "3": 16,
+    "4": 0,
+    "5": 0,
+    "27": 112,
+    "28": 131,
+    "29": 0,
+    "30": 0,
+    "31": 2,
+    "32": 2,
+    "33": 2,
+    "34": 2,
+    "35": 0,
+    "36": 0,
+    "37": 0,
+    "38": 0,
+    "39": 0,
+    "40": 0,
+    "41": 0,
+    "42": 0,
+    "218": 4,
+    "230": 0,
+    "241": 5
+  },
+  "successful_reads": 52,
+  "identical_snapshots": true,
+  "clk_sel": 0,
+  "windows": [
+    {
+      "host_us": 1796806199787232,
+      "window_id": 32710,
+      "sys_count": 684279007,
+      "delta0": 79,
+      "delta1": 607003,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806199993808,
+      "window_id": 32712,
+      "sys_count": 704942581,
+      "delta0": 136,
+      "delta1": 345507,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806200201343,
+      "window_id": 32714,
+      "sys_count": 725700020,
+      "delta0": 174,
+      "delta1": 541237,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806200407806,
+      "window_id": 32716,
+      "sys_count": 746338963,
+      "delta0": 77,
+      "delta1": 748268,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806200614303,
+      "window_id": 32718,
+      "sys_count": 766996670,
+      "delta0": 125,
+      "delta1": 570212,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806200820728,
+      "window_id": 32720,
+      "sys_count": 787648505,
+      "delta0": 22,
+      "delta1": 823651,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806201028261,
+      "window_id": 32722,
+      "sys_count": 808392945,
+      "delta0": 27,
+      "delta1": 734677,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806201238511,
+      "window_id": 32724,
+      "sys_count": 829429930,
+      "delta0": 327,
+      "delta1": 714465,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806201445010,
+      "window_id": 32726,
+      "sys_count": 850080146,
+      "delta0": 165,
+      "delta1": 769133,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806201651527,
+      "window_id": 32728,
+      "sys_count": 870729972,
+      "delta0": 232,
+      "delta1": 446057,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806201857948,
+      "window_id": 32730,
+      "sys_count": 891367283,
+      "delta0": 387,
+      "delta1": 997787,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806202065515,
+      "window_id": 32732,
+      "sys_count": 912130306,
+      "delta0": 108,
+      "delta1": 830607,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806202272119,
+      "window_id": 32735,
+      "sys_count": 932780432,
+      "delta0": 324,
+      "delta1": 1403866,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806202477774,
+      "window_id": 32737,
+      "sys_count": 953396167,
+      "delta0": 1060,
+      "delta1": 1121613,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806202684061,
+      "window_id": 32739,
+      "sys_count": 973975855,
+      "delta0": 224,
+      "delta1": 1059791,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806202890595,
+      "window_id": 32741,
+      "sys_count": 994637154,
+      "delta0": 284,
+      "delta1": 846132,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806203098069,
+      "window_id": 32743,
+      "sys_count": 1015375959,
+      "delta0": 201,
+      "delta1": 920109,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806203303877,
+      "window_id": 32745,
+      "sys_count": 1035984891,
+      "delta0": 255,
+      "delta1": 640614,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806203509967,
+      "window_id": 32747,
+      "sys_count": 1056574592,
+      "delta0": 418,
+      "delta1": 631025,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806203720526,
+      "window_id": 32749,
+      "sys_count": 1077628843,
+      "delta0": 1004,
+      "delta1": 756749,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806203926769,
+      "window_id": 32751,
+      "sys_count": 1098257488,
+      "delta0": 313,
+      "delta1": 472693,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806204134083,
+      "window_id": 32753,
+      "sys_count": 1118984001,
+      "delta0": 285,
+      "delta1": 843566,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806204344247,
+      "window_id": 32755,
+      "sys_count": 1140000123,
+      "delta0": 182,
+      "delta1": 590870,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806204550676,
+      "window_id": 32757,
+      "sys_count": 1160643282,
+      "delta0": 109,
+      "delta1": 814312,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806204756802,
+      "window_id": 32759,
+      "sys_count": 1181258580,
+      "delta0": 659,
+      "delta1": 630372,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806204963050,
+      "window_id": 32761,
+      "sys_count": 1201873785,
+      "delta0": 259,
+      "delta1": 1269049,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806205170201,
+      "window_id": 32764,
+      "sys_count": 1222587918,
+      "delta0": 268,
+      "delta1": 867110,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806205381035,
+      "window_id": 32766,
+      "sys_count": 1243243629,
+      "delta0": 90,
+      "delta1": 709051,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806205587245,
+      "window_id": 32768,
+      "sys_count": 1264302457,
+      "delta0": 266,
+      "delta1": 761822,
+      "delta2": 0
+    },
+    {
+      "host_us": 1796806205793606,
+      "window_id": 32770,
+      "sys_count": 1284942483,
+      "delta0": 140,
+      "delta1": 603181,
+      "delta2": 0
+    }
+  ],
+  "delta_min_max": [
+    [
+      22,
+      1060
+    ],
+    [
+      345507,
+      1403866
+    ],
+    [
+      0,
+      0
+    ]
+  ],
+  "reference_qualification": "NOT_ESTABLISHED",
+  "output_voltage_setting_code": 0,
+  "physical_vddo_verified": false,
+  "artifacts": [
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-diagnostic-capture-20261209-02/source_snapshot.json",
+      "sha256": "cab23738b6b8109d9d48b3a361b82b568202bdc5a8a9b83213538d84bfbfe6b3"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-diagnostic-capture-20261209-02/si5338_reads.tsv",
+      "sha256": "7c963e7c613a5be01a8221949bf2d560e96a91e608b0fb124bf8129281031e74"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-diagnostic-capture-20261209-02/reference_windows.tsv",
+      "sha256": "2553644bebd9afa38c7db6928c8b0401e0a6acafbd45d165e5183912e279b320"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-diagnostic-capture-20261209-02/capture.stdout.txt",
+      "sha256": "0851c97479fd983c2ec81ac360470653a5da7911da40d9eca83abd4d4fdb01ea"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-diagnostic-capture-20261209-02/status.txt",
+      "sha256": "a4bccf5c13ef5ff8311e59b34d492bc7072a55298723601a6a9c127053aee8fc"
+    }
+  ]
+}

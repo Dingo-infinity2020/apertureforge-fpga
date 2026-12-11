@@ -1,0 +1,243 @@
+{
+  "archive": {
+    "path": "D:/BaiduNetdiskDownload/FNIC-KU5P/03_Demo/fnic_demo.zip",
+    "bytes": 1154644914,
+    "sha256": "0a3397c723e86dea450062defb66b1f179490f80db25e14279ee2a32fde4973c"
+  },
+  "reference_root": "vendor/fnic-ku5p-demo-20261209",
+  "scope": "Selected vendor reference files; hardware not tested",
+  "clock_export": {
+    "rows": 349,
+    "nonzero_masks": 237,
+    "page_sequence": [
+      1,
+      0
+    ],
+    "compare_161MHz_exports": [
+      {
+        "register": 35,
+        "chapter4": 128,
+        "chapter5": 0,
+        "mask": 255
+      },
+      {
+        "register": 42,
+        "chapter4": 36,
+        "chapter5": 35,
+        "mask": 63
+      },
+      {
+        "register": 242,
+        "chapter4": 2,
+        "chapter5": 0,
+        "mask": 2
+      }
+    ],
+    "coe_crosscheck": [
+      {
+        "path": "fnic_demo/4_si5338/si5338_cfg/si5338_cfg.srcs/sources_1/imports/matlab-parser/Si5338-VIN3-25M-161.1328125MHz-Registers.coe",
+        "matches_chapter4": true,
+        "matches_chapter5": false,
+        "words": 512,
+        "zero_padding_before_length_word": true,
+        "last_word_hex": "00015e",
+        "rom_length_field": 350
+      },
+      {
+        "path": "fnic_demo/4_si5338/si5338_clockbuilder/Si5338-VIN3-25M-161.1328125MHz-Registers.coe",
+        "matches_chapter4": true,
+        "matches_chapter5": false,
+        "words": 512,
+        "zero_padding_before_length_word": true,
+        "last_word_hex": "00015e",
+        "rom_length_field": 350
+      },
+      {
+        "path": "fnic_demo/5_qsfp28/qsfp28_ibert_ex/qsfp28_ibert_ex.ip_user_files/mem_init_files/Si5338-VIN3-25M-161.1328125MHz-Registers.coe",
+        "matches_chapter4": true,
+        "matches_chapter5": false,
+        "words": 512,
+        "zero_padding_before_length_word": true,
+        "last_word_hex": "00015e",
+        "rom_length_field": 350
+      },
+      {
+        "path": "fnic_demo/5_qsfp28/si5338_cfg/matlab-parser/Si5338-VIN3-25M-161.1328125MHz-Registers.coe",
+        "matches_chapter4": false,
+        "matches_chapter5": true,
+        "words": 512,
+        "zero_padding_before_length_word": true,
+        "last_word_hex": "00015e",
+        "rom_length_field": 350
+      },
+      {
+        "path": "fnic_demo/6_corrundum/corundum_25g/corundum_25g.srcs/sources_1/imports/fpga_25g/fpga/Si5338-VIN3-25M-161.1328125MHz-Registers.coe",
+        "matches_chapter4": true,
+        "matches_chapter5": false,
+        "words": 512,
+        "zero_padding_before_length_word": true,
+        "last_word_hex": "00015e",
+        "rom_length_field": 350
+      }
+    ],
+    "active_masked_configuration_rows": 235,
+    "masked_page_select_rows": 2
+  },
+  "files": [
+    {
+      "path": "fnic_demo/4_si5338/si5338_cfg/si5338_cfg.srcs/constrs_1/new/si5338.xdc",
+      "bytes": 880,
+      "sha256": "cedeeec9eb83ac2f5d8b56e9e828506e716a545852ab37d240d34a78aa5e1d29"
+    },
+    {
+      "path": "fnic_demo/4_si5338/si5338_cfg/si5338_cfg.srcs/sources_1/imports/ise14.4-project/i2c_master.vhd",
+      "bytes": 14310,
+      "sha256": "c34482c90b44cccbcb94e2d8d9e92d29430d23c2a53c052c313b7b0f9d40bb70"
+    },
+    {
+      "path": "fnic_demo/4_si5338/si5338_cfg/si5338_cfg.srcs/sources_1/imports/ise14.4-project/si5338.vhd",
+      "bytes": 18832,
+      "sha256": "0792cd6f92f53740f53e7ea2411c3b8e37bed68999948ced1763d97ab70bee3e"
+    },
+    {
+      "path": "fnic_demo/4_si5338/si5338_cfg/si5338_cfg.srcs/sources_1/imports/matlab-parser/Si5338-VIN3-25M-161.1328125MHz-Registers.coe",
+      "bytes": 4355,
+      "sha256": "2044f7f5e5015973f41229d5906b0a2606439f782fc42ef625a7e8538f591118"
+    },
+    {
+      "path": "fnic_demo/4_si5338/si5338_cfg/si5338_cfg.srcs/sources_1/imports/new/si5338_cfg_module.v",
+      "bytes": 562,
+      "sha256": "6badd4fd07979515d064bd405073146feb86cdc49c7f655e03aff0a462fbd773"
+    },
+    {
+      "path": "fnic_demo/4_si5338/si5338_cfg/si5338_cfg.srcs/sources_1/ip/mem_si5338/mem_si5338.xci",
+      "bytes": 49981,
+      "sha256": "877f46c2d78e7bdf30e8ac76996047d020f1c5190493b36a25a5c961452c1c24"
+    },
+    {
+      "path": "fnic_demo/4_si5338/si5338_cfg/si5338_cfg.xpr",
+      "bytes": 19083,
+      "sha256": "a4e0f3f89c9788c1698f01501f5df4acfe86aad6be93dcada53f754cbff6d816"
+    },
+    {
+      "path": "fnic_demo/4_si5338/si5338_clockbuilder/Si5338-VIN3-25M-161.1328125MHz-Registers.coe",
+      "bytes": 4355,
+      "sha256": "2044f7f5e5015973f41229d5906b0a2606439f782fc42ef625a7e8538f591118"
+    },
+    {
+      "path": "fnic_demo/4_si5338/si5338_clockbuilder/Si5338-VIN3-25M-161.1328125MHz-Registers.h",
+      "bytes": 8777,
+      "sha256": "68f455355edfd0b6e08b8f3058397922eba4026c397211a200298b7532d4c5b8"
+    },
+    {
+      "path": "fnic_demo/4_si5338/si5338_clockbuilder/Si5338-VIN3-25M-161.1328125MHz.slabtimeproj",
+      "bytes": 5472,
+      "sha256": "ac790cd562579ab5602112442a600af4d8c1c805fc55f4d9e5223378c4b124da"
+    },
+    {
+      "path": "fnic_demo/5_qsfp28/qsfp28_ibert_ex/imports/example_qsfp28_ibert.v",
+      "bytes": 6997,
+      "sha256": "ff212832d8aab97a9bc63928bfd41ac90b9f19e8b34166a032c3dd807a42c721"
+    },
+    {
+      "path": "fnic_demo/5_qsfp28/qsfp28_ibert_ex/imports/example_qsfp28_ibert.xdc",
+      "bytes": 2184,
+      "sha256": "f335b630aa6da32a144ccd64c329ea02ffe40f290db0925b6f1b8027e3d44429"
+    },
+    {
+      "path": "fnic_demo/5_qsfp28/qsfp28_ibert_ex/imports/ibert_ultrascale_gty_ip_example.xdc",
+      "bytes": 3361,
+      "sha256": "9576609eb109d27c4de84cc06b32b05c38de0ade27b3fcac3230e9cc6fb68fbd"
+    },
+    {
+      "path": "fnic_demo/5_qsfp28/qsfp28_ibert_ex/qsfp28_ibert_ex.ip_user_files/mem_init_files/Si5338-VIN3-25M-161.1328125MHz-Registers.coe",
+      "bytes": 4355,
+      "sha256": "2044f7f5e5015973f41229d5906b0a2606439f782fc42ef625a7e8538f591118"
+    },
+    {
+      "path": "fnic_demo/5_qsfp28/qsfp28_ibert_ex/qsfp28_ibert_ex.srcs/constrs_1/imports/imports/example_qsfp28_ibert.xdc",
+      "bytes": 2184,
+      "sha256": "f335b630aa6da32a144ccd64c329ea02ffe40f290db0925b6f1b8027e3d44429"
+    },
+    {
+      "path": "fnic_demo/5_qsfp28/qsfp28_ibert_ex/qsfp28_ibert_ex.srcs/constrs_1/imports/imports/ibert_ultrascale_gty_ip_example.xdc",
+      "bytes": 3361,
+      "sha256": "9576609eb109d27c4de84cc06b32b05c38de0ade27b3fcac3230e9cc6fb68fbd"
+    },
+    {
+      "path": "fnic_demo/5_qsfp28/qsfp28_ibert_ex/qsfp28_ibert_ex.srcs/constrs_1/new/si5338.xdc",
+      "bytes": 880,
+      "sha256": "cedeeec9eb83ac2f5d8b56e9e828506e716a545852ab37d240d34a78aa5e1d29"
+    },
+    {
+      "path": "fnic_demo/5_qsfp28/qsfp28_ibert_ex/qsfp28_ibert_ex.srcs/sources_1/ip/mem_si5338/mem_si5338.xci",
+      "bytes": 49981,
+      "sha256": "f5efafb85bd067f3835098f29f7caced0fcd894e0ce1a1a0b7e41813d12de987"
+    },
+    {
+      "path": "fnic_demo/5_qsfp28/qsfp28_ibert_ex/qsfp28_ibert_ex.srcs/sources_1/ip/qsfp28_ibert/qsfp28_ibert.xci",
+      "bytes": 186826,
+      "sha256": "278db8ebf22273059667b6ca67241a75e0382cccc20fce79547d760c47b41fd2"
+    },
+    {
+      "path": "fnic_demo/5_qsfp28/qsfp28_ibert_ex/qsfp28_ibert_ex.xpr",
+      "bytes": 17311,
+      "sha256": "8243d416e2ae1e20a8814938797af3433bef12354db442de28d43addd4ce92ae"
+    },
+    {
+      "path": "fnic_demo/5_qsfp28/si5338_cfg/RegisterMap/Si5338-VIN3-25M-156.25MHz-RegisterMap.txt",
+      "bytes": 5497,
+      "sha256": "64de0172251bafff691dbb4a31fe70103580d689983d411baa75fe14b332fbed"
+    },
+    {
+      "path": "fnic_demo/5_qsfp28/si5338_cfg/RegisterMap/Si5338-VIN3-25M-161.1328125MHz-RegisterMap.txt",
+      "bytes": 5516,
+      "sha256": "329f43e894b88e1c3fe1fa79fb99c124dde56802e190f37f5c48306bd61b58e6"
+    },
+    {
+      "path": "fnic_demo/5_qsfp28/si5338_cfg/matlab-parser/Si5338-VIN3-25M-156.25MHz-RegisterMap.coe",
+      "bytes": 4355,
+      "sha256": "1d4fcf8ce0171a53c10a00ee8c59f2d3bcf57a754475a8aceabc8f2fcd21d3ef"
+    },
+    {
+      "path": "fnic_demo/5_qsfp28/si5338_cfg/matlab-parser/Si5338-VIN3-25M-156.25MHz-RegisterMap.h",
+      "bytes": 8795,
+      "sha256": "701bf7177c34c25e7458c651cc6937e3d2f3240dc821601999b0e649af0bdcf4"
+    },
+    {
+      "path": "fnic_demo/5_qsfp28/si5338_cfg/matlab-parser/Si5338-VIN3-25M-161.1328125MHz-RegisterMap.h",
+      "bytes": 8814,
+      "sha256": "904907c5c2328ec95370a57f2a6da9d26810a1c6f1de8b33af626d35bf8def6e"
+    },
+    {
+      "path": "fnic_demo/5_qsfp28/si5338_cfg/matlab-parser/Si5338-VIN3-25M-161.1328125MHz-Registers.coe",
+      "bytes": 4355,
+      "sha256": "de9ba50983a2820ac2add1e703e3acc911a4cdc0592eb1f1b914d0ff4fd7bd25"
+    },
+    {
+      "path": "fnic_demo/6_corrundum/corundum_25g/corundum_25g.srcs/constrs_1/imports/fpga/mqnic/Nexus_K3P_Q/fpga_25g/boot.xdc",
+      "bytes": 193,
+      "sha256": "1471e2f55a6769f5983ad9cfbc73384b93c68d1eb224b52bc89607e7094a4d7d"
+    },
+    {
+      "path": "fnic_demo/6_corrundum/corundum_25g/corundum_25g.srcs/constrs_1/imports/fpga/mqnic/Nexus_K3P_Q/fpga_25g/fpga.xdc",
+      "bytes": 14538,
+      "sha256": "fa362c5d98406ff0e1567a6e53f827cb2108a949de9e20fb0d482f7d33a5ceb6"
+    },
+    {
+      "path": "fnic_demo/6_corrundum/corundum_25g/corundum_25g.srcs/constrs_1/new/ddr4_pin.xdc",
+      "bytes": 31363,
+      "sha256": "46fb87d692e7e04e0df9db3019552a5099dba0b29c7e8a4cbbc65d34966192c1"
+    },
+    {
+      "path": "fnic_demo/6_corrundum/corundum_25g/corundum_25g.srcs/sources_1/imports/fpga_25g/fpga/Si5338-VIN3-25M-161.1328125MHz-Registers.coe",
+      "bytes": 4355,
+      "sha256": "2044f7f5e5015973f41229d5906b0a2606439f782fc42ef625a7e8538f591118"
+    },
+    {
+      "path": "fnic_demo/FINC-KU5P-PIN.xdc",
+      "bytes": 595,
+      "sha256": "6362fee35727426952890bd3f860653b85595275b53fb36bc3693e8e154e9799"
+    }
+  ]
+}

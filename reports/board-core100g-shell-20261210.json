@@ -1,0 +1,51 @@
+{
+  "stage": "B2",
+  "date": "2026-12-10",
+  "usr_access": "0xAF000009",
+  "sim": {
+    "status": "PASS",
+    "build_dir": "/home/dingjl/apertureforge/build/cx-core100g-shell-sim-20261210-02",
+    "testbench": "sim/tb_af_core100g_shell.sv",
+    "result": "AF_CORE100G_SHELL_SIM_PASS arp=1 udp_tx=10 peerA=7 peerB=3 gaps=1 ooo=1 ovf=2"
+  },
+  "routed": {
+    "status": "PASS",
+    "build_dir": "/home/dingjl/apertureforge/build/cx-core100g-shell-20261210-01",
+    "part": "xcku5p-ffvb676-1-i",
+    "wns_ns": 0.011,
+    "tns_ns": 0.0,
+    "whs_ns": 0.014,
+    "ths_ns": 0.0,
+    "wpws_ns": 0.003,
+    "tpws_ns": 0.0,
+    "severe_drc": 0,
+    "black_boxes": 0,
+    "utilization": {
+      "clb_luts": 8608,
+      "clb_luts_pct": 3.97,
+      "clb_registers": 18873,
+      "clb_registers_pct": 4.35,
+      "bram36": 10,
+      "bram36_pct": 2.08,
+      "uram": 0,
+      "dsp": 0
+    }
+  },
+  "board": {
+    "status": "PASS",
+    "build_dir": "/home/dingjl/apertureforge/build/cx-core100g-shell-board-20261210-01",
+    "pma_1s_regression": {
+      "mtu9000_1s": {"gpk": 1383050, "cpk": 1383050, "cby": 12408724600, "udp_gbps": 99.270, "perr": 0, "serr": 0, "peak_words": 141, "bfcs": 0, "corr": 0, "unc": 0, "seq_gap": 0, "seq_ooo": 0},
+      "mtu1500_1s": {"gpk": 8127440, "cpk": 8127440, "cby": 11963591680, "udp_gbps": 95.709, "perr": 0, "serr": 0, "peak_words": 23, "bfcs": 0, "corr": 0, "unc": 0, "seq_gap": 0, "seq_ooo": 0},
+      "min64_1s":   {"gpk": 148809552, "cpk": 148809552, "mpps": 148.810, "perr": 0, "serr": 0, "peak_words": 1, "bfcs": 0, "corr": 0, "unc": 0, "seq_gap": 0, "seq_ooo": 0}
+    },
+    "external_dynamic_echo_and_seq_mon": {
+      "nic": "ens9f0np0 (ConnectX-5 100GbE RS-FEC)",
+      "port_51001": {"stream_id": "0x0001", "sent": 50, "ok": 50, "miss": 0, "mismatch": 0, "rtt_min_us": 19.42, "rtt_p50_us": 32.45},
+      "port_52002_gap_ooo": {"stream_id": "0x0002", "sent": 10, "ok": 10, "miss": 0, "mismatch": 0, "rtt_min_us": 34.51, "rtt_p50_us": 43.13},
+      "port_40001": {"stream_id": "0x0003", "sent": 50, "ok": 50, "miss": 0, "mismatch": 0, "rtt_min_us": 29.24, "rtt_p50_us": 34.61},
+      "vio_after": {"aln": 1, "rxs": 1, "lf": 0, "rf": 0, "rsf": 1, "am": "0xf", "echo": 1, "peak": 141, "bfcs": 0, "corr": 0, "unc": 0, "seq_gap": 1, "seq_ooo": 1, "arp_req": 0, "arp_rep": 0}
+    },
+    "arp_live_board_note": "ARP responder passed SIM (arp=1) and is enabled in hardware (arp_en=1); host ens9f0np0 currently holds permanent static ARP so kernel did not broadcast ARP requests during zero-sudo run."
+  }
+}

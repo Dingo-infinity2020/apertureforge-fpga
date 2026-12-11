@@ -1,0 +1,91 @@
+{
+  "stage": "B4-KIDs0-Scientific-Closed-Loop",
+  "date": "2026-12-10",
+  "usr_access": "0xAF000011",
+  "part": "xcku5p-ffvb676-1-i",
+  "vivado_version": "2025.1",
+  "icd_version": "docs/kids-rfsoc-icd-v1.zh-CN.md (v1.0)",
+  "status": {
+    "MODEL": "PASS",
+    "SIM": "PASS",
+    "SYNTH": "PASS",
+    "ROUTED": "PASS",
+    "BOARD_100GBE_KIDS0": "PASS",
+    "BOARD_PCIE_KIDS0_DMA": "NOT RUN (deferred; requires warm reboot after SRAM reprogram; PCIe C2H egress wired and closed in ROUTED)"
+  },
+  "sim": {
+    "build_dir": "/home/dingjl/apertureforge/build/cx-kids0-sim-20261210-01",
+    "marker": "AF_KIDS0_CORE_SIM_PASS pkts=5 samples=5120 events=8 gap_resets=2 sat=1 dt_suppr=3 err=0",
+    "bit_exact_matches": "8/8",
+    "auto_seq_gap_detect": true
+  },
+  "routed": {
+    "build_dir": "/home/dingjl/apertureforge/build/cx-core100g-kids-20261210-01",
+    "bitstream": "/home/dingjl/apertureforge/build/cx-core100g-kids-20261210-01/af_board_core100g_pcie_kids.bit",
+    "ltx": "/home/dingjl/apertureforge/build/cx-core100g-kids-20261210-01/af_board_core100g_pcie_kids.ltx",
+    "wns_ns": 0.026,
+    "tns_ns": 0.0,
+    "whs_ns": 0.012,
+    "ths_ns": 0.0,
+    "wpws_ns": 0.0,
+    "severe_drc": 0,
+    "black_boxes": 0,
+    "hard_blocks": {
+      "CMACE4": 1,
+      "PCIE40E4": 1,
+      "GTYE4_CHANNEL": 12,
+      "IBUFDS_GTE4": 2
+    },
+    "utilization": {
+      "clb_luts": "35145 / 216960 (16.20%)",
+      "clb_registers": "54932 / 433920 (12.66%)",
+      "bram_tile": "73.5 / 480 (15.31%)",
+      "uram": "0 / 64 (0.00%)",
+      "dsps": "18 / 1824 (0.99%)"
+    }
+  },
+  "board": {
+    "evidence_dir": "/home/dingjl/apertureforge/build/cx-core100g-kids-board-20261210-01",
+    "mode": "vio_cmd=0x3018C00 (KIDs 0 enabled + 100GbE UDP 32-byte event return + RS-FEC ON + ARP ON)",
+    "clocks_mhz": {
+      "gt_ref_clk": 161.133,
+      "txusrclk2": 322.265,
+      "axi_aclk": 250.0
+    },
+    "links": {
+      "cmac_aln": 1,
+      "cmac_rxs": 1,
+      "rsfec_lock": 1,
+      "rsfec_am": "0xf",
+      "pcie_lnk_up": 1,
+      "pcie_axi_rstn": 1
+    },
+    "live_test": {
+      "tx_packets": 5,
+      "tx_bytes_per_pkt": 4128,
+      "tx_samples": 5120,
+      "gold_events": 8,
+      "rx_events": 8,
+      "bit_exact_matches": 8,
+      "mismatches": 0,
+      "vio_after": {
+        "uok": 5,
+        "utx": 8,
+        "peak_words": 65,
+        "bfcs": 0,
+        "rsfec_corr": 0,
+        "rsfec_unc": 0,
+        "br_in": 5,
+        "br_drop": 0,
+        "br_out": 5,
+        "k_pkts": 5,
+        "k_samp": 5120,
+        "k_trig": 8,
+        "k_dt": 3,
+        "k_sat": 1,
+        "k_gap": 2,
+        "k_drop": 0
+      }
+    }
+  }
+}

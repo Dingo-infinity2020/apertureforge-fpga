@@ -1,0 +1,589 @@
+{
+  "stage": "B6",
+  "date": "2026-12-10",
+  "target_device": "xcku5p-ffvb676-1-i",
+  "board": "FNIC-KU5P",
+  "live_bitstream_build_id": "AF000012",
+  "vivado_version": "2025.1",
+  "evidence_dirs": {
+    "board_hil_exp1_2_3": "/home/dingjl/apertureforge/build/cx-kids-paper-b6-20261210-01",
+    "ooc_scale_exp4": "/home/dingjl/apertureforge/build/cx-kids-scale-b6-20261210-02"
+  },
+  "verification_status": {
+    "exp1_physics_hil": "BOARD_PASS",
+    "exp2_live_hot_reconfig": "BOARD_PASS",
+    "exp3_latency_and_stress": "BOARD_PASS",
+    "exp4_xsim_regression": "SIM_PASS (tb_af_kids_1024ch 9/9 + tb_af_kids_core 8/8, err=0)",
+    "exp4_ooc_routed_scaling": "ROUTED_PASS (256/1024 BRAM + 2048/4096 URAM @ 250 MHz)",
+    "full_shell_bitstream_reintegration_of_b6_bram_uram": "NOT_RUN (live board currently runs Stage B5 AF000012)"
+  },
+  "exp1_physics_hil": {
+    "experiment": "B6-Exp1-Physics-HIL",
+    "usr_access": "0xAF000012",
+    "n_chans": 1024,
+    "fs_ch_hz": 244140.625,
+    "dt_us": 4.096,
+    "tau_qp_samples": 3.5,
+    "sigma_white_adc": 120.0,
+    "sigma_pink_tls_adc": 35.0,
+    "elapsed_s": 8.16,
+    "exp1a_snr_resolution_timing": [
+      {
+        "snr_target": 6.0,
+        "injected_photons": 256,
+        "hw_matched": 0,
+        "hw_false_trigs": 0,
+        "completeness_pct": 0.0,
+        "r_fp64": 0.0,
+        "r_ku5p_hw": 0.0,
+        "quant_loss_pct": 0.0,
+        "sigma_t_int_samp": 0.0,
+        "sigma_t_sub_samp": 0.0,
+        "sigma_t_sub_us": 0.0
+      },
+      {
+        "snr_target": 8.0,
+        "injected_photons": 256,
+        "hw_matched": 11,
+        "hw_false_trigs": 0,
+        "completeness_pct": 4.3,
+        "r_fp64": 9.516,
+        "r_ku5p_hw": 9.484,
+        "quant_loss_pct": 0.334,
+        "sigma_t_int_samp": 0.242,
+        "sigma_t_sub_samp": 0.1972,
+        "sigma_t_sub_us": 0.808
+      },
+      {
+        "snr_target": 12.0,
+        "injected_photons": 256,
+        "hw_matched": 254,
+        "hw_false_trigs": 0,
+        "completeness_pct": 99.22,
+        "r_fp64": 4.932,
+        "r_ku5p_hw": 4.927,
+        "quant_loss_pct": 0.102,
+        "sigma_t_int_samp": 0.2922,
+        "sigma_t_sub_samp": 0.1862,
+        "sigma_t_sub_us": 0.763
+      },
+      {
+        "snr_target": 16.0,
+        "injected_photons": 256,
+        "hw_matched": 256,
+        "hw_false_trigs": 0,
+        "completeness_pct": 100.0,
+        "r_fp64": 6.472,
+        "r_ku5p_hw": 6.466,
+        "quant_loss_pct": 0.097,
+        "sigma_t_int_samp": 0.2893,
+        "sigma_t_sub_samp": 0.1709,
+        "sigma_t_sub_us": 0.7
+      },
+      {
+        "snr_target": 22.0,
+        "injected_photons": 256,
+        "hw_matched": 256,
+        "hw_false_trigs": 0,
+        "completeness_pct": 100.0,
+        "r_fp64": 8.278,
+        "r_ku5p_hw": 8.273,
+        "quant_loss_pct": 0.053,
+        "sigma_t_int_samp": 0.297,
+        "sigma_t_sub_samp": 0.1599,
+        "sigma_t_sub_us": 0.655
+      },
+      {
+        "snr_target": 30.0,
+        "injected_photons": 256,
+        "hw_matched": 256,
+        "hw_false_trigs": 0,
+        "completeness_pct": 100.0,
+        "r_fp64": 9.486,
+        "r_ku5p_hw": 9.485,
+        "quant_loss_pct": 0.019,
+        "sigma_t_int_samp": 0.292,
+        "sigma_t_sub_samp": 0.1565,
+        "sigma_t_sub_us": 0.641
+      }
+    ],
+    "exp1b_online_threshold_roc": [
+      {
+        "threshold_sigma": 3.5,
+        "threshold_counts": 1332,
+        "true_positives": 186,
+        "false_positives": 0,
+        "completeness_pct": 72.66,
+        "purity_pct": 100.0,
+        "false_rate_hz_per_px": 0.0
+      },
+      {
+        "threshold_sigma": 4.0,
+        "threshold_counts": 1522,
+        "true_positives": 87,
+        "false_positives": 0,
+        "completeness_pct": 33.98,
+        "purity_pct": 100.0,
+        "false_rate_hz_per_px": 0.0
+      },
+      {
+        "threshold_sigma": 4.5,
+        "threshold_counts": 1713,
+        "true_positives": 25,
+        "false_positives": 0,
+        "completeness_pct": 9.77,
+        "purity_pct": 100.0,
+        "false_rate_hz_per_px": 0.0
+      },
+      {
+        "threshold_sigma": 5.0,
+        "threshold_counts": 1903,
+        "true_positives": 6,
+        "false_positives": 0,
+        "completeness_pct": 2.34,
+        "purity_pct": 100.0,
+        "false_rate_hz_per_px": 0.0
+      },
+      {
+        "threshold_sigma": 6.0,
+        "threshold_counts": 2284,
+        "true_positives": 0,
+        "false_positives": 0,
+        "completeness_pct": 0.0,
+        "purity_pct": 0.0,
+        "false_rate_hz_per_px": 0.0
+      },
+      {
+        "threshold_sigma": 7.0,
+        "threshold_counts": 2664,
+        "true_positives": 0,
+        "false_positives": 0,
+        "completeness_pct": 0.0,
+        "purity_pct": 0.0,
+        "false_rate_hz_per_px": 0.0
+      }
+    ],
+    "exp1c_count_rate_deadtime": [
+      {
+        "rate_cps_per_px": 1000,
+        "total_injected": 67,
+        "hw_detected": 61,
+        "hw_efficiency_pct": 91.04,
+        "theory_nonparalyzable_pct": 88.41
+      },
+      {
+        "rate_cps_per_px": 3000,
+        "total_injected": 159,
+        "hw_detected": 127,
+        "hw_efficiency_pct": 79.87,
+        "theory_nonparalyzable_pct": 71.78
+      },
+      {
+        "rate_cps_per_px": 6000,
+        "total_injected": 333,
+        "hw_detected": 201,
+        "hw_efficiency_pct": 60.36,
+        "theory_nonparalyzable_pct": 55.98
+      },
+      {
+        "rate_cps_per_px": 12000,
+        "total_injected": 719,
+        "hw_detected": 292,
+        "hw_efficiency_pct": 40.61,
+        "theory_nonparalyzable_pct": 38.87
+      },
+      {
+        "rate_cps_per_px": 20000,
+        "total_injected": 1149,
+        "hw_detected": 347,
+        "hw_efficiency_pct": 30.2,
+        "theory_nonparalyzable_pct": 27.61
+      }
+    ]
+  },
+  "exp2_and_exp3_stress_latency": {
+    "experiment": "B6-Exp2-3-HotReconfig-Latency-Stress",
+    "usr_access": "0xAF000012",
+    "exp2_hot_reconfig": {
+      "status": "PASS",
+      "epoch1_expected_chs": [
+        0,
+        128,
+        256,
+        384,
+        512,
+        640,
+        768,
+        896
+      ],
+      "epoch1_rx_chs": [
+        0,
+        128,
+        256,
+        384,
+        512,
+        640,
+        768,
+        896
+      ],
+      "epoch2_expected_chs": [
+        64,
+        192,
+        320,
+        448,
+        576,
+        704,
+        832,
+        1023
+      ],
+      "epoch2_rx_chs": [
+        64,
+        192,
+        320,
+        448,
+        576,
+        704,
+        832,
+        1023
+      ],
+      "epoch2_post_gap_flags_ok": true,
+      "total_rx_events": 16
+    },
+    "exp3a_e2e_latency_us": {
+      "probes_sent": 200,
+      "probes_measured": 200,
+      "min_us": 37.93,
+      "p50_us": 59.96,
+      "p95_us": 77.49,
+      "p99_us": 83.6,
+      "max_us": 171.37
+    },
+    "exp3b_sustained_stress": {
+      "jumbo_packets_sent": 2500,
+      "total_bytes": 20560000,
+      "total_samples": 5120000,
+      "tx_duration_s": 0.3,
+      "sustained_mbps": 548.27,
+      "sustained_msps": 17.067,
+      "expected_events": 500,
+      "rx_events": 500,
+      "status": "PASS"
+    }
+  },
+  "exp4_routed_ooc_scaling": {
+    "part": "xcku5p-ffvb676-1-i",
+    "ku5p_totals": {
+      "lut": 216960,
+      "ff": 433920,
+      "bram36": 480,
+      "uram": 64,
+      "dsp": 1824
+    },
+    "points": [
+      {
+        "n_chans": 256,
+        "ram_style": "block",
+        "status": "ROUTED_PASS",
+        "target_clk_mhz": 250.0,
+        "wns_ns": 0.382,
+        "tns_ns": 0.0,
+        "whs_ns": 0.03,
+        "ths_ns": 0.0,
+        "wpws_ns": 1.427,
+        "est_fmax_mhz": 276.4,
+        "drc_errors": 0,
+        "drc_critical_warnings": 0,
+        "utilization": {
+          "total_lut": 3072,
+          "total_lut_pct": 1.42,
+          "logic_lut": 1433,
+          "lutram": 1536,
+          "srl": 103,
+          "ff": 2677,
+          "ff_pct": 0.62,
+          "bram36": 7,
+          "bram36_pct": 1.46,
+          "bram18": 0,
+          "uram288": 0,
+          "uram288_pct": 0.0,
+          "dsp48e2": 18,
+          "dsp48e2_pct": 0.99
+        },
+        "submodules": {
+          "u_unpack": {
+            "total_lut": 342,
+            "logic_lut": 342,
+            "lutram": 0,
+            "srl": 0,
+            "ff": 1081,
+            "bram36": 0,
+            "bram18": 0,
+            "uram": 0,
+            "dsp": 0
+          },
+          "u_proj": {
+            "total_lut": 598,
+            "logic_lut": 141,
+            "lutram": 448,
+            "srl": 9,
+            "ff": 237,
+            "bram36": 0,
+            "bram18": 0,
+            "uram": 0,
+            "dsp": 2
+          },
+          "u_fir": {
+            "total_lut": 343,
+            "logic_lut": 249,
+            "lutram": 0,
+            "srl": 94,
+            "ff": 406,
+            "bram36": 4,
+            "bram18": 0,
+            "uram": 0,
+            "dsp": 16
+          },
+          "u_trig": {
+            "total_lut": 425,
+            "logic_lut": 425,
+            "lutram": 0,
+            "srl": 0,
+            "ff": 860,
+            "bram36": 3,
+            "bram18": 0,
+            "uram": 0,
+            "dsp": 0
+          }
+        }
+      },
+      {
+        "n_chans": 1024,
+        "ram_style": "block",
+        "status": "ROUTED_PASS",
+        "target_clk_mhz": 250.0,
+        "wns_ns": 0.53,
+        "tns_ns": 0.0,
+        "whs_ns": 0.02,
+        "ths_ns": 0.0,
+        "wpws_ns": 1.427,
+        "est_fmax_mhz": 288.2,
+        "drc_errors": 0,
+        "drc_critical_warnings": 0,
+        "utilization": {
+          "total_lut": 4718,
+          "total_lut_pct": 2.17,
+          "logic_lut": 1737,
+          "lutram": 2880,
+          "srl": 101,
+          "ff": 2759,
+          "ff_pct": 0.64,
+          "bram36": 14,
+          "bram36_pct": 2.92,
+          "bram18": 0,
+          "uram288": 0,
+          "uram288_pct": 0.0,
+          "dsp48e2": 18,
+          "dsp48e2_pct": 0.99
+        },
+        "submodules": {
+          "u_unpack": {
+            "total_lut": 362,
+            "logic_lut": 362,
+            "lutram": 0,
+            "srl": 0,
+            "ff": 1149,
+            "bram36": 0,
+            "bram18": 0,
+            "uram": 0,
+            "dsp": 0
+          },
+          "u_proj": {
+            "total_lut": 2230,
+            "logic_lut": 429,
+            "lutram": 1792,
+            "srl": 9,
+            "ff": 239,
+            "bram36": 0,
+            "bram18": 0,
+            "uram": 0,
+            "dsp": 2
+          },
+          "u_fir": {
+            "total_lut": 346,
+            "logic_lut": 254,
+            "lutram": 0,
+            "srl": 92,
+            "ff": 415,
+            "bram36": 8,
+            "bram18": 0,
+            "uram": 0,
+            "dsp": 16
+          },
+          "u_trig": {
+            "total_lut": 413,
+            "logic_lut": 413,
+            "lutram": 0,
+            "srl": 0,
+            "ff": 863,
+            "bram36": 6,
+            "bram18": 0,
+            "uram": 0,
+            "dsp": 0
+          }
+        }
+      },
+      {
+        "n_chans": 2048,
+        "ram_style": "ultra",
+        "status": "ROUTED_PASS",
+        "target_clk_mhz": 250.0,
+        "wns_ns": 0.534,
+        "tns_ns": 0.0,
+        "whs_ns": 0.036,
+        "ths_ns": 0.0,
+        "wpws_ns": 1.27,
+        "est_fmax_mhz": 288.5,
+        "drc_errors": 0,
+        "drc_critical_warnings": 0,
+        "utilization": {
+          "total_lut": 7157,
+          "total_lut_pct": 3.3,
+          "logic_lut": 2385,
+          "lutram": 4672,
+          "srl": 100,
+          "ff": 2854,
+          "ff_pct": 0.66,
+          "bram36": 0,
+          "bram36_pct": 0.0,
+          "bram18": 0,
+          "uram288": 7,
+          "uram288_pct": 10.94,
+          "dsp48e2": 18,
+          "dsp48e2_pct": 0.99
+        },
+        "submodules": {
+          "u_unpack": {
+            "total_lut": 389,
+            "logic_lut": 389,
+            "lutram": 0,
+            "srl": 0,
+            "ff": 1240,
+            "bram36": 0,
+            "bram18": 0,
+            "uram": 0,
+            "dsp": 0
+          },
+          "u_proj": {
+            "total_lut": 4502,
+            "logic_lut": 909,
+            "lutram": 3584,
+            "srl": 9,
+            "ff": 240,
+            "bram36": 0,
+            "bram18": 0,
+            "uram": 0,
+            "dsp": 2
+          },
+          "u_fir": {
+            "total_lut": 347,
+            "logic_lut": 256,
+            "lutram": 0,
+            "srl": 91,
+            "ff": 418,
+            "bram36": 0,
+            "bram18": 0,
+            "uram": 4,
+            "dsp": 16
+          },
+          "u_trig": {
+            "total_lut": 554,
+            "logic_lut": 554,
+            "lutram": 0,
+            "srl": 0,
+            "ff": 863,
+            "bram36": 0,
+            "bram18": 0,
+            "uram": 3,
+            "dsp": 0
+          }
+        }
+      },
+      {
+        "n_chans": 4096,
+        "ram_style": "ultra",
+        "status": "ROUTED_PASS",
+        "target_clk_mhz": 250.0,
+        "wns_ns": 0.413,
+        "tns_ns": 0.0,
+        "whs_ns": 0.012,
+        "ths_ns": 0.0,
+        "wpws_ns": 1.27,
+        "est_fmax_mhz": 278.8,
+        "drc_errors": 0,
+        "drc_critical_warnings": 0,
+        "utilization": {
+          "total_lut": 11449,
+          "total_lut_pct": 5.28,
+          "logic_lut": 3094,
+          "lutram": 8256,
+          "srl": 99,
+          "ff": 2921,
+          "ff_pct": 0.67,
+          "bram36": 0,
+          "bram36_pct": 0.0,
+          "bram18": 0,
+          "uram288": 7,
+          "uram288_pct": 10.94,
+          "dsp48e2": 18,
+          "dsp48e2_pct": 0.99
+        },
+        "submodules": {
+          "u_unpack": {
+            "total_lut": 458,
+            "logic_lut": 458,
+            "lutram": 0,
+            "srl": 0,
+            "ff": 1300,
+            "bram36": 0,
+            "bram18": 0,
+            "uram": 0,
+            "dsp": 0
+          },
+          "u_proj": {
+            "total_lut": 8853,
+            "logic_lut": 1676,
+            "lutram": 7168,
+            "srl": 9,
+            "ff": 241,
+            "bram36": 0,
+            "bram18": 0,
+            "uram": 0,
+            "dsp": 2
+          },
+          "u_fir": {
+            "total_lut": 337,
+            "logic_lut": 247,
+            "lutram": 0,
+            "srl": 90,
+            "ff": 423,
+            "bram36": 0,
+            "bram18": 0,
+            "uram": 4,
+            "dsp": 16
+          },
+          "u_trig": {
+            "total_lut": 433,
+            "logic_lut": 433,
+            "lutram": 0,
+            "srl": 0,
+            "ff": 864,
+            "bram36": 0,
+            "bram18": 0,
+            "uram": 3,
+            "dsp": 0
+          }
+        }
+      }
+    ]
+  }
+}

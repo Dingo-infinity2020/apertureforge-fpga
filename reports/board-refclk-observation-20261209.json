@@ -1,0 +1,331 @@
+{
+  "schema": 1,
+  "observed_utc": "2026-12-09T05:17:52.493374+00:00",
+  "status": "MEASUREMENT_COMPLETE",
+  "scope": "BOARD_PASSIVE_REFERENCE_CLOCK_ACTIVITY_ONLY",
+  "observer_health": "PASS",
+  "firmware_identity": "AF000002",
+  "sram_programs_completed": 1,
+  "flash_written": false,
+  "cable_connected": false,
+  "samples": [
+    {
+      "host_us": 1796793145693204,
+      "window_id": 3,
+      "sys_count": 35721458,
+      "deltas": [
+        5,
+        684245,
+        0
+      ]
+    },
+    {
+      "host_us": 1796793145900801,
+      "window_id": 5,
+      "sys_count": 56582591,
+      "deltas": [
+        4,
+        871266,
+        0
+      ]
+    },
+    {
+      "host_us": 1796793146109035,
+      "window_id": 7,
+      "sys_count": 77424821,
+      "deltas": [
+        0,
+        1159513,
+        0
+      ]
+    },
+    {
+      "host_us": 1796793146316026,
+      "window_id": 9,
+      "sys_count": 98129049,
+      "deltas": [
+        0,
+        1175931,
+        0
+      ]
+    },
+    {
+      "host_us": 1796793146527766,
+      "window_id": 11,
+      "sys_count": 119299325,
+      "deltas": [
+        1,
+        1442186,
+        0
+      ]
+    },
+    {
+      "host_us": 1796793146735120,
+      "window_id": 14,
+      "sys_count": 140025444,
+      "deltas": [
+        1,
+        1093983,
+        0
+      ]
+    }
+  ],
+  "channels": [
+    {
+      "index": 0,
+      "pins": [
+        "K7",
+        "K6"
+      ],
+      "source": "Si5338 CLK0",
+      "window_deltas": [
+        5,
+        4,
+        0,
+        0,
+        1,
+        1
+      ],
+      "activity": "EDGES_DETECTED",
+      "mean_ratio_to_sys_clock": 2.9333333333333333e-06,
+      "mean_hz_assuming_sys100MHz": 293.3333333333333,
+      "min_hz_assuming_sys100MHz": 0,
+      "max_hz_assuming_sys100MHz": 800,
+      "read_only_repeat": {
+        "windows": 30,
+        "deltas": [
+          1,
+          1,
+          0,
+          2,
+          2,
+          45,
+          6,
+          12,
+          11,
+          9,
+          8,
+          14,
+          8,
+          11,
+          12,
+          48,
+          67,
+          21,
+          14,
+          50,
+          24,
+          30,
+          7,
+          25,
+          44,
+          20,
+          8,
+          12,
+          21,
+          11
+        ],
+        "min_delta": 0,
+        "max_delta": 67,
+        "nominal_rate_min_hz": 0,
+        "nominal_rate_max_hz": 10720,
+        "relative_span": 3.6948529411764706,
+        "gross_stability_threshold": 0.01,
+        "assessment": "SPARSE_ACTIVITY_NOT_100G_REFERENCE"
+      }
+    },
+    {
+      "index": 1,
+      "pins": [
+        "P7",
+        "P6"
+      ],
+      "source": "Si5338 CLK1",
+      "window_deltas": [
+        684245,
+        871266,
+        1159513,
+        1175931,
+        1442186,
+        1093983
+      ],
+      "activity": "EDGES_DETECTED",
+      "mean_ratio_to_sys_clock": 1.7138997333333332,
+      "mean_hz_assuming_sys100MHz": 171389973.3333333,
+      "min_hz_assuming_sys100MHz": 109479200,
+      "max_hz_assuming_sys100MHz": 230749760,
+      "read_only_repeat": {
+        "windows": 30,
+        "deltas": [
+          1055380,
+          1139724,
+          977551,
+          891304,
+          602528,
+          783236,
+          959234,
+          778324,
+          642728,
+          814617,
+          849216,
+          1145316,
+          851331,
+          749887,
+          915886,
+          1020887,
+          777985,
+          780748,
+          752835,
+          740649,
+          1224254,
+          991764,
+          1452489,
+          1100746,
+          1296619,
+          1031206,
+          909405,
+          716477,
+          1030828,
+          513725
+        ],
+        "min_delta": 513725,
+        "max_delta": 1452489,
+        "nominal_rate_min_hz": 82196000,
+        "nominal_rate_max_hz": 232398240,
+        "relative_span": 1.0242224217519378,
+        "gross_stability_threshold": 0.01,
+        "assessment": "VARIABLE_ACTIVITY_NOT_STABLE_REFERENCE"
+      }
+    },
+    {
+      "index": 2,
+      "pins": [
+        "V7",
+        "V6"
+      ],
+      "source": "Si5338 CLK2",
+      "window_deltas": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "activity": "NO_EDGES_DETECTED",
+      "mean_ratio_to_sys_clock": 0.0,
+      "mean_hz_assuming_sys100MHz": 0.0,
+      "min_hz_assuming_sys100MHz": 0,
+      "max_hz_assuming_sys100MHz": 0,
+      "read_only_repeat": {
+        "windows": 30,
+        "deltas": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "min_delta": 0,
+        "max_delta": 0,
+        "nominal_rate_min_hz": 0,
+        "nominal_rate_max_hz": 0,
+        "relative_span": null,
+        "gross_stability_threshold": 0.01,
+        "assessment": "NO_ACTIVITY_DETECTED"
+      }
+    }
+  ],
+  "candidate": "/home/dingjl/apertureforge/build/cx-board-refclk-20261209-02",
+  "candidate_sha256": {
+    "af_board_refclks.bit": "bd70e7eb336c49cc3f7cbf58f58902e6906ad585f747637010fcda2761761cb1",
+    "af_board_refclks.ltx": "d7d034e9ea61ed21c427e8be20e6c1822c74370134a67464a31ed9e0ad39b78c"
+  },
+  "history": {
+    "first_job": "/home/dingjl/apertureforge/build/cx-board-refclk-program-20261209-01",
+    "first_job_status": "FAILED_CONNECT_BEFORE_TARGET_OPEN",
+    "actual_first_job_sram_program_marker": false,
+    "note": "Launcher server port3123 vs client3125; fixed in fresh02. Original worker substring field could match echoed source; actual runtime line check proves no first download. Original files retained."
+  },
+  "artifacts": [
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-refclk-program-20261209-02/job_status.json",
+      "sha256": "354dc63f0937ae4e99fa29b311c9c082ebe897a1d6f30a2fdf6e853e1c0859de"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-refclk-program-20261209-02/approved_candidate.json",
+      "sha256": "ddc8143b474d1747665d3854e4482cfe3ca910cceed6fbcc962e3b6a76c885e5"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-refclk-program-20261209-02/source_snapshot.json",
+      "sha256": "36c5d911aec1eee85886c53516da3c23ca52aa2df3d5965003fc4215923b7da6"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-refclk-program-20261209-02/reference_samples.tsv",
+      "sha256": "9a33cd1a82e3c13a1b61d1c311e9486eb36a8aace7f3df56590847f1bdbd5bd0"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-refclk-program-20261209-02/vivado.stdout.txt",
+      "sha256": "29f278ed80fe75b0f6ab4166783b62b4325261d06b404b620323dc2185394fa2"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-refclk-program-20261209-02/vivado.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "limits": [
+    "Zero counts mean no activity detected by this observation path, not a diagnosis of Si5338 failure",
+    "Hz estimates assume SYS_CLK=100MHz; actual result is a ratio, no calibrated frequency or jitter claim",
+    "No GT PLL, CMAC, internal/external loopback, Ethernet/IB driver, PCIe, DDR or science-throughput BOARD result",
+    "Current SRAM is AF000002 passive observer; Flash unchanged",
+    "Numerical nominal rates for sparse/variable activity must not be interpreted as a valid clock frequency"
+  ],
+  "repeat": {
+    "scope": "CAPTURE_ONLY_NO_DOWNLOAD",
+    "programmed": false,
+    "artifacts": [
+      {
+        "path": "/home/dingjl/apertureforge/build/cx-board-refclk-capture-20261209-01/source_snapshot.json",
+        "sha256": "accb97f0033d86365f6b2dd68a3033d457f4f516493646f2ee64eb24c16168d4"
+      },
+      {
+        "path": "/home/dingjl/apertureforge/build/cx-board-refclk-capture-20261209-01/reference_repeat.tsv",
+        "sha256": "9b9369a5c493bd2699cf872b13726da3af9e12e7a4cfd5e5a5d70e1901f7145b"
+      },
+      {
+        "path": "/home/dingjl/apertureforge/build/cx-board-refclk-capture-20261209-01/vivado.stdout.txt",
+        "sha256": "d3b97eaffde1f8948b9407ed1074a8cb9354a25fd670195ccbc1c31c75792668"
+      },
+      {
+        "path": "/home/dingjl/apertureforge/build/cx-board-refclk-capture-20261209-01/vivado.stderr.txt",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    ]
+  },
+  "reference_qualification": "NOT_ESTABLISHED_FOR_CMAC"
+}

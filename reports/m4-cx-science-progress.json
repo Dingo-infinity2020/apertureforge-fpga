@@ -1,0 +1,1557 @@
+{
+  "schema": 1,
+  "date": "2026-12-09T02:23:21.066Z",
+  "agent": "Codex",
+  "baseline": "e4e40a7cea5586a17be2c537470fbbe9db25da97",
+  "tool": "Vivado 2025.1",
+  "part": "xcku5p-ffvb676-1-i",
+  "scope": "M4-01 shared L1 path and first 1024-antenna dual-pol one-beam closure; not all M4",
+  "collector": {
+    "path": "D:\\work\\KU5P_Sim\\scripts\\m4-cx-science-evidence.mjs",
+    "sha256": "25af116a50294192a814ab9ce528f57d0d9c17813dfbc8cd377d4b68bce12dfb"
+  },
+  "tile": {
+    "build": "D:\\work\\build\\apertureforge-fpga\\cx-m4-tile-stream-20261106-01",
+    "job": null,
+    "retained": true,
+    "rejected_reason": null,
+    "source_snapshot": {
+      "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-tile-stream-20261106-01\\source_snapshot.json",
+      "sha256": "16b87fbd885a293373463a79c4fbe1c1f6d53b25d0f4d07886b0c842a664ba01"
+    },
+    "rtl_identity": [
+      {
+        "file": "rtl/af_science_tile_stream.sv",
+        "expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+        "frozen_verified": true,
+        "current_matches": true
+      }
+    ],
+    "simulation": {
+      "status": "COMPLETE",
+      "scope": "SCIENCE_TILE_STREAM",
+      "passed": true,
+      "marker_fresh": true,
+      "acceptance": "PASS blocks=10 final_fragments=4096 flush=1 missing_zero=1 overlap=1 backpressure=1",
+      "metrics": {
+        "blocks": 10,
+        "final_fragments": 4096,
+        "flush": 1,
+        "missing_zero": 1,
+        "overlap": 1,
+        "backpressure": 1
+      },
+      "error": null,
+      "started_utc": "2026-11-06T04:07:31.008Z",
+      "observed_utc": "2026-11-06T04:07:36.198Z",
+      "last_progress": null,
+      "artifacts": [
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-tile-stream-20261106-01\\job_status.json",
+          "sha256": "da7a7f708811303e6cc5e59551d7034eff6362c2a0db4a9e17b6bc4df2c2ddca"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-tile-stream-20261106-01\\compile.stdout.txt",
+          "sha256": "c0a164df6528b272dfa509190102f70368a1acb1d401bd74792a2dabfe9e3abd"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-tile-stream-20261106-01\\elaborate.stdout.txt",
+          "sha256": "2efced07b0f8c0aa7f8a742d487baa5f98ae4f08dc8b15920b313d39bc3012aa"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-tile-stream-20261106-01\\simulate.stdout.txt",
+          "sha256": "8a08f4dc8cfc63df45252b42c963684cf5ea0fa148ae506edf12a70ab200c7ad"
+        }
+      ],
+      "marker": {
+        "path": "D:/work/build/apertureforge-fpga/cx-m4-tile-stream-20261106-01/vectors/tile_stream_pass.txt",
+        "sha256": "e1c8c5772498c5c4b57e0a1a116cd0e022301af2ce8cdd019def1e79c3003438"
+      }
+    },
+    "routed": {
+      "status": "REPORTS_COLLECTED",
+      "lut": 809,
+      "ff": 1323,
+      "bram36": 16,
+      "uram": 0,
+      "dsp": 0,
+      "wns_ns": 3.913,
+      "whs_ns": 0.044,
+      "wpws_ns": 3.457
+    },
+    "report_artifacts": [
+      {
+        "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-tile-stream-20261106-01\\reports\\utilization_impl_1.rpt",
+        "sha256": "4667ba6b2363d4436cfe59f8294e6bdd68388f17e12ecdc74ad124ce00cb40bc"
+      },
+      {
+        "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-tile-stream-20261106-01\\reports\\timing_impl_1.rpt",
+        "sha256": "d67cff5062a2a6fe5bc41fe5096887b493b3ac74a3a6c9e80a48b7aa1b3a926c"
+      },
+      {
+        "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-tile-stream-20261106-01\\reports\\drc.rpt",
+        "sha256": "d139ef960298efcbcf6655154e72cf2e3d8577487c052bdb7bdf116826a4c166"
+      },
+      {
+        "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-tile-stream-20261106-01\\reports\\route_status.rpt",
+        "sha256": "bcf81c5d7361e2d5733389bc72cc7ecf8745d336d5f9e2bb5ebce82b18381df9"
+      }
+    ]
+  },
+  "pipeline_tile": {
+    "build": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-tile-20261106-01",
+    "job": null,
+    "retained": true,
+    "rejected_reason": null,
+    "source_snapshot": {
+      "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-tile-20261106-01\\source_snapshot.json",
+      "sha256": "9eccd5857cef07977da39a2feeb0e5aec664c5778df361755e2c9bf32776a4cc"
+    },
+    "rtl_identity": [
+      {
+        "file": "rtl/af_afp1_header_check.sv",
+        "expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_packet_parser.sv",
+        "expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_ring_control.sv",
+        "expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_ring_store.sv",
+        "expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_receive_core.sv",
+        "expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_rx_ingress.sv",
+        "expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_receive_pipeline.sv",
+        "expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_science_reader.sv",
+        "expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_science_tile_stream.sv",
+        "expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+        "frozen_verified": true,
+        "current_matches": true
+      }
+    ],
+    "simulation": {
+      "status": "COMPLETE",
+      "scope": "REAL_RECEIVER_TILE",
+      "passed": true,
+      "marker_fresh": true,
+      "acceptance": "PASS packets=4096 words=8192 reads=8192 blocks=16 end_to_end_cycles=218550 ingress_peak_words=871 peak_resident_sources=256 pause_cycles=2500 fragments=32768 overlap_cycles=0",
+      "metrics": {
+        "packets": 4096,
+        "words": 8192,
+        "reads": 8192,
+        "blocks": 16,
+        "end_to_end_cycles": 218550,
+        "ingress_peak_words": 871,
+        "peak_resident_sources": 256,
+        "pause_cycles": 2500,
+        "fragments": 32768,
+        "overlap_cycles": 0
+      },
+      "error": null,
+      "started_utc": "2026-11-06T04:09:42.530Z",
+      "observed_utc": "2026-11-06T04:09:52.428Z",
+      "last_progress": null,
+      "artifacts": [
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-tile-20261106-01\\job_status.json",
+          "sha256": "9a8c5127ffc9400b73f349c4319fff43f59d9d5bbe8b3a92733a0698faf7f13c"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-tile-20261106-01\\compile.stdout.txt",
+          "sha256": "4023399b86f7856f26e43f691f88542fbc948219462129cdd0eb8a979e363152"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-tile-20261106-01\\elaborate.stdout.txt",
+          "sha256": "e5acb4d9ec3303582d63e8d280e4488c6e33c2e9f364e4b60c5076872f9a1bd9"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-tile-20261106-01\\simulate.stdout.txt",
+          "sha256": "6c9ca5c107e48d83846c4424c581f07e1109f644de9548cf3699ade538e1f6a8"
+        }
+      ],
+      "marker": {
+        "path": "D:/work/build/apertureforge-fpga/cx-m4-pipeline-tile-20261106-01/vectors/pipeline_tile_pass.txt",
+        "sha256": "3d880889fec175d91c11203e1324277a829de220bd5de0247591985dac0cf9e0"
+      }
+    },
+    "routed": {
+      "status": "NOT_COLLECTED"
+    },
+    "report_artifacts": []
+  },
+  "beam_unit": {
+    "build": "D:\\work\\build\\apertureforge-fpga\\cx-m4-beam-l1-20261106-03",
+    "job": null,
+    "retained": true,
+    "rejected_reason": null,
+    "source_snapshot": {
+      "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-beam-l1-20261106-03\\source_snapshot.json",
+      "sha256": "0559a8051ca09bcf5c864e767005dbf5d999b3c34d45aca6a339d4ed492075c6"
+    },
+    "rtl_identity": [
+      {
+        "file": "rtl/af_beam_l1.sv",
+        "expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+        "frozen_verified": true,
+        "current_matches": true
+      }
+    ],
+    "simulation": {
+      "status": "COMPLETE",
+      "scope": "BEAM_L1_EXACT",
+      "passed": true,
+      "marker_fresh": true,
+      "acceptance": "PASS frames=24 antennas=1024 polarizations=2 runtime_weights=1 extreme_sum=1 missing_zero=1 weight_switch=1 pending_commit=1 backpressure=1 flush=1",
+      "metrics": {
+        "frames": 24,
+        "antennas": 1024,
+        "polarizations": 2,
+        "runtime_weights": 1,
+        "extreme_sum": 1,
+        "missing_zero": 1,
+        "weight_switch": 1,
+        "pending_commit": 1,
+        "backpressure": 1,
+        "flush": 1
+      },
+      "error": null,
+      "started_utc": "2026-11-06T04:30:29.521Z",
+      "observed_utc": "2026-11-06T04:30:34.000Z",
+      "last_progress": null,
+      "artifacts": [
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-beam-l1-20261106-03\\job_status.json",
+          "sha256": "37a3be5273779f3b27fcb0a0471070894a8a4b68261a78fcd4ae2408166991e7"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-beam-l1-20261106-03\\compile.stdout.txt",
+          "sha256": "f3b1af4c14a2c60192e759a0a0e75fc868ef31a5ee48a6af0ef9ea946441defb"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-beam-l1-20261106-03\\elaborate.stdout.txt",
+          "sha256": "29cad54096b9efc091e97c5256c4177801493805115de145c7b07bacecf6e30e"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-beam-l1-20261106-03\\simulate.stdout.txt",
+          "sha256": "9abf5ff0133182c0ce6d372b2fcd7f1848e16a9aefeb8c7d9a4b48a6ae8d25da"
+        }
+      ],
+      "marker": {
+        "path": "D:/work/build/apertureforge-fpga/cx-m4-beam-l1-20261106-03/vectors/beam_pass.txt",
+        "sha256": "854a71756d3f04973960486e58a92c6a3a0b52d2955c5969d96f0de695fd777b"
+      }
+    },
+    "routed": {
+      "status": "NOT_COLLECTED"
+    },
+    "report_artifacts": []
+  },
+  "beam_pipeline": {
+    "build": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-04",
+    "job": null,
+    "retained": true,
+    "rejected_reason": null,
+    "source_snapshot": {
+      "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-04\\source_snapshot.json",
+      "sha256": "cfdcb6580ab86e463bf622853813036c118e86dc7c7de8794e86376887f64b7a"
+    },
+    "rtl_identity": [
+      {
+        "file": "rtl/af_afp1_header_check.sv",
+        "expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_packet_parser.sv",
+        "expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_ring_control.sv",
+        "expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_ring_store.sv",
+        "expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_receive_core.sv",
+        "expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_rx_ingress.sv",
+        "expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_receive_pipeline.sv",
+        "expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_science_reader.sv",
+        "expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_science_tile_stream.sv",
+        "expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_beam_l1.sv",
+        "expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_science_result_fifo.sv",
+        "expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+        "frozen_verified": true,
+        "current_matches": true
+      }
+    ],
+    "simulation": {
+      "status": "COMPLETE",
+      "scope": "REAL_RECEIVER_TILE",
+      "passed": true,
+      "marker_fresh": true,
+      "acceptance": "PASS packets=4096 words=8192 reads=8192 blocks=16 end_to_end_cycles=215853 ingress_peak_words=871 peak_resident_sources=256 pause_cycles=2500 fragments=32768 overlap_cycles=0 beam_frames=128",
+      "metrics": {
+        "packets": 4096,
+        "words": 8192,
+        "reads": 8192,
+        "blocks": 16,
+        "end_to_end_cycles": 215853,
+        "ingress_peak_words": 871,
+        "peak_resident_sources": 256,
+        "pause_cycles": 2500,
+        "fragments": 32768,
+        "overlap_cycles": 0,
+        "beam_frames": 128
+      },
+      "error": null,
+      "started_utc": "2026-11-06T04:20:00.816Z",
+      "observed_utc": "2026-11-06T04:20:11.333Z",
+      "last_progress": null,
+      "artifacts": [
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-04\\job_status.json",
+          "sha256": "c709f87943c39106f51bcddde4a834f9f5af2695c8845789b4fd389fb249becd"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-04\\generated_config.json",
+          "sha256": "46f22db10f917df2adb8016ae0be8c14aa9443961c827944c67a0b9fe86c121d"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-04\\compile.stdout.txt",
+          "sha256": "4a9f6a95b1e956d984a5c6d22b34945c72c3cd73e84c40a3753586e6afb0a959"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-04\\elaborate.stdout.txt",
+          "sha256": "77953d133aea32c7854fa7b51a2a022fc06ba786593d55e06746e8673eb84f29"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-04\\simulate.stdout.txt",
+          "sha256": "be5d4842bf08a03c153ed66c7ab222caa1d342ce9c9e7c23c5c6c7310c41baf0"
+        }
+      ],
+      "marker": {
+        "path": "D:/work/build/apertureforge-fpga/cx-m4-pipeline-beam-20261106-04/vectors/pipeline_tile_pass.txt",
+        "sha256": "8aac559eae9548a583e36bf219fd80a9314c905141aa4baf4964dd45867fe3d6"
+      }
+    },
+    "routed": {
+      "status": "NOT_COLLECTED"
+    },
+    "report_artifacts": []
+  },
+  "beam_soak": {
+    "build": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-05",
+    "job": null,
+    "retained": true,
+    "rejected_reason": null,
+    "source_snapshot": {
+      "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-05\\source_snapshot.json",
+      "sha256": "781720c772bde84cf4f7a3aa27f9813c6dd8e3b2b9eda5d7a84a58fb009335b8"
+    },
+    "rtl_identity": [
+      {
+        "file": "rtl/af_afp1_header_check.sv",
+        "expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_packet_parser.sv",
+        "expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_ring_control.sv",
+        "expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_ring_store.sv",
+        "expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_receive_core.sv",
+        "expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_rx_ingress.sv",
+        "expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_receive_pipeline.sv",
+        "expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_science_reader.sv",
+        "expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_science_tile_stream.sv",
+        "expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_beam_l1.sv",
+        "expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_science_result_fifo.sv",
+        "expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+        "frozen_verified": true,
+        "current_matches": true
+      }
+    ],
+    "simulation": {
+      "status": "COMPLETE",
+      "scope": "REAL_RECEIVER_BEAM",
+      "passed": true,
+      "marker_fresh": true,
+      "acceptance": "PASS packets=32768 words=65536 reads=65536 blocks=128 end_to_end_cycles=1649454 ingress_peak_words=871 peak_resident_sources=256 pause_cycles=40000 pause_windows=16 fragments=262144 overlap_cycles=0 beam_frames=1024",
+      "metrics": {
+        "packets": 32768,
+        "words": 65536,
+        "reads": 65536,
+        "blocks": 128,
+        "end_to_end_cycles": 1649454,
+        "ingress_peak_words": 871,
+        "peak_resident_sources": 256,
+        "pause_cycles": 40000,
+        "pause_windows": 16,
+        "fragments": 262144,
+        "overlap_cycles": 0,
+        "beam_frames": 1024
+      },
+      "error": null,
+      "started_utc": "2026-11-06T04:36:48.654Z",
+      "observed_utc": "2026-11-06T04:37:39.399Z",
+      "last_progress": null,
+      "artifacts": [
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-05\\job_status.json",
+          "sha256": "25a3e0be008b38c7a65676e28e8c2913b1b494dd1e5e4e4eae9705225ffd2adf"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-05\\generated_config.json",
+          "sha256": "46f22db10f917df2adb8016ae0be8c14aa9443961c827944c67a0b9fe86c121d"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-05\\compile.stdout.txt",
+          "sha256": "3da5b2a590091fef4bbb7dfc7cb5368e060d7cea762b674dd4e8c7b765aafd42"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-05\\elaborate.stdout.txt",
+          "sha256": "9b02c5fae0e6145548dd519a69530cfdaec902ba205c1b89def4bec5503f4ace"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-05\\simulate.stdout.txt",
+          "sha256": "d1a49c8c493f9a086a4f15fdc8ea6307c85490c62b58c58ec4a7c2437c73a8f8"
+        }
+      ],
+      "marker": {
+        "path": "D:/work/build/apertureforge-fpga/cx-m4-pipeline-beam-20261106-05/vectors/pipeline_tile_pass.txt",
+        "sha256": "70bdf77b9945fa69a753589e79d332be58fb80818bd7217005891e00edf39c5f"
+      }
+    },
+    "routed": {
+      "status": "NOT_COLLECTED"
+    },
+    "report_artifacts": []
+  },
+  "products": {
+    "build": "D:\\work\\build\\apertureforge-fpga\\cx-m4-products-20261106-02",
+    "job": null,
+    "retained": true,
+    "rejected_reason": null,
+    "source_snapshot": {
+      "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-products-20261106-02\\source_snapshot.json",
+      "sha256": "c884d75c9c983cd28bb0ae2f831ad344d10798c86516f4809ba3e6cb5ef2ee42"
+    },
+    "rtl_identity": [
+      {
+        "file": "rtl/af_pol_products.sv",
+        "expected": "ea2d8c51400d54618e917d139622d09e02844cb6fac76327694ed84c7f7c0bbb",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_stokes_integrator.sv",
+        "expected": "23dd797dd5c4a98118c40fcf0dd5016d7bc606bfc88b3f9602f4577b2ba196b9",
+        "frozen_verified": true,
+        "current_matches": true
+      }
+    ],
+    "simulation": {
+      "status": "COMPLETE",
+      "scope": "EXACT_POL_PRODUCTS_INTEGRAL",
+      "passed": true,
+      "marker_fresh": true,
+      "acceptance": "PASS frames=24 windows=3 stokes=4 extreme_36bit=1 missing_exposure=1 backpressure=1 noncontiguous_rejected=1 partial_flush=1",
+      "metrics": {
+        "frames": 24,
+        "windows": 3,
+        "stokes": 4,
+        "extreme_36bit": 1,
+        "missing_exposure": 1,
+        "backpressure": 1,
+        "noncontiguous_rejected": 1,
+        "partial_flush": 1
+      },
+      "error": null,
+      "started_utc": "2026-11-06T04:39:00.049Z",
+      "observed_utc": "2026-11-06T04:39:03.761Z",
+      "last_progress": null,
+      "artifacts": [
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-products-20261106-02\\job_status.json",
+          "sha256": "5da25c0509cddae164d9d712e314016ec773a92b5711a545ee8b25f23a8a4af9"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-products-20261106-02\\compile.stdout.txt",
+          "sha256": "83a0175c482df2eb7bc495765116637845f9c366f17e38d7c7877ce309c24730"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-products-20261106-02\\elaborate.stdout.txt",
+          "sha256": "f0200f1f2d041bc36b1965947c2c2db25d23f22be35a918c876ebc9ebaf434b4"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-products-20261106-02\\simulate.stdout.txt",
+          "sha256": "896e5c9197826f25f348f72a9e95fea1718ae4200d5f53647c31b5247b376bfe"
+        }
+      ],
+      "marker": {
+        "path": "D:/work/build/apertureforge-fpga/cx-m4-products-20261106-02/vectors/products_pass.txt",
+        "sha256": "fdcea0a6efb307164a8cb38305aab4ae5eba21e0a61d78d82581524ba7ce4167"
+      }
+    },
+    "routed": {
+      "status": "NOT_COLLECTED"
+    },
+    "report_artifacts": []
+  },
+  "faults": {
+    "build": "D:\\work\\build\\apertureforge-fpga\\cx-m4-science-faults-20261106-01",
+    "job": null,
+    "retained": true,
+    "rejected_reason": null,
+    "source_snapshot": {
+      "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-science-faults-20261106-01\\source_snapshot.json",
+      "sha256": "a6675632848e2200a3837ce349dfa47c0292cea7164477cfd028e943dde0befb"
+    },
+    "rtl_identity": [
+      {
+        "file": "rtl/af_afp1_header_check.sv",
+        "expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_packet_parser.sv",
+        "expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_ring_control.sv",
+        "expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_ring_store.sv",
+        "expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_receive_core.sv",
+        "expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_rx_ingress.sv",
+        "expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_receive_pipeline.sv",
+        "expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_science_reader.sv",
+        "expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_science_tile_stream.sv",
+        "expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_beam_l1.sv",
+        "expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_science_result_fifo.sv",
+        "expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_l1_science_consumer.sv",
+        "expected": "17eb33bba7740038d3c9b5979d381120a5aaea0978908bef3b9f808511d2f361",
+        "frozen_verified": true,
+        "current_matches": true
+      }
+    ],
+    "simulation": {
+      "status": "COMPLETE",
+      "scope": "REAL_RECEIVER_SCIENCE_FAULTS",
+      "passed": true,
+      "marker_fresh": true,
+      "acceptance": "PASS frames=16 missing_sources=2 bad_frame=1 duplicate=1 all_missing=1 config_flush=1 pause_cycles=2500",
+      "metrics": {
+        "frames": 16,
+        "missing_sources": 2,
+        "bad_frame": 1,
+        "duplicate": 1,
+        "all_missing": 1,
+        "config_flush": 1,
+        "pause_cycles": 2500
+      },
+      "error": null,
+      "started_utc": "2026-11-06T04:28:26.197Z",
+      "observed_utc": "2026-11-06T04:28:34.381Z",
+      "last_progress": null,
+      "artifacts": [
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-science-faults-20261106-01\\job_status.json",
+          "sha256": "0e7f55ea192f6ccb7d636fb4422b0dab39a69d26ba268cd74570f06d13e836c3"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-science-faults-20261106-01\\compile.stdout.txt",
+          "sha256": "d66282dc27fc234b81bf2b173496981b0ba0529bf1aa549c33fb56a98677e3fd"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-science-faults-20261106-01\\elaborate.stdout.txt",
+          "sha256": "a4cffb6f945d688e394c5b7681daf0e1f7ea67a8d5b4118dda375bee96478349"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-science-faults-20261106-01\\simulate.stdout.txt",
+          "sha256": "b1e6f2856d8b09dd963a2d6d299b06cd56d818698d22278fc214064fbc538b25"
+        }
+      ],
+      "marker": {
+        "path": "D:/work/build/apertureforge-fpga/cx-m4-science-faults-20261106-01/vectors/science_faults_pass.txt",
+        "sha256": "2f379c2dd51c77dd0d565c86f5c143f8ec65790f04a8dc4bc6cd42be7132c1d1"
+      }
+    },
+    "routed": {
+      "status": "NOT_COLLECTED"
+    },
+    "report_artifacts": []
+  },
+  "real_cmac_standard": {
+    "build": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-20261106-02",
+    "job": null,
+    "retained": true,
+    "rejected_reason": null,
+    "source_snapshot": {
+      "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-20261106-02\\source_snapshot.json",
+      "sha256": "2cbae5c3f16444922cd7a3697a42e198fb7b0b636afe302cf7e08c8d3c92e03b"
+    },
+    "rtl_identity": [
+      {
+        "file": "rtl/af_afp1_header_check.sv",
+        "expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_packet_parser.sv",
+        "expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_ring_control.sv",
+        "expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_ring_store.sv",
+        "expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_receive_core.sv",
+        "expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_rx_ingress.sv",
+        "expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_receive_pipeline.sv",
+        "expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_science_reader.sv",
+        "expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_science_tile_stream.sv",
+        "expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_beam_l1.sv",
+        "expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_science_result_fifo.sv",
+        "expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_l1_science_consumer.sv",
+        "expected": "17eb33bba7740038d3c9b5979d381120a5aaea0978908bef3b9f808511d2f361",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_cmac_rx.sv",
+        "expected": "b3dad9f252f3333ca7778e4eb48a4f93c5e096738b3966ce3b5d391149a3a7a1",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_cmac_beam_l1_shell.sv",
+        "expected": "189e4da751a996235fc5b50e8c90c117991b0586806bd4e4bf6d67228729f3b2",
+        "frozen_verified": true,
+        "current_matches": true
+      }
+    ],
+    "simulation": {
+      "status": "NOT_RUN",
+      "scope": null,
+      "passed": false,
+      "marker_fresh": false,
+      "acceptance": null,
+      "metrics": null,
+      "error": null,
+      "last_progress": null,
+      "artifacts": [],
+      "marker": null
+    },
+    "routed": {
+      "status": "REPORTS_COLLECTED",
+      "lut": 21512,
+      "ff": 20753,
+      "bram36": 84.5,
+      "uram": 8,
+      "dsp": 44,
+      "wns_ns": 0.03,
+      "whs_ns": 0.023,
+      "wpws_ns": 0.003
+    },
+    "report_artifacts": [
+      {
+        "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-20261106-02\\reports\\utilization_synth_1.rpt",
+        "sha256": "4376477ede349b1bdde5446a501a7d130dc1c00ec0b3446bda0301e45adf2da6"
+      },
+      {
+        "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-20261106-02\\reports\\timing_synth_1.rpt",
+        "sha256": "6337deefa209084bb8a247c41c320ff7e1b1eefa3bd0bdf0584a75f6479eb66d"
+      },
+      {
+        "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-20261106-02\\reports\\utilization_impl_1.rpt",
+        "sha256": "1c05d556d1b5cfba3ef72632ffc1dd3153d141372a822abb7e98f5ffba496872"
+      },
+      {
+        "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-20261106-02\\reports\\timing_impl_1.rpt",
+        "sha256": "50bd78aba7ca0d89e1e94cb535bd6d9cc65e052f31788cc9fdb1a8d78c64f041"
+      },
+      {
+        "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-20261106-02\\reports\\cdc_impl_1.rpt",
+        "sha256": "36b6e47ddb9b58b948da93177a9d9d094916c5ef3dfab5f8d17a65c06e70022c"
+      },
+      {
+        "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-20261106-02\\reports\\drc.rpt",
+        "sha256": "bb858af0e88b9a00c6975e8ce1acafbc7e19a3cb84d86bcea0fa8fe00a4dac56"
+      },
+      {
+        "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-20261106-02\\reports\\route_status.rpt",
+        "sha256": "878116d9ed35441e63de72a68d2e4a2c8cf4018ee8f4ba8214a9089273204859"
+      },
+      {
+        "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-20261106-02\\reports\\bus_skew.rpt",
+        "sha256": "f8adbcdfb16f0e590c1f79c66befa815b0704f697778a40e3b3da39e45a8329f"
+      }
+    ]
+  },
+  "real_cmac_serial": {
+    "build": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-fast-20261106-02",
+    "job": "serial_beam_verification",
+    "retained": true,
+    "rejected_reason": null,
+    "source_snapshot": {
+      "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-fast-20261106-02\\source_snapshot.json",
+      "sha256": "2cbae5c3f16444922cd7a3697a42e198fb7b0b636afe302cf7e08c8d3c92e03b"
+    },
+    "rtl_identity": [
+      {
+        "file": "rtl/af_afp1_header_check.sv",
+        "expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_packet_parser.sv",
+        "expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_ring_control.sv",
+        "expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_ring_store.sv",
+        "expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_receive_core.sv",
+        "expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_rx_ingress.sv",
+        "expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_receive_pipeline.sv",
+        "expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_science_reader.sv",
+        "expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_science_tile_stream.sv",
+        "expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_beam_l1.sv",
+        "expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_science_result_fifo.sv",
+        "expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_l1_science_consumer.sv",
+        "expected": "17eb33bba7740038d3c9b5979d381120a5aaea0978908bef3b9f808511d2f361",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_cmac_rx.sv",
+        "expected": "b3dad9f252f3333ca7778e4eb48a4f93c5e096738b3966ce3b5d391149a3a7a1",
+        "frozen_verified": true,
+        "current_matches": true
+      },
+      {
+        "file": "rtl/af_cmac_beam_l1_shell.sv",
+        "expected": "189e4da751a996235fc5b50e8c90c117991b0586806bd4e4bf6d67228729f3b2",
+        "frozen_verified": true,
+        "current_matches": true
+      }
+    ],
+    "simulation": {
+      "status": "COMPLETE",
+      "scope": "CMAC_GT_SERIAL_BEAM",
+      "passed": true,
+      "marker_fresh": true,
+      "acceptance": "PASS packets=4096 read_words=8192 end_to_end_cycles=215886 ingress_peak_words=870 peak_resident_sources=256 pause_cycles=2500 pause_windows=1 beam_frames=128",
+      "metrics": {
+        "packets": 4096,
+        "read_words": 8192,
+        "end_to_end_cycles": 215886,
+        "ingress_peak_words": 870,
+        "peak_resident_sources": 256,
+        "pause_cycles": 2500,
+        "pause_windows": 1,
+        "beam_frames": 128
+      },
+      "error": null,
+      "started_utc": "2026-11-06T04:26:25.942Z",
+      "observed_utc": "2026-11-06T06:36:40.247Z",
+      "last_progress": "AF_SERIAL_TIME time=1863261 ns",
+      "artifacts": [
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-fast-20261106-02\\serial_beam_verification\\job_status.json",
+          "sha256": "ae650f006d2768a4fed28f6e2db7dde79a1785a6342dd0489508e63852c67124"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-fast-20261106-02\\serial_beam_verification\\generated_config.json",
+          "sha256": "cb5e2282efa21e5b3163d80c9af6b58963d244f0f1d14a97b1caed686bb9cb51"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-fast-20261106-02\\serial_beam_verification\\compile.stdout.txt",
+          "sha256": "269f62accfc817894dfbd3852559e3823a4ce7d41ae3c88b530f3f814442d470"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-fast-20261106-02\\serial_beam_verification\\elaborate.stdout.txt",
+          "sha256": "39b8efd98135eb15bd69d207da80e05007bbbaba93057e44bdeabbc3f9dfc76f"
+        },
+        {
+          "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-fast-20261106-02\\serial_beam_verification\\simulate.stdout.txt",
+          "sha256": "00cf78972b2fe5d28b19d036406541aab63824b932221e59c070c382467e9b88"
+        }
+      ],
+      "marker": {
+        "path": "D:/work/build/apertureforge-fpga/cx-m4-cmac-beam-fast-20261106-02/serial_beam_verification/vectors/pipeline_pass.txt",
+        "sha256": "f9f397d2c8ff41026dbe04ac01d65e7a3eaee90046258700661da1e4a00058d1"
+      }
+    },
+    "routed": {
+      "status": "NOT_COLLECTED"
+    },
+    "report_artifacts": []
+  },
+  "rejected": [
+    {
+      "build": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-01",
+      "job": null,
+      "retained": false,
+      "rejected_reason": "Generated TB declaration syntax failed compile",
+      "source_snapshot": {
+        "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-01\\source_snapshot.json",
+        "sha256": "f1d7bb45ff572d7ad51c233fc123f10454d1d8bf28ed986512fcff6129e8aa1b"
+      },
+      "rtl_identity": [
+        {
+          "file": "rtl/af_afp1_header_check.sv",
+          "expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_packet_parser.sv",
+          "expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_ring_control.sv",
+          "expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_ring_store.sv",
+          "expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_receive_core.sv",
+          "expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_rx_ingress.sv",
+          "expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_receive_pipeline.sv",
+          "expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_science_reader.sv",
+          "expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_science_tile_stream.sv",
+          "expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_beam_l1.sv",
+          "expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_science_result_fifo.sv",
+          "expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+          "frozen_verified": true,
+          "current_matches": true
+        }
+      ],
+      "simulation": {
+        "status": "FAILED",
+        "scope": "REAL_RECEIVER_TILE",
+        "passed": false,
+        "marker_fresh": false,
+        "acceptance": null,
+        "metrics": null,
+        "error": "Error: compile diagnostic: ERROR: [VRFC 10-292] all identifiers need to have initial value [D:/work/build/apertureforge-fpga/cx-m4-pipeline-beam-20261106-01/source/sim/tb_af_m4_pipeline_tile.sv:24]",
+        "started_utc": "2026-11-06T04:16:25.101Z",
+        "observed_utc": "2026-11-06T04:16:25.625Z",
+        "last_progress": null,
+        "artifacts": [
+          {
+            "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-01\\job_status.json",
+            "sha256": "8535f1cac9572bd62b8defcff6f016fa97e8b1f8d8c587151aa4067424b4b7ab"
+          },
+          {
+            "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-01\\generated_config.json",
+            "sha256": "46f22db10f917df2adb8016ae0be8c14aa9443961c827944c67a0b9fe86c121d"
+          },
+          {
+            "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-01\\compile.stdout.txt",
+            "sha256": "81cd56a124bac8071c46873cb3bb13b334a2c807e29e6554fa314d1e3f7be19e"
+          }
+        ],
+        "marker": {
+          "path": "D:/work/build/apertureforge-fpga/cx-m4-pipeline-beam-20261106-01/vectors/pipeline_tile_pass.txt",
+          "sha256": null
+        }
+      },
+      "routed": {
+        "status": "NOT_COLLECTED"
+      },
+      "report_artifacts": []
+    },
+    {
+      "build": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-02",
+      "job": null,
+      "retained": false,
+      "rejected_reason": "Implicit paused net in TB blocked output; not hardware capacity failure",
+      "source_snapshot": {
+        "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-02\\source_snapshot.json",
+        "sha256": "c0ad927fdac1ad8ff24d5dd3614c437979cc152170ded8b27b458922817148c3"
+      },
+      "rtl_identity": [
+        {
+          "file": "rtl/af_afp1_header_check.sv",
+          "expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_packet_parser.sv",
+          "expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_ring_control.sv",
+          "expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_ring_store.sv",
+          "expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_receive_core.sv",
+          "expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_rx_ingress.sv",
+          "expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_receive_pipeline.sv",
+          "expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_science_reader.sv",
+          "expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_science_tile_stream.sv",
+          "expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_beam_l1.sv",
+          "expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_science_result_fifo.sv",
+          "expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+          "frozen_verified": true,
+          "current_matches": true
+        }
+      ],
+      "simulation": {
+        "status": "FAILED",
+        "scope": "REAL_RECEIVER_TILE",
+        "passed": false,
+        "marker_fresh": false,
+        "acceptance": null,
+        "metrics": null,
+        "error": "Error: simulate diagnostic: Fatal: pipeline transaction result=3328 seq=13 reason=4 errors=8000 no_space=0 queued=3338 started=3338 resident=1280 pending=0 reader_state=0 tag=0 core_out=0 finished=8 samples=4096 reads=4096 rvld=0 rrdy=0 slot=2 cslot=2 clive=0 rem=0 si=255 wi=0 mask0=1 wfire=0 wok=0 pv=0 pr=0 coll=0 mvalid=0 adv=1 store_rr=1 store_wr=1 wvalid=0",
+        "started_utc": "2026-11-06T04:18:09.878Z",
+        "observed_utc": "2026-11-06T04:18:19.516Z",
+        "last_progress": null,
+        "artifacts": [
+          {
+            "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-02\\job_status.json",
+            "sha256": "0cc61ebb8dd8ac53f7c9b974927e4170ced117944314714eddbce8ec8bcafef7"
+          },
+          {
+            "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-02\\generated_config.json",
+            "sha256": "46f22db10f917df2adb8016ae0be8c14aa9443961c827944c67a0b9fe86c121d"
+          },
+          {
+            "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-02\\compile.stdout.txt",
+            "sha256": "79790f900094366cb16c898c2af698eee7543b1b3846b0c0893ee9aeba069cf3"
+          },
+          {
+            "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-02\\elaborate.stdout.txt",
+            "sha256": "4d5588726b1401c284f3315206009ae721e46decd1cc7ea86a62ef6e8f317a18"
+          },
+          {
+            "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-02\\simulate.stdout.txt",
+            "sha256": "0b56e21a55060acf6fb60f34a1cc08083ed9c7379fd86caf2958ab7ae7b1d5a3"
+          }
+        ],
+        "marker": {
+          "path": "D:/work/build/apertureforge-fpga/cx-m4-pipeline-beam-20261106-02/vectors/pipeline_tile_pass.txt",
+          "sha256": null
+        }
+      },
+      "routed": {
+        "status": "NOT_COLLECTED"
+      },
+      "report_artifacts": []
+    },
+    {
+      "build": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-03",
+      "job": null,
+      "retained": false,
+      "rejected_reason": "Diagnostic repeat confirms TB paused=z; retained only as failure evidence",
+      "source_snapshot": {
+        "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-03\\source_snapshot.json",
+        "sha256": "11fd85a99ede9a689c827fca63cfa2fbb67950b5794659b57b19943df3be4f8d"
+      },
+      "rtl_identity": [
+        {
+          "file": "rtl/af_afp1_header_check.sv",
+          "expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_packet_parser.sv",
+          "expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_ring_control.sv",
+          "expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_ring_store.sv",
+          "expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_receive_core.sv",
+          "expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_rx_ingress.sv",
+          "expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_receive_pipeline.sv",
+          "expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_science_reader.sv",
+          "expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_science_tile_stream.sv",
+          "expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_beam_l1.sv",
+          "expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_science_result_fifo.sv",
+          "expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+          "frozen_verified": true,
+          "current_matches": true
+        }
+      ],
+      "simulation": {
+        "status": "FAILED",
+        "scope": "REAL_RECEIVER_TILE",
+        "passed": false,
+        "marker_fresh": false,
+        "acceptance": null,
+        "metrics": null,
+        "error": "Error: simulate diagnostic: Fatal: pipeline transaction result=3328 seq=13 reason=4 errors=8000 no_space=0 queued=3338 started=3338 resident=1280 pending=0 reader_state=0 tag=0 core_out=0 finished=8 samples=4096 reads=4096 rvld=0 rrdy=0 slot=2 cslot=2 clive=0 rem=0 si=255 wi=0 mask0=1 wfire=0 wok=0 pv=0 pr=0 coll=0 mvalid=0 adv=1 store_rr=1 store_wr=1 wvalid=0",
+        "started_utc": "2026-11-06T04:19:05.893Z",
+        "observed_utc": "2026-11-06T04:19:15.515Z",
+        "last_progress": null,
+        "artifacts": [
+          {
+            "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-03\\job_status.json",
+            "sha256": "6baa224c97057aea06ebe2861ee23ec284431cddc62c9239ee2a19d1b1a3bd00"
+          },
+          {
+            "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-03\\generated_config.json",
+            "sha256": "46f22db10f917df2adb8016ae0be8c14aa9443961c827944c67a0b9fe86c121d"
+          },
+          {
+            "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-03\\compile.stdout.txt",
+            "sha256": "96936cc037e9a617b1957dc10a8c6d8436f6df4fac67fa4d32080861e1fb3f75"
+          },
+          {
+            "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-03\\elaborate.stdout.txt",
+            "sha256": "0a2c057a6fcf17c42e6e4120718519323ee3609ea2bdcfb2f54381f90c0cba30"
+          },
+          {
+            "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-pipeline-beam-20261106-03\\simulate.stdout.txt",
+            "sha256": "98ef6dcfcf6271b9111d1e63b15a72bdd061b0b062db9614d283e0ef881c18e2"
+          }
+        ],
+        "marker": {
+          "path": "D:/work/build/apertureforge-fpga/cx-m4-pipeline-beam-20261106-03/vectors/pipeline_tile_pass.txt",
+          "sha256": null
+        }
+      },
+      "routed": {
+        "status": "NOT_COLLECTED"
+      },
+      "report_artifacts": []
+    },
+    {
+      "build": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-fast-20261106-01",
+      "job": "serial_beam_verification",
+      "retained": false,
+      "rejected_reason": "Generated wrapper used consumer signals before explicit declarations; replacement 02 has default_nettype none",
+      "source_snapshot": {
+        "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-fast-20261106-01\\source_snapshot.json",
+        "sha256": "05575befd8b941a6fa7a9476c3b8c7d025bdd0a0787bb77809d0ca6028ee8cdf"
+      },
+      "rtl_identity": [
+        {
+          "file": "rtl/af_afp1_header_check.sv",
+          "expected": "9874db785a425427f7b55caf0cf9b3042d598e9c7489aeca09c0bc41947fe5c3",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_packet_parser.sv",
+          "expected": "d76568396b110e63f69c5788e51dc0b24d4fe3b659e16abcfebcde508cda8c32",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_ring_control.sv",
+          "expected": "15b8a7ec4c810e410b62b89d5da83c338ffc9e079404807cd1d9baf5fa123aa0",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_ring_store.sv",
+          "expected": "53870341ae019c6ac52b426993b20a93dd8f183cd7690936dac2c9718134cc03",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_receive_core.sv",
+          "expected": "d438835552e63d1f6e46c2c19db0f7df6d56715d0bd5611200a04085195e5f80",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_rx_ingress.sv",
+          "expected": "5fd0dcfc9d04391fb0fefe64f77877a6a5bda0fa4aee4d3b1ac2d4b086e24e23",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_receive_pipeline.sv",
+          "expected": "a28e4ecb428dc693a32b868143a97aee823130574a85847a12d3c45b58168462",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_science_reader.sv",
+          "expected": "e916acabb162fd775df83efec8b9ef9c0a567cc224f61a660b73552278d99e63",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_science_tile_stream.sv",
+          "expected": "ff0ceae12d910c7a8b185d4babee78b468a7db2268ea044b4c74b40bf2f1474c",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_beam_l1.sv",
+          "expected": "ea3e583412daec2371a5503381041cac864840bf508153a5f5c1f35f0a15d5ee",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_science_result_fifo.sv",
+          "expected": "b75d8504d118fc52958c80c9b3cf58b3138bec0c345db6a9375033facf7945ed",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_l1_science_consumer.sv",
+          "expected": "17eb33bba7740038d3c9b5979d381120a5aaea0978908bef3b9f808511d2f361",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_cmac_rx.sv",
+          "expected": "b3dad9f252f3333ca7778e4eb48a4f93c5e096738b3966ce3b5d391149a3a7a1",
+          "frozen_verified": true,
+          "current_matches": true
+        },
+        {
+          "file": "rtl/af_cmac_beam_l1_shell.sv",
+          "expected": "f69599785149531410b864f20d1c1329333bf278f4651f359dbbfa19851f80fd",
+          "frozen_verified": true,
+          "current_matches": false
+        }
+      ],
+      "simulation": {
+        "status": "COMPLETE",
+        "scope": "CMAC_GT_SERIAL_BEAM",
+        "passed": false,
+        "marker_fresh": true,
+        "acceptance": "PASS packets=4096 read_words=8192 end_to_end_cycles=215886 ingress_peak_words=870 peak_resident_sources=256 pause_cycles=2500 pause_windows=1 beam_frames=128",
+        "metrics": {
+          "packets": 4096,
+          "read_words": 8192,
+          "end_to_end_cycles": 215886,
+          "ingress_peak_words": 870,
+          "peak_resident_sources": 256,
+          "pause_cycles": 2500,
+          "pause_windows": 1,
+          "beam_frames": 128
+        },
+        "error": null,
+        "started_utc": "2026-11-06T04:22:42.710Z",
+        "observed_utc": "2026-11-06T06:33:18.278Z",
+        "last_progress": "AF_SERIAL_TIME time=1863261 ns",
+        "artifacts": [
+          {
+            "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-fast-20261106-01\\serial_beam_verification\\job_status.json",
+            "sha256": "331df5162fcc4eac73f69116fca763f7de14b16984a97d41b3c9db5c47b20acc"
+          },
+          {
+            "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-fast-20261106-01\\serial_beam_verification\\generated_config.json",
+            "sha256": "48672ee775c2631c1063d85443a1c9c333c9393232fba1e445c8d6d453d65e69"
+          },
+          {
+            "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-fast-20261106-01\\serial_beam_verification\\compile.stdout.txt",
+            "sha256": "993256a1d6bda1cd6553f889c3c3e19dda2551d72e4125a118299f0829ed1a96"
+          },
+          {
+            "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-fast-20261106-01\\serial_beam_verification\\elaborate.stdout.txt",
+            "sha256": "7fa25725602e93ce38da25220b8fc108f7b6c287b00b4bc49202b29bff53a8bd"
+          },
+          {
+            "path": "D:\\work\\build\\apertureforge-fpga\\cx-m4-cmac-beam-fast-20261106-01\\serial_beam_verification\\simulate.stdout.txt",
+            "sha256": "f38fc6607eabb8cb72dad3792d85a5ec1d7537d19550e8b5ac139a146644251d"
+          }
+        ],
+        "marker": {
+          "path": "D:/work/build/apertureforge-fpga/cx-m4-cmac-beam-fast-20261106-01/serial_beam_verification/vectors/pipeline_pass.txt",
+          "sha256": "f9f397d2c8ff41026dbe04ac01d65e7a3eaee90046258700661da1e4a00058d1"
+        }
+      },
+      "routed": {
+        "status": "NOT_COLLECTED"
+      },
+      "report_artifacts": []
+    }
+  ],
+  "limits": [
+    "Stokes and K8 integration independently simulated; not yet connected to real CMAC science shell. Current integrated output is exact wide integer beam voltage",
+    "No FFTT/EPIC or expanded L/beam capacity claim",
+    "No SDF, board, DDR, JTAG, PCIe, driver or RFSoC development",
+    "External host output packet format and science scale/epoch/frequency header still require final contract",
+    "M4-01/02 and M4 overall are not declared complete while final acceptance gates remain open"
+  ]
+}

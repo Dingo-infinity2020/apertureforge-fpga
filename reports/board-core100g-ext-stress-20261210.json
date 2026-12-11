@@ -1,0 +1,91 @@
+{
+  "date": "2026-12-10",
+  "stage": "B1_EXTERNAL_100GBE_STRESS",
+  "board": "FNIC-KU5P (xcku5p-ffvb676-1-i)",
+  "host": "Ubuntu 81 (10.204.14.125)",
+  "bitstream": {
+    "usr_access": "0xAF000007",
+    "build_dir": "/home/dingjl/apertureforge/build/cx-core100g-base-20261209-09"
+  },
+  "run_dir": "/home/dingjl/apertureforge/build/cx-core100g-ext-stress-20261210-01",
+  "status": "BOARD_PASS",
+  "profiles": [
+    {
+      "name": "mtu9000_8972b_5s",
+      "payload_bytes": 8972,
+      "duration_s": 5.001,
+      "tx_pkts": 1598208,
+      "tx_bytes": 14339122176,
+      "tx_gbps": 22.936,
+      "rx_pkts": 1578000,
+      "rx_bytes": 14157816000,
+      "rx_gbps": 22.646,
+      "rx_valid": 1578000,
+      "rx_corrupt": 0
+    },
+    {
+      "name": "mtu1500_1472b_5s",
+      "payload_bytes": 1472,
+      "duration_s": 5.002,
+      "tx_pkts": 1865472,
+      "tx_bytes": 2745974784,
+      "tx_gbps": 4.392,
+      "rx_pkts": 1862979,
+      "rx_bytes": 2742305088,
+      "rx_gbps": 4.386,
+      "rx_valid": 1862979,
+      "rx_corrupt": 0
+    },
+    {
+      "name": "min64b_18b_5s",
+      "payload_bytes": 18,
+      "duration_s": 5.002,
+      "tx_pkts": 2220544,
+      "tx_bytes": 39969792,
+      "tx_gbps": 0.064,
+      "rx_pkts": 2219678,
+      "rx_bytes": 39954204,
+      "rx_gbps": 0.064,
+      "rx_valid": 2219678,
+      "rx_corrupt": 0
+    },
+    {
+      "name": "mixed_18_to_8972b_5s",
+      "payload_bytes": 0,
+      "sizes": [18, 64, 512, 1472, 4096, 8972],
+      "duration_s": 5.001,
+      "tx_pkts": 2021888,
+      "tx_bytes": 5099871030,
+      "tx_gbps": 8.158,
+      "rx_pkts": 1996046,
+      "rx_bytes": 5034710202,
+      "rx_gbps": 8.053,
+      "rx_valid": 1996046,
+      "rx_corrupt": 0
+    }
+  ],
+  "nic_hardware_deltas": {
+    "tx_packets_phy": 9498351,
+    "rx_packets_phy": 9498176,
+    "rx_vport_unicast_packets": 9498176,
+    "tx_bytes_phy": 27182083914,
+    "rx_bytes_phy": 27182032172,
+    "rx_crc_errors_phy": 0,
+    "tx_discards_phy": 0,
+    "rx_global_pause": 0
+  },
+  "fpga_vio_after": {
+    "aln": 1,
+    "rxs": 1,
+    "lf": 0,
+    "rf": 0,
+    "rsfec_en": 1,
+    "echo_mode": 1,
+    "fifo_fill_words": 0,
+    "fifo_peak_words": 141,
+    "bad_fcs": 0,
+    "rsfec_corr_cw": 0,
+    "rsfec_uncorr_cw": 0,
+    "udp_err_filtered_os_frames": 196
+  }
+}

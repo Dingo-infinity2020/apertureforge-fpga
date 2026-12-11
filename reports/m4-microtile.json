@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "date": "2026-11-05",
+  "agent": "opencode",
+  "branch": "opencode/m4-science",
+  "status": "M4_01_MICROTILE_PROTOTYPE",
+  "tool": "Vivado 2025.1",
+  "part": "xcku5p-ffvb676-1-i",
+  "build": "D:/work/build/apertureforge-fpga/oc-m4-microtile-20261105-03",
+  "source_snapshot_sha256": "400694c390e1e5430eee8d8f26e54756cf79d27cbc1e66330e3f6ed6e81fbef9",
+  "rtl": "rtl/af_science_microtile.sv",
+  "testbench": "sim/tb_af_science_microtile.sv",
+  "tcl": "tcl/m4_microtile.tcl",
+  "shape": {
+    "sources": 256,
+    "words_per_source": 2,
+    "snapshots": 8,
+    "bytes_per_snapshot": 4096,
+    "logical_bytes": 32768,
+    "banks": 4
+  },
+  "simulation": {
+    "status": "PASS",
+    "marker": "D:/work/build/apertureforge-fpga/oc-m4-microtile-20261105-03/vectors/m4_microtile_pass.txt",
+    "words": 512,
+    "snapshots": 8,
+    "reads": 2048,
+    "bytes": 32768,
+    "check": "Every 128-bit fragment read back and compared with source/word/fragment pattern"
+  },
+  "synthesis": {
+    "status": "synth_design Complete!",
+    "progress": "100%",
+    "errors": 0,
+    "critical_warnings": 0,
+    "resources": {"lut": 144, "ff": 139, "bram36": 8, "uram": 0, "dsp": 0},
+    "timing_8ns": {"wns_ns": 6.851, "failing_setup": 0, "no_clock": 0, "unconstrained_internal": 0},
+    "memory_mapping": "XPM SDPRAM forces BRAM36 mapping"
+  },
+  "routed": {
+    "status": "route_design Complete!",
+    "resources": {"lut": 142, "ff": 139, "bram36": 8, "uram": 0, "dsp": 0},
+    "timing_8ns": {"wns_ns": 5.735, "whs_ns": 0.051, "failing_setup": 0},
+    "routing_errors": 0,
+    "drc_checks": 0,
+    "no_clock": 0,
+    "unconstrained_internal": 0
+  },
+  "limits": [
+    "Standalone microtile prototype; not yet connected to the reader",
+    "Single 32KiB buffer, not ping-pong; reader stalls while tile_valid is held",
+    "Synthesis used LUTRAM, not BRAM/URAM; next iteration must force a memory primitive or use XPM",
+    "No science beam/FFT/EPIC core or output FIFO",
+    "No routed integrated design, CMAC, board, DDR or RFSoC development"
+  ],
+  "next": [
+    "Replace LUTRAM inference with explicit BRAM/URAM (XPM or corrected RAM_STYLE) and re-synthesize",
+    "Connect microtile to af_science_reader and add ping-pong buffering",
+    "Measure effective 512-bit read ratio and slot occupancy",
+    "Then add zero-fill/polarization/products/integration/output FIFO and start L1 one-beam closure"
+  ]
+}

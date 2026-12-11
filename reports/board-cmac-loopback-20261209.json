@@ -1,0 +1,256 @@
+{
+  "schema": 1,
+  "observed_utc": "2026-12-09T11:38:00.895258+00:00",
+  "status": "BOARD_GT_CMAC_INTERNAL_LOOPBACK_PASS",
+  "scope": "BOARD_QSFP0_GT_PLL_RESET_CMAC_NE_PCS_AND_NE_PMA_LOOPBACK_ONLY",
+  "tool": "Vivado 2025.1",
+  "part": "xcku5p-ffvb676-1-i",
+  "idcode_hex": "04A62093",
+  "firmware": "AF000005",
+  "fpga_sram_downloads": 1,
+  "flash_written": false,
+  "si5338_modified": false,
+  "precheck_clk0": {
+    "status": "CLK0_NOMINAL_RATIO_PASS",
+    "targetHz": 161132812.5,
+    "targetCounts": 1007080.078125,
+    "tolerancePpm": 100,
+    "samples": 30,
+    "badWindows": 0,
+    "minCounts": 1007080,
+    "maxCounts": 1007081,
+    "scope": "Frequency relative to nominal SYS_CLK; GT lock and jitter not measured"
+  },
+  "candidate": {
+    "dir": "/home/dingjl/apertureforge/build/cx-core100g-loopback-20261209-03",
+    "derived_routed_dcp": "/home/dingjl/apertureforge/build/cx-core100g-loopback-20261209-02/project/af_cmac_loopback.runs/impl_1/af_board_cmac_loopback_routed.dcp",
+    "failed_history": [
+      "/home/dingjl/apertureforge/build/cx-core100g-loopback-20261209-01",
+      "/home/dingjl/apertureforge/build/cx-core100g-loopback-20261209-02"
+    ],
+    "wns_ns": 0.069,
+    "whs_ns": 0.021,
+    "wpws_ns": 0.003,
+    "lut": 4156,
+    "ff": 7254,
+    "cmace4": 1,
+    "gtye4_channel": 4,
+    "gtye4_common": 1,
+    "severe_drc": 0,
+    "bit_sha256": "c9b97d9d38c32377c4b74c2ebb139fa0bcfa084ca4e6d5b109ac08eaafd2e227",
+    "ltx_sha256": "ce0199a827e23f0b4a71a3101b5ab36ab755bfb4dd65f84882a0e23324f54eaa"
+  },
+  "board_results": {
+    "normal_no_cable": {
+      "label": "normal_0",
+      "win": 10,
+      "refclk": 16113284,
+      "txusr": 32226568,
+      "rxusr": 32226568,
+      "pg": 15,
+      "usr_tx_rst": 0,
+      "usr_rx_rst": 0,
+      "aligned": 0,
+      "rx_status": 0,
+      "lf": 1,
+      "rf": 0,
+      "hber": 0,
+      "mis": 0,
+      "aerr": 0,
+      "trdy": 1,
+      "sval": 1,
+      "scnt": 10,
+      "blk": 0,
+      "tx_pkt": 0,
+      "rx_pkt": 0,
+      "rx_err": 0,
+      "cmac_tx": 0,
+      "cmac_rx": 0,
+      "bad_fcs": 0
+    },
+    "near_end_pcs": {
+      "status": "BOARD_PASS",
+      "aligned_check": {
+        "label": "ne_pcs_aligned_check",
+        "win": 26,
+        "refclk": 16113284,
+        "txusr": 32226567,
+        "rxusr": 32226568,
+        "pg": 15,
+        "usr_tx_rst": 0,
+        "usr_rx_rst": 0,
+        "aligned": 1,
+        "rx_status": 1,
+        "lf": 0,
+        "rf": 0,
+        "hber": 0,
+        "mis": 0,
+        "aerr": 0,
+        "trdy": 1,
+        "sval": 1,
+        "scnt": 26,
+        "blk": 1048575,
+        "tx_pkt": 0,
+        "rx_pkt": 0,
+        "rx_err": 0,
+        "cmac_tx": 0,
+        "cmac_rx": 0,
+        "bad_fcs": 0
+      },
+      "final_burst": {
+        "label": "ne_pcs_burst_4",
+        "win": 38,
+        "refclk": 16113283,
+        "txusr": 32226567,
+        "rxusr": 32226567,
+        "pg": 15,
+        "usr_tx_rst": 0,
+        "usr_rx_rst": 0,
+        "aligned": 1,
+        "rx_status": 1,
+        "lf": 0,
+        "rf": 0,
+        "hber": 0,
+        "mis": 0,
+        "aerr": 0,
+        "trdy": 1,
+        "sval": 1,
+        "scnt": 38,
+        "blk": 1048575,
+        "tx_pkt": 4096,
+        "rx_pkt": 4096,
+        "rx_err": 0,
+        "cmac_tx": 4096,
+        "cmac_rx": 4096,
+        "bad_fcs": 0
+      },
+      "frames_sent": 4096,
+      "frames_received": 4096,
+      "frame_bytes": 9014,
+      "rx_errors": 0,
+      "bad_fcs": 0
+    },
+    "near_end_pma_25g78125": {
+      "status": "BOARD_PASS",
+      "aligned_check": {
+        "label": "ne_pma_aligned_check",
+        "win": 49,
+        "refclk": 16113283,
+        "txusr": 32226567,
+        "rxusr": 32226567,
+        "pg": 15,
+        "usr_tx_rst": 0,
+        "usr_rx_rst": 0,
+        "aligned": 1,
+        "rx_status": 1,
+        "lf": 0,
+        "rf": 0,
+        "hber": 0,
+        "mis": 0,
+        "aerr": 0,
+        "trdy": 1,
+        "sval": 1,
+        "scnt": 49,
+        "blk": 1048575,
+        "tx_pkt": 0,
+        "rx_pkt": 0,
+        "rx_err": 0,
+        "cmac_tx": 0,
+        "cmac_rx": 0,
+        "bad_fcs": 0
+      },
+      "final_burst": {
+        "label": "ne_pma_burst_4",
+        "win": 61,
+        "refclk": 16113283,
+        "txusr": 32226566,
+        "rxusr": 32226566,
+        "pg": 15,
+        "usr_tx_rst": 0,
+        "usr_rx_rst": 0,
+        "aligned": 1,
+        "rx_status": 1,
+        "lf": 0,
+        "rf": 0,
+        "hber": 0,
+        "mis": 0,
+        "aerr": 0,
+        "trdy": 1,
+        "sval": 1,
+        "scnt": 61,
+        "blk": 1048575,
+        "tx_pkt": 4096,
+        "rx_pkt": 4096,
+        "rx_err": 0,
+        "cmac_tx": 4096,
+        "cmac_rx": 4096,
+        "bad_fcs": 0
+      },
+      "frames_sent": 4096,
+      "frames_received": 4096,
+      "frame_bytes": 9014,
+      "rx_errors": 0,
+      "bad_fcs": 0
+    }
+  },
+  "not_run": [
+    "External 100GbE optical/DAC cable link to peer NIC",
+    "Core 2 60-second continuous IPv4 UDP MTU 9000 line-rate benchmark",
+    "Clock jitter measurement and RS-FEC external interoperability",
+    "KIDs 0/1 science chain and >64 Gb/s application datapath"
+  ],
+  "artifacts": [
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-core100g-loopback-20261209-03/source_snapshot.json",
+      "sha256": "be76cc29989efdbdd890c3b2f843d7d436d9e85369174de48235fb2d959ea4af"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-core100g-loopback-20261209-03/reports/timing.rpt",
+      "sha256": "f5c08316a3a1c260dc3cd38bc9e8923aec4ef0bc78ec1ef9ccc8287e4c26708e"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-core100g-loopback-20261209-03/reports/utilization.rpt",
+      "sha256": "3848a2ca4d18c9cadf90380629b37dd5fdaed9ef965be2e8d2064e1467cea9dc"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-core100g-loopback-20261209-03/reports/cdc.rpt",
+      "sha256": "623066001544ea5622dbd61275c9acb511cea9363c425200d31da28026fa1a14"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-core100g-loopback-20261209-03/reports/drc.rpt",
+      "sha256": "b57e50f93b086a4d9b9750adcd85ce217eec40e09795b3d5ef53cd29c0370b59"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-core100g-loopback-20261209-03/reports/io.rpt",
+      "sha256": "481df03549f8953703cb225f861e67bc321ca2122a1d5fde753801fe1e3c57fb"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-core100g-loopback-20261209-03/af_board_cmac_loopback.bit",
+      "sha256": "c9b97d9d38c32377c4b74c2ebb139fa0bcfa084ca4e6d5b109ac08eaafd2e227"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-core100g-loopback-20261209-03/af_board_cmac_loopback.ltx",
+      "sha256": "ce0199a827e23f0b4a71a3101b5ab36ab755bfb4dd65f84882a0e23324f54eaa"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-core100g-loopback-board-20261209-01/source_snapshot.json",
+      "sha256": "be4b6327332459ee1e56245711b2baa17f2b39db96d1d90fca8ffbd9e286769b"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-core100g-loopback-board-20261209-01/status.txt",
+      "sha256": "a4bccf5c13ef5ff8311e59b34d492bc7072a55298723601a6a9c127053aee8fc"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-core100g-loopback-board-20261209-01/loopback_observations.tsv",
+      "sha256": "5d72243c2d3e1f69293c9569926d9384d09f031c0f2c736fb4c7b42b2db40bbd"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-core100g-loopback-board-20261209-01/test.stdout.txt",
+      "sha256": "3b25ed0b23c91f987a182855905a6f04b99c1d78847c5514991c58722cc9ec20"
+    },
+    {
+      "path": "/home/dingjl/apertureforge/build/cx-board-clock-config-repeat-20261209-02/clk0_result.json",
+      "sha256": "f642074270858f61d6ff9d2ce1917155e59bb354493a888640863947f340a45e"
+    }
+  ]
+}

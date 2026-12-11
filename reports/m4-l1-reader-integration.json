@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "date": "2026-11-05",
+  "agent": "opencode",
+  "branch": "opencode/m4-science",
+  "status": "M4_L1_TRUE_CORE_READER_INTEGRATION_SIM",
+  "tool": "Vivado 2025.1",
+  "part": "xcku5p-ffvb676-1-i",
+  "build": "D:/work/build/apertureforge-fpga/oc-m4-l1-reader-20261105-03",
+  "source_snapshot_sha256": "1c16728adb8a966fac7672e448c996aa2d826dae1f29111ed530ccf90f2c1056",
+  "config": {
+    "nf": 1,
+    "tlog2": 3,
+    "slots": 5,
+    "wpp": 2,
+    "desc_depth": 256,
+    "blocks": 16,
+    "clock_mhz": 125,
+    "mode": "burst"
+  },
+  "simulation": {
+    "status": "PASS",
+    "marker": "D:/work/build/apertureforge-fpga/oc-m4-l1-reader-20261105-03/vectors/m4_pr_pass.txt",
+    "packets": 4096,
+    "words": 8192,
+    "reads": 8192,
+    "blocks": 16,
+    "end_to_end_cycles": 209682,
+    "ingress_peak_words": 871,
+    "peak_resident_sources": 256,
+    "pause_cycles": 2500,
+    "pause_us": 20,
+    "scoreboard": [
+      "full 512-bit data compared against pipeline_gold.mem",
+      "source/word/sequence/generation tags checked",
+      "reader block mask/count/sequence/generation checked",
+      "reader done sequence/generation checked",
+      "pipeline results, ring counters and conservation checked"
+    ]
+  },
+  "fixes": [
+    "af_science_reader WW now uses $clog2(WORDS+1), matching the receive core read_word width; the previous 1-bit vs 2-bit connection produced an X read address in L1 integration."
+  ],
+  "not_retained": [
+    "A parser p_keep/p_last/p_data reset experiment was tested and reverted; the final integration build uses the unchanged parser."
+  ],
+  "limits": [
+    "Source-major reader only; time/frequency microtile is NOT implemented",
+    "sample_ready fixed high in this integration; backpressure was tested separately in the standalone reader TB",
+    "No science beam/FFT/EPIC core, no coefficient RAM, no output FIFO",
+    "No routed integrated design, post-route netlist or SDF",
+    "No real CMAC/GT, board, DDR or RFSoC development"
+  ],
+  "next": [
+    "Add time/frequency microtile and multi-snapshot buffering",
+    "Add zero-fill/polarization pairing/products/integration and finite output FIFO",
+    "Then start the L1 one-beam 1024-antenna dual-polarization closure"
+  ]
+}
+
