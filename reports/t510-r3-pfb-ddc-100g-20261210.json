@@ -1,0 +1,74 @@
+{
+  "stage": "R3",
+  "evidence_level": "BOARD",
+  "version": "0xaf510003",
+  "rfclk_mhz": 384.002,
+  "cmac_stat": "0x17",
+  "r3_fifo_drops_delta_1k_run": 0,
+  "r3_fifo_drops_since_boot_idle": 0,
+  "r3_tx_pkts_total": 80894,
+  "noise_floor_run": {
+    "n_pkts": 5000,
+    "pps": 9999.86,
+    "seq_gaps": 0,
+    "hdr_errs": 0,
+    "median_res_rms": 677.31
+  },
+  "three_tone_test": {
+    "n_pkts": 10000,
+    "pps": 9999.92,
+    "mbps": 642.55,
+    "seq_gaps": 0,
+    "hdr_errs": 0,
+    "off_tone_median_mag": 661.46,
+    "off_tone_max_mag": 2615.93,
+    "tones": {
+      "0": {
+        "f_rf_mhz": 1556.0625,
+        "pfb_bin": 1011,
+        "f_off_mhz": -0.5625,
+        "carrier_mag": 24075.14,
+        "peak_over_off_med_db": 31.22,
+        "peak_over_off_max_db": 19.28,
+        "tod_snr_dbc_hz_raw": 85.09
+      },
+      "500": {
+        "f_rf_mhz": 2304.75,
+        "pfb_bin": 512,
+        "f_off_mhz": -0.75,
+        "carrier_mag": 19082.43,
+        "peak_over_off_med_db": 29.2,
+        "peak_over_off_max_db": 17.26,
+        "tod_snr_dbc_hz_raw": 84.82
+      },
+      "999": {
+        "f_rf_mhz": 3051.9375,
+        "pfb_bin": 13,
+        "f_off_mhz": 0.5625,
+        "carrier_mag": 17096.29,
+        "peak_over_off_med_db": 28.25,
+        "peak_over_off_max_db": 16.31,
+        "tod_snr_dbc_hz_raw": 79.63
+      }
+    }
+  },
+  "comb_1000_tone_test": {
+    "n_pkts": 10000,
+    "pps": 9999.97,
+    "mbps": 642.56,
+    "seq_gaps": 0,
+    "hdr_errs": 0,
+    "papr_db": 4.89,
+    "freq_min_mhz": 1556.0625,
+    "freq_max_mhz": 3051.9375,
+    "n_resolved_gt15db": 0,
+    "carrier_over_nf_db_min": -16.17,
+    "carrier_over_nf_db_median": 5.93,
+    "carrier_over_nf_db_max": 12.09,
+    "tod_snr_dbc_hz_raw_median": 61.17,
+    "tod_snr_dbc_hz_raw_p10": 53.53,
+    "tod_snr_dbc_hz_raw_p90": 64.8,
+    "tod_snr_dbc_hz_deembedded_median": 101.23,
+    "deembed_note": "De-embedded from R2-measured -52.06 dBFS attenuated loopback to optimal -12 dBFS ADC RMS (+40.06 dB)"
+  }
+}

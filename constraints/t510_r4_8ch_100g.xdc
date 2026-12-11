@@ -1,0 +1,70 @@
+# Stage R4 MicroPhase T510 (xczu47dr-ffve1156-2-i) 8-RF-Channel 8,000-Resonator PFB/DDC + 100GbE Constraints (AF510004)
+
+# PL 50 MHz system clock (Bank 89 HDGC, LVCMOS33)
+set_property -dict {PACKAGE_PIN E10 IOSTANDARD LVCMOS33} [get_ports SYS_CLK]
+create_clock -name board_sys_clk -period 20.000 [get_ports SYS_CLK]
+
+# LMK04828 clock select & sync
+set_property -dict {PACKAGE_PIN K11 IOSTANDARD LVCMOS33} [get_ports clk_main_sel]
+set_property -dict {PACKAGE_PIN C9  IOSTANDARD LVCMOS33} [get_ports {lmk_sync_tri_io[0]}]
+set_false_path -to   [get_ports {clk_main_sel}]
+set_false_path -to   [get_ports {lmk_sync_tri_io[0]}]
+set_false_path -from [get_ports {lmk_sync_tri_io[0]}]
+
+# Status LEDs (Bank 89, LVCMOS33)
+set_property -dict {PACKAGE_PIN A10 IOSTANDARD LVCMOS33} [get_ports {led[0]}]
+set_property -dict {PACKAGE_PIN A9  IOSTANDARD LVCMOS33} [get_ports {led[1]}]
+set_property -dict {PACKAGE_PIN G10 IOSTANDARD LVCMOS33} [get_ports {led[2]}]
+set_property -dict {PACKAGE_PIN H10 IOSTANDARD LVCMOS33} [get_ports {led[3]}]
+set_false_path -to [get_ports {led[*]}]
+
+# QSFP0 sideband control & status (Bank 89, LVCMOS33)
+set_property -dict {PACKAGE_PIN J12 IOSTANDARD LVCMOS33 SLEW SLOW DRIVE 8} [get_ports qsfp_0_modsell]
+set_property -dict {PACKAGE_PIN J11 IOSTANDARD LVCMOS33 SLEW SLOW DRIVE 8} [get_ports qsfp_0_resetl]
+set_property -dict {PACKAGE_PIN K12 IOSTANDARD LVCMOS33 SLEW SLOW DRIVE 8} [get_ports qsfp_0_lpmode]
+set_property -dict {PACKAGE_PIN K10 IOSTANDARD LVCMOS33 PULLUP true}       [get_ports qsfp_0_modprsl]
+set_property -dict {PACKAGE_PIN H11 IOSTANDARD LVCMOS33 PULLUP true}       [get_ports qsfp_0_intl]
+set_false_path -from [get_ports {qsfp_0_modprsl qsfp_0_intl}]
+set_false_path -to   [get_ports {qsfp_0_modsell qsfp_0_resetl qsfp_0_lpmode}]
+
+# QSFP0 Bank 128 reference clock (156.25 MHz OSC -> M28/M29, MGTREFCLK0_128)
+set_property PACKAGE_PIN M28 [get_ports gt_ref_clk_p]
+set_property PACKAGE_PIN M29 [get_ports gt_ref_clk_n]
+
+# Gray-code CDC bounds for rf_clk frequency meter
+set rf_src [get_cells -hier -regexp {.*meter_rfclk/gray_reg\[[0-9]+\]}]
+set rf_dst [get_cells -hier -regexp {.*meter_rfclk/sync1_reg\[[0-9]+\]}]
+set_max_delay -datapath_only 2.500 -from $rf_src -to $rf_dst
+set_bus_skew 2.500 -from $rf_src -to $rf_dst
+
+# Gray-code CDC bounds for Stage R4 8-channel async FIFOs (rf_clk 384 MHz <-> txusrclk2 322.265625 MHz)
+set wsrc_all [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[[0-7]\]\.wr_gray_reg\[[0-9]+\]}]
+set wdst_all [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[[0-7]\]\.wr_gray_s1_reg\[[0-9]+\]}]
+set_max_delay -datapath_only 2.500 -from $wsrc_all -to $wdst_all
+
+set rsrc_all [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[[0-7]\]\.rd_gray_reg\[[0-9]+\]}]
+set rdst_all [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[[0-7]\]\.rd_gray_s1_reg\[[0-9]+\]}]
+set_max_delay -datapath_only 2.500 -from $rsrc_all -to $rdst_all
+
+foreach c {0 1 2 3 4 5 6 7} {
+    set ws [get_cells -hier -filter "NAME =~ *u_mux8/g_ch_fifo[$c].wr_gray_reg*"]
+    set wd [get_cells -hier -filter "NAME =~ *u_mux8/g_ch_fifo[$c].wr_gray_s1_reg*"]
+    if {[llength $ws] > 0 && [llength $wd] > 0} { set_bus_skew 2.500 -from $ws -to $wd }
+    set rs [get_cells -hier -filter "NAME =~ *u_mux8/g_ch_fifo[$c].rd_gray_reg*"]
+    set rd [get_cells -hier -filter "NAME =~ *u_mux8/g_ch_fifo[$c].rd_gray_s1_reg*"]
+    if {[llength $rs] > 0 && [llength $rd] > 0} { set_bus_skew 2.500 -from $rs -to $rd }
+}
+
+# Control & Status 2-FF CDC bounds (s_axi_aclk <-> rf_clk / txusrclk2)
+set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[[0-6]\]}] -to [get_cells -hier -regexp {.*ctrl_m1_reg\[[0-4]\]}]
+set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[3\]}] -to [get_cells -hier -regexp {.*tx_en_m1_reg}]
+set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[5\]}] -to [get_cells -hier -regexp {.*ext_pps_m1_reg}]
+set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[6\]}] -to [get_cells -hier -regexp {.*ext_clk_m1_reg}]
+set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*ch_mask_m1_reg\[[0-7]\]}]
+set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*epoch_m1_reg\[[0-9]+\]}]
+set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*cfg_tog_axi_reg}] -to [get_cells -hier -regexp {.*cfg_t1_reg}]
+set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*(reg_cfg_addr|reg_cfg_step)_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*cfg_(ch_sel|lane|slot|bin|step)_out_reg\[[0-9]+\]}]
+set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*cap_(busy|done)_rf_reg}] -to [get_cells -hier -regexp {.*st_m1_reg\[[0-1]\]}]
+set_false_path -to [get_cells -hier -regexp {.*s_(pkts|drps|csta|cudp|pps)_m1_reg\[[0-9]+\]}]
+
+set_false_path -to [get_cells -hier -regexp {.*(en_rf_m1|rf_rst_m1)_reg}]

@@ -1,0 +1,279 @@
+{
+  "stage": "R2",
+  "name": "T510 Dual-Channel RFDC Loopback & 1.556-3.052 GHz Characterization",
+  "build_id": "AF510002",
+  "build_dir": "/home/dingjl/apertureforge/build/cx-t510-rfdc-r2-20261210-05",
+  "part": "xczu47dr-ffve1156-2-i",
+  "vivado_version": "2025.1",
+  "status": {
+    "SIM": "NOT RUN (hardware-in-the-loop RFDC bring-up)",
+    "ROUTED": "PASS",
+    "BOARD": "PASS"
+  },
+  "routed_metrics": {
+    "wns_ns": 0.217,
+    "tns_ns": 0.0,
+    "whs_ns": 0.012,
+    "ths_ns": 0.0,
+    "wpws_ns": 0.652,
+    "drc_errors": 0,
+    "lut": 8022,
+    "lut_pct": 1.89,
+    "ff": 7199,
+    "ff_pct": 0.85,
+    "bram36": 124,
+    "bram36_pct": 11.48,
+    "uram": 0,
+    "dsp": 0,
+    "bitstream_bytes": 12080679,
+    "xsa_bytes": 792001
+  },
+  "board_bringup": {
+    "jtag_cable": "Digilent/210279736335A",
+    "eng_version": "0xAF510002",
+    "lmk04828_freq_mhz": 245.76,
+    "lmk04828_pll1_lock": 1,
+    "lmk04828_pll2_lock": 1,
+    "lmk04828_reg6": "0x20",
+    "rfdc_tiles_state15": [
+      "DAC_T2",
+      "DAC_T1",
+      "DAC_T0",
+      "ADC_T1",
+      "ADC_T0"
+    ],
+    "rfclk_measured_mhz": 384.001,
+    "adc_fs_gsps": 3.072,
+    "adc_nyquist_zone": 2,
+    "adc_dsa_db": 0.0,
+    "dac_fs_gsps": 6.144,
+    "dac_nco_ghz": 2.304,
+    "dac_vop_ua": 40500,
+    "physical_loopback": "ADC0<->DAC0 and ADC1<->DAC1 with external attenuators"
+  },
+  "loopback_measurements": {
+    "timestamp": "2026-12-10T11:04:31Z",
+    "cw_sweep": [
+      {
+        "f_mhz": 1600,
+        "adc0": {
+          "f_rf_exp_mhz": 1599.938,
+          "f_rf_meas_mhz": 1599.938,
+          "p_sig_dbfs": -38.35,
+          "sfdr_dbc": 35.6,
+          "spur_freq_mhz": 3008.06,
+          "nsd_dbc_hz": -113.55,
+          "nsd_dbfs_hz": -151.9
+        },
+        "adc1": {
+          "f_rf_exp_mhz": 1599.938,
+          "f_rf_meas_mhz": 1599.938,
+          "p_sig_dbfs": -38.97,
+          "sfdr_dbc": 32.33,
+          "spur_freq_mhz": 1536.0,
+          "nsd_dbc_hz": -112.71,
+          "nsd_dbfs_hz": -151.68
+        }
+      },
+      {
+        "f_mhz": 1800,
+        "adc0": {
+          "f_rf_exp_mhz": 1800.0,
+          "f_rf_meas_mhz": 1800.0,
+          "p_sig_dbfs": -40.4,
+          "sfdr_dbc": 33.88,
+          "spur_freq_mhz": 1536.0,
+          "nsd_dbc_hz": -111.87,
+          "nsd_dbfs_hz": -152.27
+        },
+        "adc1": {
+          "f_rf_exp_mhz": 1800.0,
+          "f_rf_meas_mhz": 1800.0,
+          "p_sig_dbfs": -40.71,
+          "sfdr_dbc": 31.72,
+          "spur_freq_mhz": 1536.0,
+          "nsd_dbc_hz": -110.79,
+          "nsd_dbfs_hz": -151.5
+        }
+      },
+      {
+        "f_mhz": 2004,
+        "adc0": {
+          "f_rf_exp_mhz": 2004.0,
+          "f_rf_meas_mhz": 2004.0,
+          "p_sig_dbfs": -44.11,
+          "sfdr_dbc": 30.56,
+          "spur_freq_mhz": 1920.0,
+          "nsd_dbc_hz": -108.18,
+          "nsd_dbfs_hz": -152.29
+        },
+        "adc1": {
+          "f_rf_exp_mhz": 2004.0,
+          "f_rf_meas_mhz": 2004.0,
+          "p_sig_dbfs": -44.4,
+          "sfdr_dbc": 29.53,
+          "spur_freq_mhz": 1536.0,
+          "nsd_dbc_hz": -107.11,
+          "nsd_dbfs_hz": -151.52
+        }
+      },
+      {
+        "f_mhz": 2304,
+        "adc0": {
+          "f_rf_exp_mhz": 2304.0,
+          "f_rf_meas_mhz": 2304.0,
+          "p_sig_dbfs": -49.66,
+          "sfdr_dbc": 22.96,
+          "spur_freq_mhz": 1536.0,
+          "nsd_dbc_hz": -102.62,
+          "nsd_dbfs_hz": -152.28
+        },
+        "adc1": {
+          "f_rf_exp_mhz": 2304.0,
+          "f_rf_meas_mhz": 2304.0,
+          "p_sig_dbfs": -49.71,
+          "sfdr_dbc": 22.35,
+          "spur_freq_mhz": 1536.0,
+          "nsd_dbc_hz": -102.03,
+          "nsd_dbfs_hz": -151.74
+        }
+      },
+      {
+        "f_mhz": 2604,
+        "adc0": {
+          "f_rf_exp_mhz": 2604.0,
+          "f_rf_meas_mhz": 2604.0,
+          "p_sig_dbfs": -52.0,
+          "sfdr_dbc": 21.47,
+          "spur_freq_mhz": 1536.0,
+          "nsd_dbc_hz": -100.27,
+          "nsd_dbfs_hz": -152.27
+        },
+        "adc1": {
+          "f_rf_exp_mhz": 2604.0,
+          "f_rf_meas_mhz": 2604.0,
+          "p_sig_dbfs": -51.87,
+          "sfdr_dbc": 21.44,
+          "spur_freq_mhz": 1536.0,
+          "nsd_dbc_hz": -99.69,
+          "nsd_dbfs_hz": -151.56
+        }
+      },
+      {
+        "f_mhz": 2800,
+        "adc0": {
+          "f_rf_exp_mhz": 2799.938,
+          "f_rf_meas_mhz": 2799.938,
+          "p_sig_dbfs": -55.26,
+          "sfdr_dbc": 20.66,
+          "spur_freq_mhz": 1536.0,
+          "nsd_dbc_hz": -97.16,
+          "nsd_dbfs_hz": -152.43
+        },
+        "adc1": {
+          "f_rf_exp_mhz": 2799.938,
+          "f_rf_meas_mhz": 2799.938,
+          "p_sig_dbfs": -55.17,
+          "sfdr_dbc": 18.75,
+          "spur_freq_mhz": 1536.0,
+          "nsd_dbc_hz": -96.52,
+          "nsd_dbfs_hz": -151.69
+        }
+      },
+      {
+        "f_mhz": 3000,
+        "adc0": {
+          "f_rf_exp_mhz": 3000.0,
+          "f_rf_meas_mhz": 3000.0,
+          "p_sig_dbfs": -61.45,
+          "sfdr_dbc": 14.23,
+          "spur_freq_mhz": 1536.0,
+          "nsd_dbc_hz": -90.98,
+          "nsd_dbfs_hz": -152.43
+        },
+        "adc1": {
+          "f_rf_exp_mhz": 3000.0,
+          "f_rf_meas_mhz": 3000.0,
+          "p_sig_dbfs": -61.26,
+          "sfdr_dbc": 12.62,
+          "spur_freq_mhz": 1536.0,
+          "nsd_dbc_hz": -90.34,
+          "nsd_dbfs_hz": -151.61
+        }
+      }
+    ],
+    "comb_30": {
+      "papr_db": 8.12,
+      "adc0": {
+        "n_tones": 30,
+        "adc_rms_dbfs": -51.95,
+        "adc_noise_floor_dbfs_hz": -152.25,
+        "tone_pwr_median_dbfs": -72.92,
+        "tone_pwr_min_dbfs": -87.09,
+        "tone_pwr_max_dbfs": -60.99,
+        "per_tone_snr_median_dbc_hz": 79.33,
+        "per_tone_snr_min_dbc_hz": 65.16,
+        "per_tone_snr_max_dbc_hz": 91.26,
+        "intrinsic_at_minus12dbfs_rms_dbc_hz": 119.28
+      },
+      "adc1": {
+        "n_tones": 30,
+        "adc_rms_dbfs": -52.01,
+        "adc_noise_floor_dbfs_hz": -151.64,
+        "tone_pwr_median_dbfs": -73.02,
+        "tone_pwr_min_dbfs": -87.76,
+        "tone_pwr_max_dbfs": -61.25,
+        "per_tone_snr_median_dbc_hz": 78.63,
+        "per_tone_snr_min_dbc_hz": 63.88,
+        "per_tone_snr_max_dbc_hz": 90.39,
+        "intrinsic_at_minus12dbfs_rms_dbc_hz": 118.64
+      }
+    },
+    "comb_1000": {
+      "papr_db": 8.01,
+      "adc0": {
+        "n_tones": 1000,
+        "adc_rms_dbfs": -52.06,
+        "adc_noise_floor_dbfs_hz": -152.32,
+        "tone_pwr_median_dbfs": -87.81,
+        "tone_pwr_min_dbfs": -113.74,
+        "tone_pwr_max_dbfs": -75.72,
+        "per_tone_snr_median_dbc_hz": 64.51,
+        "per_tone_snr_min_dbc_hz": 38.57,
+        "per_tone_snr_max_dbc_hz": 76.6,
+        "intrinsic_at_minus12dbfs_rms_dbc_hz": 104.57
+      },
+      "adc1": {
+        "n_tones": 1000,
+        "adc_rms_dbfs": -52.09,
+        "adc_noise_floor_dbfs_hz": -151.48,
+        "tone_pwr_median_dbfs": -87.64,
+        "tone_pwr_min_dbfs": -111.07,
+        "tone_pwr_max_dbfs": -76.25,
+        "per_tone_snr_median_dbc_hz": 63.84,
+        "per_tone_snr_min_dbc_hz": 40.41,
+        "per_tone_snr_max_dbc_hz": 75.23,
+        "intrinsic_at_minus12dbfs_rms_dbc_hz": 103.93
+      }
+    }
+  },
+  "conclusions": {
+    "adc0_noise_floor_dbfs_hz": -152.32,
+    "adc1_noise_floor_dbfs_hz": -151.48,
+    "single_tone_1600mhz_nsd_dbc_hz": {
+      "adc0": -113.55,
+      "adc1": -112.71
+    },
+    "single_tone_2304mhz_nsd_dbc_hz": {
+      "adc0": -102.62,
+      "adc1": -102.03
+    },
+    "comb_1000_deembedded_at_minus12dbfs_rms_dbc_hz": {
+      "adc0": 104.57,
+      "adc1": 103.93
+    },
+    "spec_100dbc_hz_met": true,
+    "observed_band_rolloff_1600_to_3000mhz_db": 23.1,
+    "rolloff_note": "External attenuator (~30+ dB) + DAC NRZ sinc + analog path tilt; recoverable via warm-stage gain to -12 dBFS ADC RMS, DAC InvSinc FIR, and per-tone digital pre-emphasis in Stage R3."
+  }
+}

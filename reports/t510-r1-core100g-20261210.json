@@ -1,0 +1,70 @@
+{
+  "stage": "T510-R0-R1",
+  "date": "2026-12-10",
+  "usr_access": "0xAF510001",
+  "part": "xczu47dr-ffve1156-2-i",
+  "jtag_target": "localhost:3146/xilinx_tcf/Digilent/210279736335A",
+  "build_dir": "/home/dingjl/apertureforge/build/cx-t510-core100g-r1-20261210-01",
+  "sim": {
+    "status": "SIM PASS",
+    "dir": "/home/dingjl/apertureforge/build/cx-t510-r1-sim-20261210-01",
+    "test": "tb_icd_v12_gen",
+    "pkts": 10,
+    "pay_bytes": 8032,
+    "err": 0
+  },
+  "routed": {
+    "status": "ROUTED PASS",
+    "wns_ns": 0.028,
+    "tns_ns": 0.0,
+    "whs_ns": 0.011,
+    "ths_ns": 0.0,
+    "wpws_ns": 0.454,
+    "severe_drc": 0,
+    "black_boxes": 0,
+    "lut": 9403,
+    "lut_pct": 2.21,
+    "ff": 19591,
+    "ff_pct": 2.3,
+    "bram36": 10,
+    "bram36_pct": 0.93,
+    "uram288": 0,
+    "dsp": 0
+  },
+  "board": {
+    "status": "BOARD PASS",
+    "link_speed_mbps": 100000,
+    "host_nic": "enp23s0f1np1 (10.100.1.1/24)",
+    "t510_ip": "10.100.1.11/24",
+    "t510_mac": "02:af:51:00:00:11",
+    "refclk_mhz": 156.25008,
+    "txusrclk2_mhz": 322.26579,
+    "rxusrclk2_mhz": 322.26521,
+    "rsfec_am_lock": "0xf",
+    "rsfec_uncorrected_cw": 0,
+    "arp_echo": "100/100 bit-exact, avg_rtt=33.5 us, min=16.6 us",
+    "icd_v12_hw_wire_rate_gbps": 5.142,
+    "icd_v12_hw_pps": 79604,
+    "icd_v12_nic_rx_errors": 0,
+    "icd_v12_nic_rx_drops": 0,
+    "icd_v12_python_capture_2s": {
+      "pkts": 150649,
+      "pps": 75324.4,
+      "wire_gbps": 4.865,
+      "rf_ch": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "bad_len": 0,
+      "bad_hdr": 0,
+      "bad_iq": "0/200"
+    },
+    "final_vio_cmd": "0x018C00"
+  }
+}
