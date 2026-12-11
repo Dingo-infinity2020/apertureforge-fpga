@@ -1,5 +1,17 @@
 # ApertureForge
 
+**接手项目**请先读[项目接手指南](HANDOFF.zh-CN.md)，其中有 Ubuntu 81 的路径、最新板卡状态和下一关。
+
+**板卡参考资料**：新下载的微相 Demo 已补齐板载 25 MHz 到 161.1328125 MHz 的时钟配置及 QSFP28 IBERT 参考工程，见[资料索引](docs/fnic-ku5p-demo-reference.zh-CN.md)。
+
+**当前主线（2026-12-09）**：基于低成本 KU5P 的射电／KIDs 单口 100GbE 通用底座，以及 KIDs 实时光子脉冲和声子事件提取。范围、分阶段验收和线速定义见[路线基线 v1.0](docs/core100g-kids-roadmap.zh-CN.md)。射电波束和 Stokes 作为底座回归应用。板级输入连接见[时钟核对](docs/board-clock-input.zh-CN.md)。
+
+**2026-12-09 最新实板进展（`AF000006`）**：Core 1（CMAC + 运行时 RS-FEC）与 Core 2（322.266 MHz × 512 bit 可复用 IPv4/UDP 收发数据面 + 32 KB 原子 FIFO）已完成 `SIM`、`ROUTED`（`cx-core100g-base-20261209-07`，WNS `+0.064 ns`、WHS `+0.012 ns`、仅占 3.34% LUT / 1.77% BRAM / 0% DSP）与 FNIC-KU5P 实板 `BOARD` 验证（`cx-core100g-base-board-20261209-05`，保留 Si5338 第 4 组 RAM 配置、未写 Flash/NVM）。近端 PMA 下 RS-FEC ON 连续 60.0 s MTU 9000 实测完成 **82,218,812 帧 / 737.67 GB** UDP 净荷（**98.356 Gb/s 净荷、99.079 Gb/s 线速**）零丢包、零错误、零未纠码字；64 B 最小帧达 **99.21 Mpps**。目前 SRAM 停留在 `AF000006` Normal 外部模式（RS-FEC ON），用户已将 ConnectX-5 `ens9f0np0` 连至 KU5P 靠上 QSFP 口，下一步在 Ubuntu 81 关闭 `ens9f0np0` 自协商后即可验证外部 100GbE 实链路与主机双向收发。见[底座实测](docs/core100g-base-datapath.zh-CN.md)、[机器证据](reports/board-core100g-base-20261209.json)与[回环实测](docs/core100g-loopback.zh-CN.md)。
+
+**2026-12-09 接续：M4 已进入科学路径验证，并迁移至 Ubuntu 81（Vivado 2025.1）。** 当前工作区含尚未提交的 M4 成果；Linux 重建进展、目录及操作入口见 [迁移记录](docs/linux-migration-20261209.zh-CN.md)与[机器证据](reports/linux-migration-20261209.json)。1024 天线双极化一束、接收科学流水线持续负荷、故障联测、Stokes/积分独立核已在 Linux 通过 RTL SIM；完整 CMAC 硬件和真实串行结果分别收集，不把下文历史 M2/M3 阶段状态当当前进度。M4 整体未验收，板级状态以上述最新上板记录为准。
+
+继续开发已接通真实接收至一束全Stokes/K8积分/有限输出队列，32768包端到端RTL SIM通过；输出堵满/flush测试、reader与ring释放周期账本已补齐。复电压CMAC组合在Linux 125MHz ROUTED WNS +0.047ns，新增Stokes完整候选另行综合布线。接口、计数含义及未完成的对外字段见[Stokes输出契约](docs/m4-stokes-output.zh-CN.md)。
+
 面向密布双极化射电阵列的 FPGA 后端架构与容量评估。[GitHub 仓库](https://github.com/Dingo-infinity2020/apertureforge-fpga)。
 
 项目覆盖频率分片后的相干波束合成、规则 FFTT、非规则阵列 EPIC，以及它们共同依赖的网络接收、时间对齐、缓存和科学数据质量。名称不绑定 FPGA 型号，便于比较 KU5P、KU11P、KU15P 及其他平台。

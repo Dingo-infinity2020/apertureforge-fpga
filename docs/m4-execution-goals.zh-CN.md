@@ -73,10 +73,44 @@
 - 边界：只有单slot `af_ring_store` 模型；缺源只输出mask/count给下游零填；done等到下游样本排空；没有极化配对/产品/积分/输出FIFO，没有真实core/CMAC组合。
 - 详见[reports/m4-01-reader.zh-CN.md](../reports/m4-01-reader.zh-CN.md)。
 
+### L1/L4 接收资源账本
+
+- L1构建：`oc-m4-l1-20261105-01`；L4构建：`oc-m4-l4-20261105-01`；两者snapshot SHA256 `9ab3beb1beccdb738093991df05b8cf1d2ca2eaf552914eed09c3b9fd6cd570d`。
+- SIM：L1 4096包/8192字/209826周期；L4 4096包/32768字/213328周期；均有20µs停顿并通过。
+- ROUTED 125MHz：L1 URAM **8**、LUT 16359、FF 13174、BRAM 64.5、WNS +0.104/WHS +0.038；L4 URAM **24**、LUT 16366、FF 13684、WNS +0.098/WHS +0.040；两者route error 0、DRC Error/Critical 0、内部无时钟/未约束0。
+- 与内存复核的URAM分析映射一致：L1释放56块，L4释放40块；L4的BRAM/入口FIFO仍为64.5，科学核系数/积分状态必须另算。
+- 详见[reports/m4-l1-l4-memory.zh-CN.md](../reports/m4-l1-l4-memory.zh-CN.md)。
+
+### L1 真实core/ring + reader联测
+
+- 构建：`oc-m4-l1-reader-20261105-03`；snapshot SHA256 `1c16728adb8a966fac7672e448c996aa2d826dae1f29111ed530ccf90f2c1056`。
+- 真实`af_receive_pipeline`直接驱动`af_science_reader`；4096包、8192完整512bit字、8192读、16 block、209682周期、20µs停顿，PASS。
+- 检查完整512bit golden、source/word/sequence/generation、block mask/count、done和ring守恒；不是只查低32bit。
+- 联测中修正：reader `WW`改为`$clog2(WORDS+1)`以匹配core `read_word`宽度（原L1 1bit vs 2bit导致X读地址）。parser复位初始化实验已回退，最终联测使用未改动的parser并通过。
+- 边界：source-major读取；`sample_ready`固定1；未做microtile、零填、极化产品、积分、输出FIFO、科学核、SYNTH/ROUTED。
+- 详见[reports/m4-l1-reader-integration.zh-CN.md](../reports/m4-l1-reader-integration.zh-CN.md)。
+
+### time/frequency microtile 原型
+
+- 构建：`oc-m4-microtile-20261105-03`；snapshot SHA256 `400694c390e1e5430eee8d8f26e54756cf79d27cbc1e66330e3f6ed6e81fbef9`。
+- 32KiB逻辑微片：4个128bit XPM SDPRAM bank，8快照×256源×16B；SIM写入512源字、读回2048片段、逐字PASS。
+- SYNTH/ROUTED：144/142 LUT、139 FF、**8 BRAM36**、0 URAM/DSP；8ns WNS +6.851/+5.735，WHS +0.051，route error 0，DRC 0。
+- 未接reader、单缓冲、无ping-pong；详见[reports/m4-microtile.zh-CN.md](../reports/m4-microtile.zh-CN.md)。
+
 ## 5. 下一步
 
-1. 把reader接到真实`af_receive_core`的descriptor/read/data/done边界，补零填/极性映射/产品/积分/有限输出FIFO。
-2. 在真实core+ring上重跑逐字/反压/配置切换/复位回归和读效率账本。
-3. 上述完成后再进入M4-02低L波束闭环；不启动M4-03 FFTT或M4-04 EPIC。
+1. 接reader并加ping-pong，统计有效512bit读比例和槽占有时间；再补零填/天线-极化映射/产品/积分/输出FIFO。
+2. 然后做L1、全1024天线、双极化、一束、真实core/ring+reader+有限输出的低L闭环；之后才扩L/束数和FFTT/EPIC。
+3. 按L重新计算微片BRAM/URAM预算，不按L1结果线性外推。
 
 当前不启动M4-02及以后，不开始波束/FFTT/EPIC实现。本轮已按用户要求提交并推送；M4-02及以后仍需新的执行授权。
+
+## 2026-12-09继续执行（最新授权和状态）
+
+用户已在2026-11-06批准四步路线，并于2026-12-09再次要求继续开发；前述“尚需M4-02新授权/未开始波束”是历史状态，当前不适用。当前为Codex串行写者，不碰opencode进程，不操作板卡。
+
+- 完成Linux迁移、复电压完整CMAC ROUTED（125MHz WNS+0.047ns），以及真实接收至一束/K8全Stokes/有限队列的32768包RTL闭环。
+- 完成输出队列堵满/反压/flush与新generation测试；完成reader和ring释放周期细账（当前条件518周期读取512字，首次成功预留至done4860周期）。
+- 正在重建包含Stokes积分的新完整CMAC候选；复电压真实串行Linux测试仍在跑。不能沿用复电压候选WNS为Stokes候选通过。
+- 下一关口仍为完整科学组合的实际SYNTH/ROUTED、科学路径网表验证、对外epoch/config/frequency/绝对时间/scale合同和科学精度验收；然后再扩L/束数与FFTT/EPIC。M4整体未验收。
+- 新接口与逐项边界见docs/m4-stokes-output.zh-CN.md；所有原始数据在服务器独立cx构建，未commit/push。

@@ -1,5 +1,7 @@
 # AGENTS.md
 
+**当前主线（2026-12-09）**：用户确认按 [ApertureForge 路线基线 v1.0](docs/core100g-kids-roadmap.zh-CN.md) 推进。优先完成低成本 KU5P 单口 100GbE 通用底座，再验证 KIDs 光子脉冲与声子事件引擎。射电一束／Stokes 用作回归，FFTT／EPIC 待办。下面关于旧 M2/M3、M4 执行位置的叙述保留为历史，当前实测状态见文件末尾和 [板级时钟记录](docs/board-clock-input.zh-CN.md)。
+
 **最新交接优先（2026-11-04，M2/M3最终验收）：本轮目标已完成，M4前停止。** 2025.1真实CMAC/GT完整串行4096包/98304字SIM PASS；标准硬件125MHz ROUTED WNS +0.030ns、CDC unsafe/unknown0、严重DRC0、0黑盒。最终证据见`reports/phase2-m2-m3-acceptance.zh-CN.md`及`reports/phase2-cx-m3.json`。下文运行/授权阻塞条目均保留历史；不得据其重启已完成实验。2026.1安装保留，Codex当前自己的MCP为2025.1，标准02实现已终态，无有效SIM进行中。用户已于2026-11-04授权M4；opencode已在`opencode/m4-science`分支完成M4-00环境/IP/契约首轮，M4未验收。2025.1为M4主版本。
 
 本文件同时供 Codex 和 opencode 读取。目标是两个代理可以在不同阶段接手，但工具、构建目录、证据和 Git 状态互不污染。
@@ -487,5 +489,1531 @@ Codex，`codex/m2-m3-receiver` / 基线`ae69ad0`。用户要求“请规划M4，
 - 外部构建：`D:/work/build/apertureforge-fpga/oc-m4-00-20261104-03`；snapshot SHA256 `31d1524eccbcfc41f4347045501dc68aa1304d43c9183348c00ee0d80578d46e`。
 - 参考/容差：6项M4测试、28项Node测试全部通过；`scripts/m4-tolerance-study.mjs` 32-seed研究已冻结首轮门槛（波束RMS≤0.012、FFT L2≤0.008、EPIC L2≤0.008、Stokes Q≤0.02），结果`reports/m4-00-tolerance.json`。M4-00环境/IP/契约/容差/参考首轮完成，M4未验收。
 - M4-01首轮：`oc-m4-01-20261104-01` 的`af_science_reader`全源2560读/样本/2566周期、缺源40读/252跳过、反压714周期、复位通过；8ns OOC SYNTH WNS +5.812ns、233 LUT/1620 FF/0 BRAM/URAM/DSP。仅单slot store模型，缺源只交mask/count给下游零填，未接真实core/极化产品/积分/FIFO。
-- 下一步：把reader接真实`af_receive_core`并补零填/极性映射/产品/积分/输出FIFO；之后才进入M4-02低L波束闭环。不把IP OOC资源或8ns OOC时序写成完整科学核或125MHz系统通过。
-- 本轮已按用户要求提交：`opencode/m4-science` / `0976a5b`，并推送分支与`main`。Codex接手前先核对Git状态、M2/M3证据与M4文件；不要静默覆盖。
+- L1/L4资源账本：`oc-m4-l1-20261105-01` 与 `oc-m4-l4-20261105-01`，两者SIM PASS（4096包、L1 8192字/209826周期、L4 32768字/213328周期、20µs停顿）。ROUTED 125MHz：L1 URAM 8、16359 LUT/13174 FF/64.5 BRAM36/8 DSP、WNS +0.104/WHS +0.038；L4 URAM 24、16366 LUT/13684 FF、WNS +0.098/WHS +0.040；route error 0、DRC Error/Critical 0。详见`reports/m4-l1-l4-memory.zh-CN.md`。
+- L1真实联测：`oc-m4-l1-reader-20261105-03`，snapshot `1c16728a...`；真实`af_receive_pipeline`+`af_science_reader` 4096包/8192完整512bit字/8192读/16 block/209682周期/20µs停顿PASS。修正reader `WW=$clog2(WORDS+1)`（原L1宽度不匹配导致X读地址）；parser复位实验已回退，最终联测使用未改动的parser。source-major读取，`sample_ready`固定1，未做microtile/零填/产品/积分/FIFO。
+- microtile原型：`oc-m4-microtile-20261105-03`，snapshot `400694c3...`；32KiB逻辑微片SIM 512源字/2048片段逐字PASS；XPM SDPRAM后SYNTH/ROUTED 144/142 LUT、139 FF、**8 BRAM36**、0 URAM/DSP，8ns WNS +6.851/+5.735、WHS +0.051、route error 0、DRC 0。
+- 下一步：接reader加ping-pong、有效读比例/槽占有账本；再补零填/极性映射/产品/积分/输出FIFO，之后进入M4-02低L波束闭环。不把OOC接收资源或L1/L4/联测/微片写成完整科学核。
+- 已提交基线：`opencode/m4-science` / `e4e40a7`；L1/L4、真实联测与内存复核文件为本轮新增，尚未提交/推送。Codex接手前先核对Git状态与原始证据，不要静默覆盖。
+### 2026-11-05 云端同步及M4内存评估（Codex，仅复核）
+
+- 用户本轮要求同步最新云端、审阅opencode的RAM问题及其他难点/方案；未要求启动科学核开发。
+- 已git fetch、快进检查和ls-remote：main与opencode/m4-science均为`e4e40a7cea5586a17be2c537470fbbe9db25da97`，开始时工作树干净。Codex新建独立`codex/m4-memory-review-20261105`，基线同e4e40a7，不修改opencode分支历史。
+- 已读M4-00/01文档、契约、源码和原始报告；oc-m4-00-20261104-03及oc-m4-01-20261104-01 snapshot hash与报告一致，reader相关5项冻结源与当前文件一致；28项Node测试全通过。没有启动/停止/复用任何Vivado或其他代理进程。
+- 新增`docs/m4-memory-review-20261105.zh-CN.md`：区分URAM64/64已测事实与算法内存分析；较小L释放URAM、波束提交后累加、成像microtile/工作区复用、系数与积分RAM及输出合同；不默认DDR/换板兜底。分析预算均未标新综合PASS。
+- 重要额外复核：cmpy原始时钟100ns而报告笼统写10ns；reader效率应2560/2566=0.99766字/周期；reader TB只查低32bit，需未来真core全位唯一性scoreboard；容差研究只覆盖输入/系数量化与小规模浮点参考，未验证完整RTL内部定点误差。原始报告和构建不改写。
+- 本轮只新增分析文档并更新本交接，没有RTL/IP/约束/测试代码变更，没有新实验目录或SIM/SYNTH/ROUTED。下一开发建议见文档，M4-02及以后未启动；实际执行仍按用户授权和串行写者安排。
+- 结束工作树未提交仅2项：`AGENTS.md`、`docs/m4-memory-review-20261105.zh-CN.md`。未commit/push/PR，不上板、不开发RFSoC/DDR/PCIe/驱动。此处为最新交接，历史M2/M3未提交清单不代表当前状态。
+
+### 2026-11-06 Codex继续M4科学闭环（进行中，不是验收完成）
+
+- 用户批准按所列四步路线继续；当前写者Codex，分支`codex/m4-science-closure-20261106`，基线`e4e40a7`。开始已有16项未提交成果原样保留；无commit/push/PR、无上板。
+- 新RTL：双32KiB ping-pong、完整1024天线双极化一束任意运行时权重、有限结果FIFO及实际science consumer；独立全Stokes和K8积分。
+- SIM PASS：tile-stream01、pipeline-tile01、beam-l1-03、pipeline-beam04及128块长测05、science-faults01、products02；全构建前缀`cx-m4-`、日期20261106，外部根`D:/work/build/apertureforge-fpga/`。紧凑证据见reports/m4-cx-science-progress.json及中文报告。双微片独立ROUTED16BRAM36/809LUT/1323FF，WNS+3.913ns；不代表完整组合。
+- 有效硬件候选`cx-m4-cmac-beam-20261106-02`，2025.1标准FAST_SIM_MODE=0；impl_1已启动，最近状态place_design40%，不得重启。自己的MCP打开该项目；先session_status和run状态再收集。
+- 有效串行候选`cx-m4-cmac-beam-fast-20261106-02/serial_beam_verification`真实GT/CMAC，worker21552，phase35336，仅为定位请重新核对进程；引擎已运行，尚无PASS。旧fast01存在wrapper先用后声明问题，仍live；已向用户异步询问终止许可，尚未答复，不得自行结束。旧pipeline-beam01/02/03失败均保留。
+- 下一步：收齐标准02 ROUTED与有效串行02科学联测；再补科学路径网表、读效率/槽占有账本、复位中断和输出合同；极化产品积分尚未接入CMAC候选。FFTT/EPIC、多束、更大L未做，M4整体未验收。不接管opencode工具/构建。
+- 当前未提交路径（包括原有成果）：
+
+```text
+ M AGENTS.md
+ M docs/m4-execution-goals.zh-CN.md
+ M rtl/af_science_reader.sv
+?? constraints/m4_microtile_ooc.xdc
+?? docs/m4-memory-review-20261105.zh-CN.md
+?? reports/m4-cx-science-progress.json
+?? reports/m4-cx-science-progress.zh-CN.md
+?? reports/m4-l1-l4-memory.json
+?? reports/m4-l1-l4-memory.zh-CN.md
+?? reports/m4-l1-reader-integration.json
+?? reports/m4-l1-reader-integration.zh-CN.md
+?? reports/m4-microtile.json
+?? reports/m4-microtile.zh-CN.md
+?? rtl/af_beam_l1.sv
+?? rtl/af_cmac_beam_l1_shell.sv
+?? rtl/af_l1_science_consumer.sv
+?? rtl/af_pol_products.sv
+?? rtl/af_science_microtile.sv
+?? rtl/af_science_result_fifo.sv
+?? rtl/af_science_tile_stream.sv
+?? rtl/af_stokes_integrator.sv
+?? scripts/generate-m4-cmac-beam-shell.mjs
+?? scripts/m4-cx-science-evidence.mjs
+?? scripts/prepare-m4-beam-l1.mjs
+?? scripts/prepare-m4-cmac-beam.mjs
+?? scripts/prepare-m4-pipeline-tile.mjs
+?? scripts/prepare-m4-products.mjs
+?? scripts/prepare-m4-science-faults.mjs
+?? scripts/prepare-m4-serial-beam.mjs
+?? scripts/prepare-m4-tile-stream.mjs
+?? sim/tb_af_beam_l1.sv
+?? sim/tb_af_m4_pipeline_reader.sv
+?? sim/tb_af_m4_products.sv
+?? sim/tb_af_m4_science_faults.sv
+?? sim/tb_af_science_microtile.sv
+?? sim/tb_af_science_tile_stream.sv
+?? tcl/m4_beam_l1.tcl
+?? tcl/m4_cmac_beam.tcl
+?? tcl/m4_microtile.tcl
+?? tcl/m4_pipeline_reader.tcl
+?? tcl/m4_pipeline_tile.tcl
+?? tcl/m4_products.tcl
+?? tcl/m4_science_faults.tcl
+?? tcl/m4_tile_stream.tcl
+```
+
+2026-11-06 12:46 Codex进展追加：标准`cx-m4-cmac-beam-20261106-02` impl_1已终态并收齐报告/DCP，21512 LUT/20753 FF/84.5 BRAM36/8 URAM/44 DSP，125MHz WNS+0.030/WHS+0.023/WPWS+0.003ns；内部no_clock/未约束0，CDC unsafe/unknown0，routing error0，DRC61项Warning无Error/Critical。当前自己的MCP打开该已布线设计。有效fast02串行仍RUNNING，已对齐并开始接收科学包，无最终PASS；旧fast01终止许可仍待用户答复。28项Node测试再次通过，diff --check无错误。不要重启已完成实现，优先只读检查串行job与marker。
+
+### 2026-12-09 Ubuntu服务器连接核对（Codex，只读）
+
+- 用户提供服务器`dingjl@10.204.14.125`（称81，KU5P已安装）。SSH免密连接成功；首次ED25519主机密钥使用accept-new记录，未绕过已有密钥冲突检查。
+- 主机名Ubuntu，Linux6.14.0-29-generic；`/usr/local/bin/vivado`解析至`/usr/local/bin/vivado-2025.1`，实际`vivado -version`为2025.1 Build6140274，Tool Version Limit2025.05。64逻辑CPU、251GiB RAM、约481GiB根分区可用。
+- 尚未确认远端项目位置、KU5P器件支持和许可checkout；未启动综合/仿真/MCP/hw_server，未操作JTAG/板卡/DDR/PCIe/驱动，未迁移或上传工程。常见home项目路径未发现仓库。
+- 本地仍为`codex/m4-science-closure-20261106`/`e4e40a7`，原未提交路径清单不变，仅追加本交接；无commit/push。下一步如迁移，先采用独立Linux工作区并适配Windows硬编码路径，实际复核器件/CMAC/仿真许可，不继承Windows许可结论。历史11月仿真状态未在本轮重查，不代表仍在运行。
+
+### 2026-12-09 Ubuntu81迁移执行交接（Codex，软件迁移已落地，长验证进行中）
+
+- 用户明确要求开始迁移；本地/远端分支`codex/linux-migration-20261209`，基线`e4e40a7`，未commit/push/PR。原M4未提交成果保留，未碰只读旧工程或opencode会话。
+- 远端`dingjl@10.204.14.125`；源码`/home/dingjl/apertureforge/workspaces/codex-linux-20261209-01`，构建根`/home/dingjl/apertureforge/build`。首轮传输232文件raw SHA一致、完整Git bundle保留历史；Linux源码规范LF，Git本地core.autocrlf=input。后续增量在transfers/cx-linux-migration-20261209-02记录manifest。
+- 跨平台适配：M4准备器/仿真worker支持AF_BUILD_ROOT，Linux执行原生SH、Windows仍BAT；Tcl缺省许可环境允许服务器默认搜索。未传Windows许可证/IP/DCP。专用入口run-linux-migration.mjs冻结driver并后台运行独立Vivado；无需/未接管MCP。
+- 已实际验证KU5P器件可用、2025.1运行；远端28项Node参考测试通过。cx-linux-beam/products/faults/pipeline-20261209-01均fresh SIM PASS：pipeline为32768包/65536完整读/128块/1024组波束/16个20µs停顿，1649454周期，与Windows长测一致。
+- cx-linux-cmac-20261209-01：标准FAST_SIM_MODE=0，IP及完整科学组合综合已通过并启动impl_1，目前布局布线中。cx-linux-serial-20261209-01/serial_beam_verification：FAST_SIM_MODE=1完整真实CMAC/GT，实际引擎已启动并推进复位/对齐，无实例tier拒绝；尚无fresh PASS。不得重启、覆盖或擅自终止；先读migration_job_status.json及子job_status.json/log，PID需现场核对，不能据本行判断未来仍在运行。
+- 新核对Windows历史修正版fast02真实串行于2026-11-06 14:36:40北京时间自然PASS：4096包/8192读/128组波束；fresh marker和派生TB/Tcl hash通过。旧fast01也自然结束，但继续不计保留版本，无需终止。历史RUNNING/待终止条目至此失效。
+- 原始产物在远端外部构建；紧凑证据reports/linux-migration-20261209.json及中文报告，复现入口docs/linux-migration-20261209.zh-CN.md。下一步收齐Linux ROUTED审计和完整串行终态，M4其他缺项仍保留；无上板/JTAG/DDR/PCIe/驱动/RFSoC开发。
+- 当前全部未提交路径（含先前成果，逐项保留）：
+
+```text
+ M AGENTS.md
+ M README.md
+ M docs/m4-execution-goals.zh-CN.md
+ M rtl/af_science_reader.sv
+ M scripts/run-vivado-sim-job.mjs
+ M tcl/phase2_cmac_sim.tcl
+?? constraints/m4_microtile_ooc.xdc
+?? docs/linux-migration-20261209.zh-CN.md
+?? docs/m4-memory-review-20261105.zh-CN.md
+?? reports/linux-migration-20261209.json
+?? reports/linux-migration-20261209.zh-CN.md
+?? reports/m4-cx-science-progress.json
+?? reports/m4-cx-science-progress.zh-CN.md
+?? reports/m4-l1-l4-memory.json
+?? reports/m4-l1-l4-memory.zh-CN.md
+?? reports/m4-l1-reader-integration.json
+?? reports/m4-l1-reader-integration.zh-CN.md
+?? reports/m4-microtile.json
+?? reports/m4-microtile.zh-CN.md
+?? rtl/af_beam_l1.sv
+?? rtl/af_cmac_beam_l1_shell.sv
+?? rtl/af_l1_science_consumer.sv
+?? rtl/af_pol_products.sv
+?? rtl/af_science_microtile.sv
+?? rtl/af_science_result_fifo.sv
+?? rtl/af_science_tile_stream.sv
+?? rtl/af_stokes_integrator.sv
+?? scripts/generate-m4-cmac-beam-shell.mjs
+?? scripts/linux-migration-evidence.mjs
+?? scripts/m4-cx-science-evidence.mjs
+?? scripts/prepare-m4-beam-l1.mjs
+?? scripts/prepare-m4-cmac-beam.mjs
+?? scripts/prepare-m4-pipeline-tile.mjs
+?? scripts/prepare-m4-products.mjs
+?? scripts/prepare-m4-science-faults.mjs
+?? scripts/prepare-m4-serial-beam.mjs
+?? scripts/prepare-m4-tile-stream.mjs
+?? scripts/run-linux-migration.mjs
+?? sim/tb_af_beam_l1.sv
+?? sim/tb_af_m4_pipeline_reader.sv
+?? sim/tb_af_m4_products.sv
+?? sim/tb_af_m4_science_faults.sv
+?? sim/tb_af_science_microtile.sv
+?? sim/tb_af_science_tile_stream.sv
+?? tcl/linux_migration.tcl
+?? tcl/m4_beam_l1.tcl
+?? tcl/m4_cmac_beam.tcl
+?? tcl/m4_microtile.tcl
+?? tcl/m4_pipeline_reader.tcl
+?? tcl/m4_pipeline_tile.tcl
+?? tcl/m4_products.tcl
+?? tcl/m4_science_faults.tcl
+?? tcl/m4_tile_stream.tcl
+```
+
+### 2026-12-09 USB接入只读核对（Codex）
+
+- 用户告知板卡USB/JTAG已插入Ubuntu81。仅运行OS级只读枚举：lsusb出现0403:6010 FT2232C/D/H，当前节点/dev/bus/usb/001/007，root:root、0664；dingjl可读但不可写。USB总线/设备号会变化，后续需现场重新定位。
+- 仅证明USB桥已枚举，尚未证明JTAG链存在KU5P。Vivado安装含hw_server文件，但未启动、未连接target、未扫描链、未下载bitstream。匹配规则文件未见明确Xilinx/Digilent规则；后续如用户要求上板识别，先处理线缆访问权限，不能据USB枚举称上板PASS。
+- 本轮只追加本交接，其他未提交路径沿用上一轮列表；未commit/push，未改服务器权限、驱动或服务。
+
+### 2026-12-09继续科学路径开发（Codex，最新交接）
+
+- 用户表示需要权限时可以弹终端由其输入密码，并建议继续开发；本轮选择继续软件科学验证，未操作sudo/USB权限/JTAG/hw_server/板卡。未来仅在确需权限时交给用户输入密码，不在聊天或脚本收集密码；没有下载/写入FPGA授权。
+- 本地/远端分支`codex/linux-migration-20261209`/基线e4e40a7，Codex仍为串行写者；未commit/push/PR。Ubuntu81源码路径沿用迁移交接。
+- 复电压CMAC标准cx-linux-cmac-20261209-01已ROUTED终态：21464 LUT/20753 FF/84.5 BRAM36/8 URAM/44 DSP；125MHz WNS+0.047/WHS+0.019/WPWS+0.003ns，CDC unsafe/unknown0、内部无时钟/未约束0、route error0、无严重DRC、0黑盒/1CMAC4GT1common（冻结Tcl强校验）。不要重启这个实现。
+- 新增af_stokes_output（74bit瞬时Stokes、84bitK8和、4项592bit结果队列）及完整af_cmac_stokes_l1_shell候选；旧波束/接收/乘积/积分RTL不改。新generator和准备脚本均冻结输入，所有新实验在服务器外部独立cx目录。
+- 新SIM PASS：cx-linux-stokes-20261209-01（32768包/65536读/1024电场帧/128积分窗/1649455周期/16次20µs停顿）；cx-linux-output-20261209-01（88个保留电场帧11窗，实际队列全满、反压、592bit稳定、24帧旧结果flush、新generation无泄露）。
+- cx-linux-metrics-20261209-01同科学RTL只加测试台计量，SIM PASS：128块reader共66304忙周期，65536读，sample反压0；descriptor至done每块518周期=4.144µs，首次成功payload预留至done4860周期=38.880µs。该定义不包含逻辑空槽的预分配寿命，不外推更大L、缺源deadline或更长停顿。原始reader_metrics.json及hash进紧凑证据。
+- 当前后台：cx-linux-cmac_stokes-20261209-01（新完整CMAC标准FAST0候选，独立batch worker1644843仅供定位，正在SYNTH/ROUTED；尚未收终态）；cx-linux-serial-20261209-01/serial_beam_verification（复电压真实GT/CMAC完整串行，仍RUNNING，最近300µs已处理256包/512读，尚无最终PASS）。不得据旧PID终止或复用，不覆盖冻结目录；先查migration_job_status.json及子job_status、实际日志/进程。cmac_stokes旧父scope字符串为RTL_SIMULATION只是原runner泛称，实际冻结driver执行CMAC_SCIENCE_SYNTH_ROUTE，不能当SIM PASS。
+- Linux新完整Stokes候选仅功能组件链SIM已过，尚未做该shell串行/科学网表/SDF。输出仍内部整数，无外部epoch/config/frequency/绝对时间/scale封装；K固定8，源计数不等同权重归一化。M4整体未验收。docs/m4-stokes-output.zh-CN.md及reports/linux-migration-20261209.json为最新入口。
+- 下一步先收齐新Stokes标准SYNTH/ROUTED、真实串行复电压终态，再科学路径网表/输出合同；之后才扩L/束数及FFTT/EPIC。不需要为了继续这些工作先处理JTAG。
+- 全部当前未提交路径（原成果保留，逐项）：
+
+```text
+ M AGENTS.md
+ M README.md
+ M docs/m4-execution-goals.zh-CN.md
+ M rtl/af_science_reader.sv
+ M scripts/run-vivado-sim-job.mjs
+ M tcl/phase2_cmac_sim.tcl
+?? constraints/m4_microtile_ooc.xdc
+?? docs/linux-migration-20261209.zh-CN.md
+?? docs/m4-memory-review-20261105.zh-CN.md
+?? docs/m4-stokes-output.zh-CN.md
+?? reports/linux-migration-20261209.json
+?? reports/linux-migration-20261209.zh-CN.md
+?? reports/m4-cx-science-progress.json
+?? reports/m4-cx-science-progress.zh-CN.md
+?? reports/m4-l1-l4-memory.json
+?? reports/m4-l1-l4-memory.zh-CN.md
+?? reports/m4-l1-reader-integration.json
+?? reports/m4-l1-reader-integration.zh-CN.md
+?? reports/m4-microtile.json
+?? reports/m4-microtile.zh-CN.md
+?? rtl/af_beam_l1.sv
+?? rtl/af_cmac_beam_l1_shell.sv
+?? rtl/af_cmac_stokes_l1_shell.sv
+?? rtl/af_l1_science_consumer.sv
+?? rtl/af_pol_products.sv
+?? rtl/af_science_microtile.sv
+?? rtl/af_science_result_fifo.sv
+?? rtl/af_science_tile_stream.sv
+?? rtl/af_stokes_integrator.sv
+?? rtl/af_stokes_output.sv
+?? scripts/generate-m4-cmac-beam-shell.mjs
+?? scripts/generate-m4-cmac-stokes-shell.mjs
+?? scripts/linux-migration-evidence.mjs
+?? scripts/m4-cx-science-evidence.mjs
+?? scripts/prepare-m4-beam-l1.mjs
+?? scripts/prepare-m4-cmac-beam.mjs
+?? scripts/prepare-m4-cmac-stokes.mjs
+?? scripts/prepare-m4-pipeline-tile.mjs
+?? scripts/prepare-m4-products.mjs
+?? scripts/prepare-m4-science-faults.mjs
+?? scripts/prepare-m4-serial-beam.mjs
+?? scripts/prepare-m4-tile-stream.mjs
+?? scripts/run-linux-migration.mjs
+?? sim/tb_af_beam_l1.sv
+?? sim/tb_af_m4_pipeline_reader.sv
+?? sim/tb_af_m4_products.sv
+?? sim/tb_af_m4_science_faults.sv
+?? sim/tb_af_science_microtile.sv
+?? sim/tb_af_science_tile_stream.sv
+?? sim/tb_af_stokes_output.sv
+?? tcl/linux_migration.tcl
+?? tcl/m4_beam_l1.tcl
+?? tcl/m4_cmac_beam.tcl
+?? tcl/m4_cmac_stokes.tcl
+?? tcl/m4_microtile.tcl
+?? tcl/m4_pipeline_reader.tcl
+?? tcl/m4_pipeline_tile.tcl
+?? tcl/m4_products.tcl
+?? tcl/m4_science_faults.tcl
+?? tcl/m4_tile_stream.tcl
+```
+
+2026-12-09追加：Stokes完整标准候选cx-linux-cmac_stokes-20261209-01已实际完成SYNTH及强校验，无黑盒且1CMAC4GT1common；综合24234 LUT/23980 FF/84.5 BRAM36/8 URAM/76 DSP，已启动impl_1，尚无ROUTED结论。综合hold负值是布线前报告，不标时序PASS。28项Node回归通过，JS语法及diff检查通过；本轮新增源/报告/文档已同步Ubuntu工作区，新的实验冻结源不再改写。新未提交文件在上一段完整列表中。
+
+### 2026-12-09首次板级预检（Codex，最新交接）
+
+- 用户明确授权开始JTAG识别和板级核对，要求需sudo时弹终端。已通过原生Start-Process打开可见专用SSH终端，由用户手动输入sudo密码；不在聊天/脚本收集密码。只执行自写board-usb-preflight-admin.py：给唯一FTDI0403:6010当前USB节点dingjl读写ACL，并读dmidecode type9。ACL不持久，未装驱动/改udev/改组。原终端留给用户关闭。
+- 自己的2025.1 hw_server绑定127.0.0.1:3122、-p0、空闲120秒自退；自己的新2025.1 batch只读识别成功，1线缆1器件xcku5p，IDCODE04A62093，DONE1（已有未知配置），TCK设置1MHz。已close目标/断开；未下载、未写Flash，未复用任何旧或他人会话。原始artifact在远端cx-board-preflight-20261209-01，紧凑报告reports/board-preflight-20261209.json。原厂PDF/XDC只读核对，未入Git、未运行旧工程。
+- 网卡：CPU1 SLOT9=17:00.0/.1 ConnectX5 Ethernet MCX516A-CCAT；CPU2 SLOT10=e3:00.0/.1 ConnectX5 InfiniBand；两卡mlx5_core模块文件存在但未加载/绑定，无netdev，未做任何driver/IP/模式/链路操作。Broadcom04:00.0/.1=eno1np0/eno2np1，bnxt_en；现有管理网络保持。物理左右顺序未与slot号确认，KU5P未PCI枚举，不推断坏卡。线缆状态已异步询问，尚无答复，不影响时钟步骤。
+- 新建最小时钟候选af_board_clock_smoke：仅AB21/LVCMOS18系统时钟输入、32bit计数器、只读VIO；无外部输出/GT/PCIe/DDR/Si5338。原理图PDF第2/3页目视交叉核对，原厂SHA记录在docs/board-bringup-20261209.zh-CN.md。
+- cx-board-clock-20261209-01完成SYNTH/ROUTED/BIT，731LUT1342FF0BRAM/DSP，WNS+7.008/WHS+0.018；严重DRC0（厂商debughub LUT warning3及无routable load1）。02配置finalize守卫因NAME为checkpoint前缀而拒绝，未出候选；新03使用TOP守卫、显式Pullnone/USR_ACCESS=AF000001，成功生成最终BIT/LTX且源/DCP hash/报告核验。不得覆盖历史目录。
+- 待审候选：/home/dingjl/apertureforge/build/cx-board-clock-20261209-03/af_board_clock.bit，SHA b9fcf84e9623df664415a43b98580bdbfe2160749dc0dc3f605855b30e6e06d7；LTX SHA48171fd31fd2b62474d952880a6fb392b933c384ff9b0de6697b936fbab92273。reports/board-clock-candidate-20261209.json=READY_FOR_USER_APPROVAL，不是BOARD PASS。已按先前约定向用户请求这一个具体候选的SRAM下载确认，尚未收到；不能把经过时间或先前sudo授权当本次下载确认。
+- 已备tcl/board_clock_program.tcl（未执行）：校验两SHA、单xcku5p和IDCODE后，单次SRAM program，再核验USR_ACCESS与三次VIO计数增长；不写Flash。未来确认后用全新cx-board-clock-program目录和自有localhost3123 hw_server，冻结脚本/hash，不得复用预检目录写新结果。发生下载后读回失败时先记录实际状态，不自动重刷。当前未知原SRAM程序，没有承诺能原样回退。
+- 封装只读审计cx-board-pin-audit-20261209-02完成，D2/M2分别bank227/226、K7/P7分别相同bank参考输入；厂家XDC注释有错位，100G映射和真实参考频率未冻结，先不生成/下载100G板级固件。pin-audit01无打开设计被守卫拒绝保留。
+- Linux科学cmac_stokes标准组合已COMPLETE ROUTED（新JSON WNS+0.056ns）；复电压serial仍RUNNING，先核对其终态不重启。未commit/push/PR，未改只读旧工程。
+- 当前全部未提交路径（保留先前成果）：
+
+```text
+ M AGENTS.md
+ M README.md
+ M docs/m4-execution-goals.zh-CN.md
+ M rtl/af_science_reader.sv
+ M scripts/run-vivado-sim-job.mjs
+ M tcl/phase2_cmac_sim.tcl
+?? constraints/af_board_clock_smoke.xdc
+?? constraints/m4_microtile_ooc.xdc
+?? docs/board-bringup-20261209.zh-CN.md
+?? docs/linux-migration-20261209.zh-CN.md
+?? docs/m4-memory-review-20261105.zh-CN.md
+?? docs/m4-stokes-output.zh-CN.md
+?? reports/board-clock-candidate-20261209.json
+?? reports/board-preflight-20261209.json
+?? reports/linux-migration-20261209.json
+?? reports/linux-migration-20261209.zh-CN.md
+?? reports/m4-cx-science-progress.json
+?? reports/m4-cx-science-progress.zh-CN.md
+?? reports/m4-l1-l4-memory.json
+?? reports/m4-l1-l4-memory.zh-CN.md
+?? reports/m4-l1-reader-integration.json
+?? reports/m4-l1-reader-integration.zh-CN.md
+?? reports/m4-microtile.json
+?? reports/m4-microtile.zh-CN.md
+?? rtl/af_beam_l1.sv
+?? rtl/af_board_clock_smoke.sv
+?? rtl/af_cmac_beam_l1_shell.sv
+?? rtl/af_cmac_stokes_l1_shell.sv
+?? rtl/af_l1_science_consumer.sv
+?? rtl/af_pol_products.sv
+?? rtl/af_science_microtile.sv
+?? rtl/af_science_result_fifo.sv
+?? rtl/af_science_tile_stream.sv
+?? rtl/af_stokes_integrator.sv
+?? rtl/af_stokes_output.sv
+?? scripts/board-usb-preflight-admin.py
+?? scripts/collect-board-clock-candidate.py
+?? scripts/collect-board-preflight.py
+?? scripts/generate-m4-cmac-beam-shell.mjs
+?? scripts/generate-m4-cmac-stokes-shell.mjs
+?? scripts/linux-migration-evidence.mjs
+?? scripts/m4-cx-science-evidence.mjs
+?? scripts/prepare-m4-beam-l1.mjs
+?? scripts/prepare-m4-cmac-beam.mjs
+?? scripts/prepare-m4-cmac-stokes.mjs
+?? scripts/prepare-m4-pipeline-tile.mjs
+?? scripts/prepare-m4-products.mjs
+?? scripts/prepare-m4-science-faults.mjs
+?? scripts/prepare-m4-serial-beam.mjs
+?? scripts/prepare-m4-tile-stream.mjs
+?? scripts/run-linux-migration.mjs
+?? sim/tb_af_beam_l1.sv
+?? sim/tb_af_m4_pipeline_reader.sv
+?? sim/tb_af_m4_products.sv
+?? sim/tb_af_m4_science_faults.sv
+?? sim/tb_af_science_microtile.sv
+?? sim/tb_af_science_tile_stream.sv
+?? sim/tb_af_stokes_output.sv
+?? tcl/board_clock_build.tcl
+?? tcl/board_clock_finalize.tcl
+?? tcl/board_clock_program.tcl
+?? tcl/board_jtag_identify.tcl
+?? tcl/board_pin_audit.tcl
+?? tcl/linux_migration.tcl
+?? tcl/m4_beam_l1.tcl
+?? tcl/m4_cmac_beam.tcl
+?? tcl/m4_cmac_stokes.tcl
+?? tcl/m4_microtile.tcl
+?? tcl/m4_pipeline_reader.tcl
+?? tcl/m4_pipeline_tile.tcl
+?? tcl/m4_products.tcl
+?? tcl/m4_science_faults.tcl
+?? tcl/m4_tile_stream.tcl
+```
+
+### 2026-12-09用户批准后的首次SRAM/时钟实测（Codex，最新有效硬件状态）
+
+- 用户对具体候选03明确答复“允许”，撤销上一段等待本次下载确认状态；只批准此候选单次SRAM下载与读取计数，不等于其他固件/Flash/Si5338/PCIe/驱动操作授权。
+- 执行前再次核对BIT b9fcf84e9623df664415a43b98580bdbfe2160749dc0dc3f605855b30e6e06d7、LTX 48171fd31fd2b62474d952880a6fb392b933c384ff9b0de6697b936fbab92273，唯一FTDI节点权限有效；无需再输入密码。
+- 全新外部运行目录`/home/dingjl/apertureforge/build/cx-board-clock-program-20261209-01`，冻结run-board-clock-program.py/board_clock_program.tcl及approved_candidate.json。自有2025.1 hw_server只绑定localhost3123、GDB端口关闭、180秒空闲自退；不接管他人会话。worker1790380仅定位参考，已COMPLETE。
+- 单次program_hw_devices成功（约124秒），markerAF_BOARD_CLOCK_SRAM_PROGRAMMED和AF_BOARD_CLOCK_OBSERVED_PASS新鲜；USR_ACCESS AF000001与DONE均匹配、1个VIO，计数三次50225974/100765178/151319915增长。host粗估99.97MHz与99.13MHz，含VIO/host延迟，不作精确频率/抖动测量。读取后close目标/断开。
+- **当前板上SRAM为AF000001最小时钟观察固件，已替换原未知SRAM配置；Flash从未写。** 新实测仅BOARD_JTAG_SRAM_SYSTEM_CLOCK_ACTIVITY_ONLY PASS；100G、GT/参考时钟/锁定、PCIe、DDR、科学数据流仍无BOARD通过，不可扩大结论。断电/重启后须重验固件身份，不能假设Flash含当前固件。
+- 实测证据`reports/board-clock-observation-20261209.json`已核对冻结源、原BIT/LTX hash、原始样本与标记；原日志/位流不进Git。源码/报告/文档同步Ubuntu工作区。
+- 两张ConnectX5仍未加载/绑定驱动，管理网不变；原用户物理左右顺序未与slot9/10核对。用户的100G线缆状态问题仍未答复，不以此假设已接线或已达100G。
+- 下一步：先核对QSFP/GT真实引脚和参考时钟，形成可审查的链路测试固件；处理必要的NIC驱动/接线后逐步100G。科学后台serial仍在运行，最近仿真1260us、2560包/5120读，不是完整PASS；先查job终态不重启。未commit/push/PR，未碰只读旧项目。
+- 当前完整未提交清单：
+
+```text
+ M AGENTS.md
+ M README.md
+ M docs/m4-execution-goals.zh-CN.md
+ M rtl/af_science_reader.sv
+ M scripts/run-vivado-sim-job.mjs
+ M tcl/phase2_cmac_sim.tcl
+?? constraints/af_board_clock_smoke.xdc
+?? constraints/m4_microtile_ooc.xdc
+?? docs/board-bringup-20261209.zh-CN.md
+?? docs/linux-migration-20261209.zh-CN.md
+?? docs/m4-memory-review-20261105.zh-CN.md
+?? docs/m4-stokes-output.zh-CN.md
+?? reports/board-clock-candidate-20261209.json
+?? reports/board-clock-observation-20261209.json
+?? reports/board-preflight-20261209.json
+?? reports/linux-migration-20261209.json
+?? reports/linux-migration-20261209.zh-CN.md
+?? reports/m4-cx-science-progress.json
+?? reports/m4-cx-science-progress.zh-CN.md
+?? reports/m4-l1-l4-memory.json
+?? reports/m4-l1-l4-memory.zh-CN.md
+?? reports/m4-l1-reader-integration.json
+?? reports/m4-l1-reader-integration.zh-CN.md
+?? reports/m4-microtile.json
+?? reports/m4-microtile.zh-CN.md
+?? rtl/af_beam_l1.sv
+?? rtl/af_board_clock_smoke.sv
+?? rtl/af_cmac_beam_l1_shell.sv
+?? rtl/af_cmac_stokes_l1_shell.sv
+?? rtl/af_l1_science_consumer.sv
+?? rtl/af_pol_products.sv
+?? rtl/af_science_microtile.sv
+?? rtl/af_science_result_fifo.sv
+?? rtl/af_science_tile_stream.sv
+?? rtl/af_stokes_integrator.sv
+?? rtl/af_stokes_output.sv
+?? scripts/board-usb-preflight-admin.py
+?? scripts/collect-board-clock-candidate.py
+?? scripts/collect-board-clock-observation.py
+?? scripts/collect-board-preflight.py
+?? scripts/generate-m4-cmac-beam-shell.mjs
+?? scripts/generate-m4-cmac-stokes-shell.mjs
+?? scripts/linux-migration-evidence.mjs
+?? scripts/m4-cx-science-evidence.mjs
+?? scripts/prepare-m4-beam-l1.mjs
+?? scripts/prepare-m4-cmac-beam.mjs
+?? scripts/prepare-m4-cmac-stokes.mjs
+?? scripts/prepare-m4-pipeline-tile.mjs
+?? scripts/prepare-m4-products.mjs
+?? scripts/prepare-m4-science-faults.mjs
+?? scripts/prepare-m4-serial-beam.mjs
+?? scripts/prepare-m4-tile-stream.mjs
+?? scripts/run-board-clock-program.py
+?? scripts/run-linux-migration.mjs
+?? sim/tb_af_beam_l1.sv
+?? sim/tb_af_m4_pipeline_reader.sv
+?? sim/tb_af_m4_products.sv
+?? sim/tb_af_m4_science_faults.sv
+?? sim/tb_af_science_microtile.sv
+?? sim/tb_af_science_tile_stream.sv
+?? sim/tb_af_stokes_output.sv
+?? tcl/board_clock_build.tcl
+?? tcl/board_clock_finalize.tcl
+?? tcl/board_clock_program.tcl
+?? tcl/board_jtag_identify.tcl
+?? tcl/board_pin_audit.tcl
+?? tcl/linux_migration.tcl
+?? tcl/m4_beam_l1.tcl
+?? tcl/m4_cmac_beam.tcl
+?? tcl/m4_cmac_stokes.tcl
+?? tcl/m4_microtile.tcl
+?? tcl/m4_pipeline_reader.tcl
+?? tcl/m4_pipeline_tile.tcl
+?? tcl/m4_products.tcl
+?? tcl/m4_science_faults.tcl
+?? tcl/m4_tile_stream.tcl
+```
+
+### 2026-12-09 Codex：无100G线的参考时钟实测交接（最新优先）
+
+- 分支codex/linux-migration-20261209，基线e4e40a7；未commit/push/PR。用户本轮“继续，目前还没有接100G线”授权接续板上观察，已完成AF000002候选审核与一次SRAM下载；不是单独候选确认回复。当前SRAM为AF000002，Flash未写；旧AF000001当前状态描述均为历史。
+- 外部目录/home/dingjl/apertureforge/build/cx-board-refclk-sim-20261209-02、cx-board-refclk-20261209-02：厂商原语SIM PASS，ROUTED WNS +1.278ns/WHS +0.023ns，0严重DRC/黑盒/route errors。3项Gray总线CDC-6、4项厂商debug hub CDC-15警告保留并审核；不称CDC零警告。
+- cx-board-refclk-program-20261209-01因3123/3125端口不一致在连接阶段失败，未下载；原始状态保留，以实际整行运行标记判断，不使用源码回显的子串。修正后新建program-02，唯一一次实际下载和6窗读取COMPLETE；capture-01仅复读30窗，无再次下载。
+- 结果：CLK0 K7/K6每窗0–67个分频计数；CLK1 P7/P6为513725–1452489且大幅波动；CLK2 V7/V6全0。观察器SYS/窗口正常，不是参考时钟合格。不可把异常计数换算值当有效频率，不可据此认定Si5338损坏。证据reports/board-refclk-observation-20261209.json；说明docs/board-refclk-observer.zh-CN.md。
+- 下一步：准备Si5338寄存器只读诊断，核对电气/读事务/寄存器语义后再建新鲜SIM及候选；本轮尚未实现或执行I2C诊断。不写配置数据、页选择、频率、软复位或NVM，不复用旧工程硬件脚本。稳定参考时钟未建立前不启动GT/CMAC板上回环。无100G线；网卡驱动、IB模式、PCIe、DDR未操作。
+- Linux真实CMAC/GT科学串行SIM本轮查询worker仍存在、job_status RUNNING；未获得fresh PASS，不重启/终止。其状态独立于板上测试。
+- 本轮变更仅源代码、复现脚本、说明与紧凑证据；原始日志/BIT/LTX/厂商资料保留外部。不覆盖opencode会话；私有hw_server空闲自动退出，不凭旧PID操作。
+
+本轮结束未提交文件（含此前科学开发，以下为git status实际清单）：
+```text
+ M AGENTS.md
+ M README.md
+ M docs/m4-execution-goals.zh-CN.md
+ M rtl/af_science_reader.sv
+ M scripts/run-vivado-sim-job.mjs
+ M tcl/phase2_cmac_sim.tcl
+?? constraints/af_board_clock_smoke.xdc
+?? constraints/af_board_refclks.xdc
+?? constraints/m4_microtile_ooc.xdc
+?? docs/board-bringup-20261209.zh-CN.md
+?? docs/board-refclk-observer.zh-CN.md
+?? docs/linux-migration-20261209.zh-CN.md
+?? docs/m4-memory-review-20261105.zh-CN.md
+?? docs/m4-stokes-output.zh-CN.md
+?? reports/board-clock-candidate-20261209.json
+?? reports/board-clock-observation-20261209.json
+?? reports/board-preflight-20261209.json
+?? reports/board-refclk-candidate-20261209.json
+?? reports/board-refclk-observation-20261209.json
+?? reports/linux-migration-20261209.json
+?? reports/linux-migration-20261209.zh-CN.md
+?? reports/m4-cx-science-progress.json
+?? reports/m4-cx-science-progress.zh-CN.md
+?? reports/m4-l1-l4-memory.json
+?? reports/m4-l1-l4-memory.zh-CN.md
+?? reports/m4-l1-reader-integration.json
+?? reports/m4-l1-reader-integration.zh-CN.md
+?? reports/m4-microtile.json
+?? reports/m4-microtile.zh-CN.md
+?? rtl/af_beam_l1.sv
+?? rtl/af_board_clock_smoke.sv
+?? rtl/af_board_refclks.sv
+?? rtl/af_cmac_beam_l1_shell.sv
+?? rtl/af_cmac_stokes_l1_shell.sv
+?? rtl/af_l1_science_consumer.sv
+?? rtl/af_pol_products.sv
+?? rtl/af_refclk_meter.sv
+?? rtl/af_refclk_observer.sv
+?? rtl/af_science_microtile.sv
+?? rtl/af_science_result_fifo.sv
+?? rtl/af_science_tile_stream.sv
+?? rtl/af_stokes_integrator.sv
+?? rtl/af_stokes_output.sv
+?? scripts/board-usb-preflight-admin.py
+?? scripts/collect-board-clock-candidate.py
+?? scripts/collect-board-clock-observation.py
+?? scripts/collect-board-preflight.py
+?? scripts/collect-board-refclk-candidate.py
+?? scripts/collect-board-refclk-observation.py
+?? scripts/generate-m4-cmac-beam-shell.mjs
+?? scripts/generate-m4-cmac-stokes-shell.mjs
+?? scripts/linux-migration-evidence.mjs
+?? scripts/m4-cx-science-evidence.mjs
+?? scripts/prepare-board-refclks.mjs
+?? scripts/prepare-m4-beam-l1.mjs
+?? scripts/prepare-m4-cmac-beam.mjs
+?? scripts/prepare-m4-cmac-stokes.mjs
+?? scripts/prepare-m4-pipeline-tile.mjs
+?? scripts/prepare-m4-products.mjs
+?? scripts/prepare-m4-science-faults.mjs
+?? scripts/prepare-m4-serial-beam.mjs
+?? scripts/prepare-m4-tile-stream.mjs
+?? scripts/run-board-clock-program.py
+?? scripts/run-board-refclks-program.py
+?? scripts/run-linux-migration.mjs
+?? sim/tb_af_beam_l1.sv
+?? sim/tb_af_m4_pipeline_reader.sv
+?? sim/tb_af_m4_products.sv
+?? sim/tb_af_m4_science_faults.sv
+?? sim/tb_af_refclk_observer.sv
+?? sim/tb_af_science_microtile.sv
+?? sim/tb_af_science_tile_stream.sv
+?? sim/tb_af_stokes_output.sv
+?? tcl/board_clock_build.tcl
+?? tcl/board_clock_finalize.tcl
+?? tcl/board_clock_program.tcl
+?? tcl/board_jtag_identify.tcl
+?? tcl/board_pin_audit.tcl
+?? tcl/board_refclks.tcl
+?? tcl/board_refclks_capture.tcl
+?? tcl/board_refclks_program.tcl
+?? tcl/linux_migration.tcl
+?? tcl/m4_beam_l1.tcl
+?? tcl/m4_cmac_beam.tcl
+?? tcl/m4_cmac_stokes.tcl
+?? tcl/m4_microtile.tcl
+?? tcl/m4_pipeline_reader.tcl
+?? tcl/m4_pipeline_tile.tcl
+?? tcl/m4_products.tcl
+?? tcl/m4_science_faults.tcl
+?? tcl/m4_tile_stream.tcl
+```
+
+### 2026-12-09 Codex：新主线冻结与 Si5338 实板读回（最新优先）
+
+- 用户确认切换为 KU5P 射电／KIDs 单口 100GbE 通用底座及 KIDs 实时事件引擎。基线 v1.0 在 docs/core100g-kids-roadmap.zh-CN.md。分支 codex/linux-migration-20261209，Git 基线 e4e40a7。未提交、未推送。射电波束和 Stokes 保留作回归。
+- 厂家逻辑手册第 6、7 章和原理图 sheet 05/13 核对完成，docs/board-clock-input.zh-CN.md。J10 经交流耦合和 U29 进入 Si5338 IN3，默认 CLK_SEL=0 走板载 25 MHz。当前 CMAC 需 Si5338 CLK0 产生 161.1328125 MHz。J1 为 PPS 输入。J10 留空；未确定实板 VDDO0 或 J10 合规外部源参数，用户不需现在接线。
+- Ubuntu Vivado 2025.1 外部目录 cx-board-clock-diagnostic-sim-20261209-02 SIM PASS 10 项。SIM01 编译成功而 elaboration 缺 timescale，已用新目录修正。cx-board-clock-diagnostic-20261209-01 SYNTH／ROUTED，WNS +1.449 ns、WHS +0.025 ns，零严重 DRC、黑盒、路由错误。三项 Gray CDC-6、四项 debug hub CDC-15 保留。两 IOBUF 输出数据常量 GND 审计通过。所有实验目录均在 /home/dingjl/apertureforge/build。
+- 用户“开始推进”范围内，cx-board-clock-diagnostic-capture-20261209-01 一次 JTAG SRAM 下载并读回。当前 AF000003，共 40 次读、两份页 0 快照相同；CLK_SEL=0，reg28/29=83/00 仍选 IN1/IN2，reg218=04 表示输入丢失，四路 MultiSynth 掉电，输出格式保留，器件 grade code 2。机器证据 reports/board-clock-diagnostic-20261209.json。无 Si5338 配置、页切换、NVM、Flash 写操作，未启 GT 或改网卡。
+- Linux 真实 CMAC/GT 串行波束回归已自然完成，4096 包/8192 读字/128 帧，215886 周期。已更新 reports/linux-migration-20261209.zh-CN.md 和 JSON。Node 基线 28 项 PASS。预算复算 scripts/core100g-kids-budget.mjs，512 bit/125 MHz 数据面仅 64 Gb/s；新底座单列线速验收。
+- 接续先获取／生成适合实板 grade 和 VDDO0 的 ClockBuilder 完整配置，审核可读写掩码和恢复步骤。恢复有效板载参考后进行 GT/CMAC 内部回环。Core 数据面与 KIDs 黄金模型可独立推进。未使用旧工程会话或脚本，复用的自写控制器和测试台已记录源哈希；未接管其他代理任务。
+
+本轮结束未提交文件（含历史开发）：
+```text
+ M AGENTS.md
+ M README.md
+ M docs/m4-execution-goals.zh-CN.md
+ M rtl/af_science_reader.sv
+ M scripts/run-vivado-sim-job.mjs
+ M tcl/phase2_cmac_sim.tcl
+?? constraints/af_board_clock_diagnostic.xdc
+?? constraints/af_board_clock_smoke.xdc
+?? constraints/af_board_refclks.xdc
+?? constraints/m4_microtile_ooc.xdc
+?? docs/board-bringup-20261209.zh-CN.md
+?? docs/board-clock-input.zh-CN.md
+?? docs/board-refclk-observer.zh-CN.md
+?? docs/core100g-kids-roadmap.zh-CN.md
+?? docs/linux-migration-20261209.zh-CN.md
+?? docs/m4-memory-review-20261105.zh-CN.md
+?? docs/m4-stokes-output.zh-CN.md
+?? reports/board-clock-candidate-20261209.json
+?? reports/board-clock-diagnostic-20261209.json
+?? reports/board-clock-observation-20261209.json
+?? reports/board-preflight-20261209.json
+?? reports/board-refclk-candidate-20261209.json
+?? reports/board-refclk-observation-20261209.json
+?? reports/linux-migration-20261209.json
+?? reports/linux-migration-20261209.zh-CN.md
+?? reports/m4-cx-science-progress.json
+?? reports/m4-cx-science-progress.zh-CN.md
+?? reports/m4-l1-l4-memory.json
+?? reports/m4-l1-l4-memory.zh-CN.md
+?? reports/m4-l1-reader-integration.json
+?? reports/m4-l1-reader-integration.zh-CN.md
+?? reports/m4-microtile.json
+?? reports/m4-microtile.zh-CN.md
+?? rtl/af_beam_l1.sv
+?? rtl/af_board_clock_diagnostic.sv
+?? rtl/af_board_clock_smoke.sv
+?? rtl/af_board_refclks.sv
+?? rtl/af_cmac_beam_l1_shell.sv
+?? rtl/af_cmac_stokes_l1_shell.sv
+?? rtl/af_l1_science_consumer.sv
+?? rtl/af_pol_products.sv
+?? rtl/af_refclk_meter.sv
+?? rtl/af_refclk_observer.sv
+?? rtl/af_science_microtile.sv
+?? rtl/af_science_result_fifo.sv
+?? rtl/af_science_tile_stream.sv
+?? rtl/af_stokes_integrator.sv
+?? rtl/af_stokes_output.sv
+?? rtl/i2c_register_readonly.sv
+?? scripts/board-usb-preflight-admin.py
+?? scripts/collect-board-clock-candidate.py
+?? scripts/collect-board-clock-diagnostic.py
+?? scripts/collect-board-clock-observation.py
+?? scripts/collect-board-preflight.py
+?? scripts/collect-board-refclk-candidate.py
+?? scripts/collect-board-refclk-observation.py
+?? scripts/core100g-kids-budget.mjs
+?? scripts/generate-m4-cmac-beam-shell.mjs
+?? scripts/generate-m4-cmac-stokes-shell.mjs
+?? scripts/linux-migration-evidence.mjs
+?? scripts/m4-cx-science-evidence.mjs
+?? scripts/prepare-board-clock-diagnostic.mjs
+?? scripts/prepare-board-refclks.mjs
+?? scripts/prepare-m4-beam-l1.mjs
+?? scripts/prepare-m4-cmac-beam.mjs
+?? scripts/prepare-m4-cmac-stokes.mjs
+?? scripts/prepare-m4-pipeline-tile.mjs
+?? scripts/prepare-m4-products.mjs
+?? scripts/prepare-m4-science-faults.mjs
+?? scripts/prepare-m4-serial-beam.mjs
+?? scripts/prepare-m4-tile-stream.mjs
+?? scripts/run-board-clock-diagnostic.sh
+?? scripts/run-board-clock-program.py
+?? scripts/run-board-refclks-program.py
+?? scripts/run-linux-migration.mjs
+?? sim/tb_af_beam_l1.sv
+?? sim/tb_af_m4_pipeline_reader.sv
+?? sim/tb_af_m4_products.sv
+?? sim/tb_af_m4_science_faults.sv
+?? sim/tb_af_refclk_observer.sv
+?? sim/tb_af_science_microtile.sv
+?? sim/tb_af_science_tile_stream.sv
+?? sim/tb_af_stokes_output.sv
+?? sim/tb_i2c_register_readonly.sv
+?? tcl/board_clock_build.tcl
+?? tcl/board_clock_diagnostic.tcl
+?? tcl/board_clock_diagnostic_capture.tcl
+?? tcl/board_clock_finalize.tcl
+?? tcl/board_clock_program.tcl
+?? tcl/board_jtag_identify.tcl
+?? tcl/board_pin_audit.tcl
+?? tcl/board_refclks.tcl
+?? tcl/board_refclks_capture.tcl
+?? tcl/board_refclks_program.tcl
+?? tcl/linux_migration.tcl
+?? tcl/m4_beam_l1.tcl
+?? tcl/m4_cmac_beam.tcl
+?? tcl/m4_cmac_stokes.tcl
+?? tcl/m4_microtile.tcl
+?? tcl/m4_pipeline_reader.tcl
+?? tcl/m4_pipeline_tile.tcl
+?? tcl/m4_products.tcl
+?? tcl/m4_science_faults.tcl
+?? tcl/m4_tile_stream.tcl
+```
+
+### 2026-12-09 Codex：时钟扩展读回与 Core 1 回环准备（最新优先）
+
+- 在 Ubuntu 外部 cx-board-clock-diagnostic-capture-20261209-02 仅对 AF000003 复读，52 笔、两份页 0 一致、30 个参考窗口，无下载。reg35=00 只表示当前寄存器电压档位，实板 VDDO0 未知。reg4/5=0，设备 NVM 代码为 0。CLK0 22–1060 个分频计数，仍不合格。AF000003 保留。扩展证据 reports/board-clock-expanded-20261209.json。
+- 找到板厂公开规格，但已查本地和公开资料未找到示例 ClockBuilder 项目或完整配置导出。先取得匹配实板的 IN3 25 MHz → CLK0 161.1328125 MHz 配置及 VDDO0/驱动格式。下一步审查掩码、备份、校准和 RAM 初始化流程；未写 Si5338 或 Flash。J10 留空。板上配置/GT 测试受上述外部资料限制。
+- 新增比例校验 scripts/check-board-refclk.mjs，外部 cx-core100g-refclk-check-20261209-01 中真实 30/30 异常窗全部拒收，名义样例通过。频率比例不代替实际 GT 锁定或抖动测试。
+- cx-core100g-example-20261209-01 成功生成 AMD 2025.1 CMAC 官方例程。cx-core100g-stream-sim-20261209-02 完成 8 帧/1128 字、3 类注入检测，SIM01 尾拍预期掩码错误保留。cx-core100g-stream-ooc-20261209-01 3.103ns SYNTH TX/RX WNS +1.822/+0.744ns，未做组合布线或上板回环。UG578 的 ≥25Gb/s PMA 复位顺序是后续集成项。详见 docs/core100g-loopback.zh-CN.md。
+- 原始实验均在 /home/dingjl/apertureforge/build，保留自写材料和紧凑证据，Node 28 项通过。分支 codex/linux-migration-20261209 / e4e40a7，未提交推送，未改变其他代理状态。
+
+本轮结束未提交文件（含历史开发）：
+```text
+ M AGENTS.md
+ M README.md
+ M docs/m4-execution-goals.zh-CN.md
+ M rtl/af_science_reader.sv
+ M scripts/run-vivado-sim-job.mjs
+ M tcl/phase2_cmac_sim.tcl
+?? constraints/af_board_clock_diagnostic.xdc
+?? constraints/af_board_clock_smoke.xdc
+?? constraints/af_board_refclks.xdc
+?? constraints/m4_microtile_ooc.xdc
+?? docs/board-bringup-20261209.zh-CN.md
+?? docs/board-clock-input.zh-CN.md
+?? docs/board-refclk-observer.zh-CN.md
+?? docs/core100g-kids-roadmap.zh-CN.md
+?? docs/core100g-loopback.zh-CN.md
+?? docs/linux-migration-20261209.zh-CN.md
+?? docs/m4-memory-review-20261105.zh-CN.md
+?? docs/m4-stokes-output.zh-CN.md
+?? reports/board-clock-candidate-20261209.json
+?? reports/board-clock-diagnostic-20261209.json
+?? reports/board-clock-expanded-20261209.json
+?? reports/board-clock-observation-20261209.json
+?? reports/board-preflight-20261209.json
+?? reports/board-refclk-candidate-20261209.json
+?? reports/board-refclk-observation-20261209.json
+?? reports/linux-migration-20261209.json
+?? reports/linux-migration-20261209.zh-CN.md
+?? reports/m4-cx-science-progress.json
+?? reports/m4-cx-science-progress.zh-CN.md
+?? reports/m4-l1-l4-memory.json
+?? reports/m4-l1-l4-memory.zh-CN.md
+?? reports/m4-l1-reader-integration.json
+?? reports/m4-l1-reader-integration.zh-CN.md
+?? reports/m4-microtile.json
+?? reports/m4-microtile.zh-CN.md
+?? rtl/af_beam_l1.sv
+?? rtl/af_board_clock_diagnostic.sv
+?? rtl/af_board_clock_smoke.sv
+?? rtl/af_board_refclks.sv
+?? rtl/af_cmac_beam_l1_shell.sv
+?? rtl/af_cmac_stokes_l1_shell.sv
+?? rtl/af_core100g_test_stream.sv
+?? rtl/af_l1_science_consumer.sv
+?? rtl/af_pol_products.sv
+?? rtl/af_refclk_meter.sv
+?? rtl/af_refclk_observer.sv
+?? rtl/af_science_microtile.sv
+?? rtl/af_science_result_fifo.sv
+?? rtl/af_science_tile_stream.sv
+?? rtl/af_stokes_integrator.sv
+?? rtl/af_stokes_output.sv
+?? rtl/i2c_register_readonly.sv
+?? scripts/board-usb-preflight-admin.py
+?? scripts/check-board-refclk.mjs
+?? scripts/collect-board-clock-candidate.py
+?? scripts/collect-board-clock-diagnostic.py
+?? scripts/collect-board-clock-observation.py
+?? scripts/collect-board-preflight.py
+?? scripts/collect-board-refclk-candidate.py
+?? scripts/collect-board-refclk-observation.py
+?? scripts/core100g-kids-budget.mjs
+?? scripts/generate-m4-cmac-beam-shell.mjs
+?? scripts/generate-m4-cmac-stokes-shell.mjs
+?? scripts/linux-migration-evidence.mjs
+?? scripts/m4-cx-science-evidence.mjs
+?? scripts/prepare-board-clock-diagnostic.mjs
+?? scripts/prepare-board-refclks.mjs
+?? scripts/prepare-m4-beam-l1.mjs
+?? scripts/prepare-m4-cmac-beam.mjs
+?? scripts/prepare-m4-cmac-stokes.mjs
+?? scripts/prepare-m4-pipeline-tile.mjs
+?? scripts/prepare-m4-products.mjs
+?? scripts/prepare-m4-science-faults.mjs
+?? scripts/prepare-m4-serial-beam.mjs
+?? scripts/prepare-m4-tile-stream.mjs
+?? scripts/run-board-clock-diagnostic.sh
+?? scripts/run-board-clock-program.py
+?? scripts/run-board-refclks-program.py
+?? scripts/run-linux-migration.mjs
+?? sim/tb_af_beam_l1.sv
+?? sim/tb_af_core100g_test_stream.sv
+?? sim/tb_af_m4_pipeline_reader.sv
+?? sim/tb_af_m4_products.sv
+?? sim/tb_af_m4_science_faults.sv
+?? sim/tb_af_refclk_observer.sv
+?? sim/tb_af_science_microtile.sv
+?? sim/tb_af_science_tile_stream.sv
+?? sim/tb_af_stokes_output.sv
+?? sim/tb_i2c_register_readonly.sv
+?? tcl/board_clock_build.tcl
+?? tcl/board_clock_diagnostic.tcl
+?? tcl/board_clock_diagnostic_capture.tcl
+?? tcl/board_clock_finalize.tcl
+?? tcl/board_clock_program.tcl
+?? tcl/board_jtag_identify.tcl
+?? tcl/board_pin_audit.tcl
+?? tcl/board_refclks.tcl
+?? tcl/board_refclks_capture.tcl
+?? tcl/board_refclks_program.tcl
+?? tcl/core100g_test_stream_ooc.tcl
+?? tcl/linux_migration.tcl
+?? tcl/m4_beam_l1.tcl
+?? tcl/m4_cmac_beam.tcl
+?? tcl/m4_cmac_stokes.tcl
+?? tcl/m4_microtile.tcl
+?? tcl/m4_pipeline_reader.tcl
+?? tcl/m4_pipeline_tile.tcl
+?? tcl/m4_products.tcl
+?? tcl/m4_science_faults.tcl
+?? tcl/m4_tile_stream.tcl
+```
+
+### 2026-12-09 Codex：归档微相 FNIC-KU5P 随板 Demo（最新优先）
+
+- 用户已下载 `D:/BaiduNetdiskDownload/FNIC-KU5P/03_Demo/fnic_demo.zip` 并要求整理。归档 31 份相关文件到已忽略的 `vendor/fnic-ku5p-demo-20261209/`，原压缩包保持原位。可跟踪索引为 docs/fnic-ku5p-demo-reference.zh-CN.md，文件哈希及对照为 reports/fnic-ku5p-demo-inventory-20261209.json。另一个 05_SI5338_CFG.zip 检查时尚未下载完成。
+- 找到第 4 组 ClockBuilder 项目和完整带掩码 .h，IN3/25 MHz → CLK0/1 161.1328125 MHz、CLK2 100 MHz（均 3.3 V LVDS）、CLK3 10 MHz（1.8 V LVDS）。349 行、237 非零掩码含两次切页。实际时钟例程与 IBERT ROM 副本匹配该表。第 5 组另一个同名配置有三处差异，保留作对照。CLK0 电压为厂家配置目标，独立供电测量未做。
+- IBERT 参考采用 2021.1 和 -2 器件，25.78125 Gb/s lane、161.1328125 MHz。ApertureForge 仍按 2025.1/-1 器件单独验证。原样例未启动，当前实板继续记录为 AF000003，本轮未执行任何硬件操作。下一步是审核页写掩码及备份恢复，再验证 CLK0 和 GT。分支 codex/linux-migration-20261209 / e4e40a7，未提交推送。
+
+本轮结束未提交文件（含历史开发）：
+```text
+ M AGENTS.md
+ M README.md
+ M docs/m4-execution-goals.zh-CN.md
+ M rtl/af_science_reader.sv
+ M scripts/run-vivado-sim-job.mjs
+ M tcl/phase2_cmac_sim.tcl
+?? constraints/af_board_clock_diagnostic.xdc
+?? constraints/af_board_clock_smoke.xdc
+?? constraints/af_board_refclks.xdc
+?? constraints/m4_microtile_ooc.xdc
+?? docs/board-bringup-20261209.zh-CN.md
+?? docs/board-clock-input.zh-CN.md
+?? docs/board-refclk-observer.zh-CN.md
+?? docs/core100g-kids-roadmap.zh-CN.md
+?? docs/core100g-loopback.zh-CN.md
+?? docs/fnic-ku5p-demo-reference.zh-CN.md
+?? docs/linux-migration-20261209.zh-CN.md
+?? docs/m4-memory-review-20261105.zh-CN.md
+?? docs/m4-stokes-output.zh-CN.md
+?? reports/board-clock-candidate-20261209.json
+?? reports/board-clock-diagnostic-20261209.json
+?? reports/board-clock-expanded-20261209.json
+?? reports/board-clock-observation-20261209.json
+?? reports/board-preflight-20261209.json
+?? reports/board-refclk-candidate-20261209.json
+?? reports/board-refclk-observation-20261209.json
+?? reports/fnic-ku5p-demo-inventory-20261209.json
+?? reports/linux-migration-20261209.json
+?? reports/linux-migration-20261209.zh-CN.md
+?? reports/m4-cx-science-progress.json
+?? reports/m4-cx-science-progress.zh-CN.md
+?? reports/m4-l1-l4-memory.json
+?? reports/m4-l1-l4-memory.zh-CN.md
+?? reports/m4-l1-reader-integration.json
+?? reports/m4-l1-reader-integration.zh-CN.md
+?? reports/m4-microtile.json
+?? reports/m4-microtile.zh-CN.md
+?? rtl/af_beam_l1.sv
+?? rtl/af_board_clock_diagnostic.sv
+?? rtl/af_board_clock_smoke.sv
+?? rtl/af_board_refclks.sv
+?? rtl/af_cmac_beam_l1_shell.sv
+?? rtl/af_cmac_stokes_l1_shell.sv
+?? rtl/af_core100g_test_stream.sv
+?? rtl/af_l1_science_consumer.sv
+?? rtl/af_pol_products.sv
+?? rtl/af_refclk_meter.sv
+?? rtl/af_refclk_observer.sv
+?? rtl/af_science_microtile.sv
+?? rtl/af_science_result_fifo.sv
+?? rtl/af_science_tile_stream.sv
+?? rtl/af_stokes_integrator.sv
+?? rtl/af_stokes_output.sv
+?? rtl/i2c_register_readonly.sv
+?? scripts/board-usb-preflight-admin.py
+?? scripts/check-board-refclk.mjs
+?? scripts/collect-board-clock-candidate.py
+?? scripts/collect-board-clock-diagnostic.py
+?? scripts/collect-board-clock-observation.py
+?? scripts/collect-board-preflight.py
+?? scripts/collect-board-refclk-candidate.py
+?? scripts/collect-board-refclk-observation.py
+?? scripts/core100g-kids-budget.mjs
+?? scripts/generate-m4-cmac-beam-shell.mjs
+?? scripts/generate-m4-cmac-stokes-shell.mjs
+?? scripts/linux-migration-evidence.mjs
+?? scripts/m4-cx-science-evidence.mjs
+?? scripts/prepare-board-clock-diagnostic.mjs
+?? scripts/prepare-board-refclks.mjs
+?? scripts/prepare-m4-beam-l1.mjs
+?? scripts/prepare-m4-cmac-beam.mjs
+?? scripts/prepare-m4-cmac-stokes.mjs
+?? scripts/prepare-m4-pipeline-tile.mjs
+?? scripts/prepare-m4-products.mjs
+?? scripts/prepare-m4-science-faults.mjs
+?? scripts/prepare-m4-serial-beam.mjs
+?? scripts/prepare-m4-tile-stream.mjs
+?? scripts/run-board-clock-diagnostic.sh
+?? scripts/run-board-clock-program.py
+?? scripts/run-board-refclks-program.py
+?? scripts/run-linux-migration.mjs
+?? sim/tb_af_beam_l1.sv
+?? sim/tb_af_core100g_test_stream.sv
+?? sim/tb_af_m4_pipeline_reader.sv
+?? sim/tb_af_m4_products.sv
+?? sim/tb_af_m4_science_faults.sv
+?? sim/tb_af_refclk_observer.sv
+?? sim/tb_af_science_microtile.sv
+?? sim/tb_af_science_tile_stream.sv
+?? sim/tb_af_stokes_output.sv
+?? sim/tb_i2c_register_readonly.sv
+?? tcl/board_clock_build.tcl
+?? tcl/board_clock_diagnostic.tcl
+?? tcl/board_clock_diagnostic_capture.tcl
+?? tcl/board_clock_finalize.tcl
+?? tcl/board_clock_program.tcl
+?? tcl/board_jtag_identify.tcl
+?? tcl/board_pin_audit.tcl
+?? tcl/board_refclks.tcl
+?? tcl/board_refclks_capture.tcl
+?? tcl/board_refclks_program.tcl
+?? tcl/core100g_test_stream_ooc.tcl
+?? tcl/linux_migration.tcl
+?? tcl/m4_beam_l1.tcl
+?? tcl/m4_cmac_beam.tcl
+?? tcl/m4_cmac_stokes.tcl
+?? tcl/m4_microtile.tcl
+?? tcl/m4_pipeline_reader.tcl
+?? tcl/m4_pipeline_tile.tcl
+?? tcl/m4_products.tcl
+?? tcl/m4_science_faults.tcl
+?? tcl/m4_tile_stream.tcl
+```
+
+### 2026-12-09 Codex：Si5338 RAM 初始化与稳态验证（最新优先）
+
+- 根据用户“那就开始吧”，用随板第 4 组完整表进行临时初始化。Ubuntu 外部 cx-board-clock-config-sim-20261209-01 中默认只读10项、写ACK/NACK两项PASS。Tcl模型验证备份、配置、故障注入与掩码恢复。cx-board-clock-config-20261209-01 SYNTH/ROUTED WNS +0.943ns/WHS +0.006ns，1765 LUT/3161 FF，严重DRC/路由错误/内部无时钟及未约束为0。开漏IOBUF输入接GND；Gray CDC-6 3、debug hub CDC-15 4保留。
+- cx-board-clock-config-apply-20261209-03 一次 SRAM 下载，当前 AF000004，完成两页备份、掩码写入及校准。1041 笔 I²C 均成功；最终 reg255=00、218=08（外部反馈丢失，配置使用内部反馈，所需 0x15 位均清零）、230=00。无 NVM/Flash 写操作。原 job FAILED 1 来自采样包含启用边界的首窗，原始日志保留。源码新增300 ms等待，下次使用新冻结目录。apply-01/-02仅准备，未下载或写寄存器。
+- cx-board-clock-config-repeat-20261209-01 仅 JTAG 读 30 窗，CLK0/1=1007080–1007081 分频计数，CLK2=625000–625001。CLK0名义比例筛查通过；不宣称校准绝对频率、抖动或GT验证。证据 reports/board-clock-config-20261209.json，说明 docs/si5338-ram-initialization.zh-CN.md。Si5338 当前使用易失 RAM 配置，断电需重新初始化；下步验证 GT PLL 与复位，再内部回环。没有 100G 线。
+- 分支 codex/linux-migration-20261209 / e4e40a7，未提交推送。28 项 Node 测试通过；原始日志和位流保留 Ubuntu 外部构建目录。vendor资料仍排除于Git。
+
+本轮结束未提交文件（含历史开发）：
+```text
+ M AGENTS.md
+ M README.md
+ M docs/m4-execution-goals.zh-CN.md
+ M rtl/af_science_reader.sv
+ M scripts/run-vivado-sim-job.mjs
+ M tcl/phase2_cmac_sim.tcl
+?? constraints/af_board_clock_diagnostic.xdc
+?? constraints/af_board_clock_smoke.xdc
+?? constraints/af_board_refclks.xdc
+?? constraints/m4_microtile_ooc.xdc
+?? docs/board-bringup-20261209.zh-CN.md
+?? docs/board-clock-input.zh-CN.md
+?? docs/board-refclk-observer.zh-CN.md
+?? docs/core100g-kids-roadmap.zh-CN.md
+?? docs/core100g-loopback.zh-CN.md
+?? docs/fnic-ku5p-demo-reference.zh-CN.md
+?? docs/linux-migration-20261209.zh-CN.md
+?? docs/m4-memory-review-20261105.zh-CN.md
+?? docs/m4-stokes-output.zh-CN.md
+?? docs/si5338-ram-initialization.zh-CN.md
+?? reports/board-clock-candidate-20261209.json
+?? reports/board-clock-config-20261209.json
+?? reports/board-clock-diagnostic-20261209.json
+?? reports/board-clock-expanded-20261209.json
+?? reports/board-clock-observation-20261209.json
+?? reports/board-preflight-20261209.json
+?? reports/board-refclk-candidate-20261209.json
+?? reports/board-refclk-observation-20261209.json
+?? reports/fnic-ku5p-demo-inventory-20261209.json
+?? reports/linux-migration-20261209.json
+?? reports/linux-migration-20261209.zh-CN.md
+?? reports/m4-cx-science-progress.json
+?? reports/m4-cx-science-progress.zh-CN.md
+?? reports/m4-l1-l4-memory.json
+?? reports/m4-l1-l4-memory.zh-CN.md
+?? reports/m4-l1-reader-integration.json
+?? reports/m4-l1-reader-integration.zh-CN.md
+?? reports/m4-microtile.json
+?? reports/m4-microtile.zh-CN.md
+?? rtl/af_beam_l1.sv
+?? rtl/af_board_clock_config.sv
+?? rtl/af_board_clock_diagnostic.sv
+?? rtl/af_board_clock_smoke.sv
+?? rtl/af_board_refclks.sv
+?? rtl/af_cmac_beam_l1_shell.sv
+?? rtl/af_cmac_stokes_l1_shell.sv
+?? rtl/af_core100g_test_stream.sv
+?? rtl/af_l1_science_consumer.sv
+?? rtl/af_pol_products.sv
+?? rtl/af_refclk_meter.sv
+?? rtl/af_refclk_observer.sv
+?? rtl/af_science_microtile.sv
+?? rtl/af_science_result_fifo.sv
+?? rtl/af_science_tile_stream.sv
+?? rtl/af_stokes_integrator.sv
+?? rtl/af_stokes_output.sv
+?? rtl/i2c_register_readonly.sv
+?? scripts/board-usb-preflight-admin.py
+?? scripts/check-board-refclk.mjs
+?? scripts/collect-board-clock-candidate.py
+?? scripts/collect-board-clock-diagnostic.py
+?? scripts/collect-board-clock-observation.py
+?? scripts/collect-board-preflight.py
+?? scripts/collect-board-refclk-candidate.py
+?? scripts/collect-board-refclk-observation.py
+?? scripts/core100g-kids-budget.mjs
+?? scripts/generate-m4-cmac-beam-shell.mjs
+?? scripts/generate-m4-cmac-stokes-shell.mjs
+?? scripts/linux-migration-evidence.mjs
+?? scripts/m4-cx-science-evidence.mjs
+?? scripts/prepare-board-clock-diagnostic.mjs
+?? scripts/prepare-board-refclks.mjs
+?? scripts/prepare-m4-beam-l1.mjs
+?? scripts/prepare-m4-cmac-beam.mjs
+?? scripts/prepare-m4-cmac-stokes.mjs
+?? scripts/prepare-m4-pipeline-tile.mjs
+?? scripts/prepare-m4-products.mjs
+?? scripts/prepare-m4-science-faults.mjs
+?? scripts/prepare-m4-serial-beam.mjs
+?? scripts/prepare-m4-tile-stream.mjs
+?? scripts/prepare-si5338-plan.mjs
+?? scripts/run-board-clock-config.sh
+?? scripts/run-board-clock-diagnostic.sh
+?? scripts/run-board-clock-program.py
+?? scripts/run-board-refclks-program.py
+?? scripts/run-linux-migration.mjs
+?? sim/tb_af_beam_l1.sv
+?? sim/tb_af_core100g_test_stream.sv
+?? sim/tb_af_m4_pipeline_reader.sv
+?? sim/tb_af_m4_products.sv
+?? sim/tb_af_m4_science_faults.sv
+?? sim/tb_af_refclk_observer.sv
+?? sim/tb_af_science_microtile.sv
+?? sim/tb_af_science_tile_stream.sv
+?? sim/tb_af_stokes_output.sv
+?? sim/tb_i2c_register_readonly.sv
+?? sim/tb_i2c_register_write.sv
+?? tcl/board_clock_build.tcl
+?? tcl/board_clock_config.tcl
+?? tcl/board_clock_config_apply.tcl
+?? tcl/board_clock_config_windows.tcl
+?? tcl/board_clock_diagnostic.tcl
+?? tcl/board_clock_diagnostic_capture.tcl
+?? tcl/board_clock_finalize.tcl
+?? tcl/board_clock_program.tcl
+?? tcl/board_jtag_identify.tcl
+?? tcl/board_pin_audit.tcl
+?? tcl/board_refclks.tcl
+?? tcl/board_refclks_capture.tcl
+?? tcl/board_refclks_program.tcl
+?? tcl/core100g_test_stream_ooc.tcl
+?? tcl/linux_migration.tcl
+?? tcl/m4_beam_l1.tcl
+?? tcl/m4_cmac_beam.tcl
+?? tcl/m4_cmac_stokes.tcl
+?? tcl/m4_microtile.tcl
+?? tcl/m4_pipeline_reader.tcl
+?? tcl/m4_pipeline_tile.tcl
+?? tcl/m4_products.tcl
+?? tcl/m4_science_faults.tcl
+?? tcl/m4_tile_stream.tcl
+?? tcl/si5338_config_sequence.tcl
+```
+
+### 2026-12-09 Codex：项目接手入口
+
+- 在 Windows 和 Ubuntu 项目根新增 `HANDOFF.zh-CN.md`，README 顶部增加入口。指南汇总路径、版本、未提交工作树、厂商资料位置、Si5338 首窗误判与稳态实测，以及 GT/CMAC 接续顺序。板卡状态沿用上一轮最后实测，本轮只做文档交接。分支 `codex/linux-migration-20261209`，基线 `e4e40a7`，未提交推送。
+
+本轮结束未提交文件（含历史开发）：
+```text
+ M AGENTS.md
+ M README.md
+ M docs/m4-execution-goals.zh-CN.md
+ M rtl/af_science_reader.sv
+ M scripts/run-vivado-sim-job.mjs
+ M tcl/phase2_cmac_sim.tcl
+?? HANDOFF.zh-CN.md
+?? constraints/af_board_clock_diagnostic.xdc
+?? constraints/af_board_clock_smoke.xdc
+?? constraints/af_board_refclks.xdc
+?? constraints/m4_microtile_ooc.xdc
+?? docs/board-bringup-20261209.zh-CN.md
+?? docs/board-clock-input.zh-CN.md
+?? docs/board-refclk-observer.zh-CN.md
+?? docs/core100g-kids-roadmap.zh-CN.md
+?? docs/core100g-loopback.zh-CN.md
+?? docs/fnic-ku5p-demo-reference.zh-CN.md
+?? docs/linux-migration-20261209.zh-CN.md
+?? docs/m4-memory-review-20261105.zh-CN.md
+?? docs/m4-stokes-output.zh-CN.md
+?? docs/si5338-ram-initialization.zh-CN.md
+?? reports/board-clock-candidate-20261209.json
+?? reports/board-clock-config-20261209.json
+?? reports/board-clock-diagnostic-20261209.json
+?? reports/board-clock-expanded-20261209.json
+?? reports/board-clock-observation-20261209.json
+?? reports/board-preflight-20261209.json
+?? reports/board-refclk-candidate-20261209.json
+?? reports/board-refclk-observation-20261209.json
+?? reports/fnic-ku5p-demo-inventory-20261209.json
+?? reports/linux-migration-20261209.json
+?? reports/linux-migration-20261209.zh-CN.md
+?? reports/m4-cx-science-progress.json
+?? reports/m4-cx-science-progress.zh-CN.md
+?? reports/m4-l1-l4-memory.json
+?? reports/m4-l1-l4-memory.zh-CN.md
+?? reports/m4-l1-reader-integration.json
+?? reports/m4-l1-reader-integration.zh-CN.md
+?? reports/m4-microtile.json
+?? reports/m4-microtile.zh-CN.md
+?? rtl/af_beam_l1.sv
+?? rtl/af_board_clock_config.sv
+?? rtl/af_board_clock_diagnostic.sv
+?? rtl/af_board_clock_smoke.sv
+?? rtl/af_board_refclks.sv
+?? rtl/af_cmac_beam_l1_shell.sv
+?? rtl/af_cmac_stokes_l1_shell.sv
+?? rtl/af_core100g_test_stream.sv
+?? rtl/af_l1_science_consumer.sv
+?? rtl/af_pol_products.sv
+?? rtl/af_refclk_meter.sv
+?? rtl/af_refclk_observer.sv
+?? rtl/af_science_microtile.sv
+?? rtl/af_science_result_fifo.sv
+?? rtl/af_science_tile_stream.sv
+?? rtl/af_stokes_integrator.sv
+?? rtl/af_stokes_output.sv
+?? rtl/i2c_register_readonly.sv
+?? scripts/board-usb-preflight-admin.py
+?? scripts/check-board-refclk.mjs
+?? scripts/collect-board-clock-candidate.py
+?? scripts/collect-board-clock-diagnostic.py
+?? scripts/collect-board-clock-observation.py
+?? scripts/collect-board-preflight.py
+?? scripts/collect-board-refclk-candidate.py
+?? scripts/collect-board-refclk-observation.py
+?? scripts/core100g-kids-budget.mjs
+?? scripts/generate-m4-cmac-beam-shell.mjs
+?? scripts/generate-m4-cmac-stokes-shell.mjs
+?? scripts/linux-migration-evidence.mjs
+?? scripts/m4-cx-science-evidence.mjs
+?? scripts/prepare-board-clock-diagnostic.mjs
+?? scripts/prepare-board-refclks.mjs
+?? scripts/prepare-m4-beam-l1.mjs
+?? scripts/prepare-m4-cmac-beam.mjs
+?? scripts/prepare-m4-cmac-stokes.mjs
+?? scripts/prepare-m4-pipeline-tile.mjs
+?? scripts/prepare-m4-products.mjs
+?? scripts/prepare-m4-science-faults.mjs
+?? scripts/prepare-m4-serial-beam.mjs
+?? scripts/prepare-m4-tile-stream.mjs
+?? scripts/prepare-si5338-plan.mjs
+?? scripts/run-board-clock-config.sh
+?? scripts/run-board-clock-diagnostic.sh
+?? scripts/run-board-clock-program.py
+?? scripts/run-board-refclks-program.py
+?? scripts/run-linux-migration.mjs
+?? sim/tb_af_beam_l1.sv
+?? sim/tb_af_core100g_test_stream.sv
+?? sim/tb_af_m4_pipeline_reader.sv
+?? sim/tb_af_m4_products.sv
+?? sim/tb_af_m4_science_faults.sv
+?? sim/tb_af_refclk_observer.sv
+?? sim/tb_af_science_microtile.sv
+?? sim/tb_af_science_tile_stream.sv
+?? sim/tb_af_stokes_output.sv
+?? sim/tb_i2c_register_readonly.sv
+?? sim/tb_i2c_register_write.sv
+?? tcl/board_clock_build.tcl
+?? tcl/board_clock_config.tcl
+?? tcl/board_clock_config_apply.tcl
+?? tcl/board_clock_config_windows.tcl
+?? tcl/board_clock_diagnostic.tcl
+?? tcl/board_clock_diagnostic_capture.tcl
+?? tcl/board_clock_finalize.tcl
+?? tcl/board_clock_program.tcl
+?? tcl/board_jtag_identify.tcl
+?? tcl/board_pin_audit.tcl
+?? tcl/board_refclks.tcl
+?? tcl/board_refclks_capture.tcl
+?? tcl/board_refclks_program.tcl
+?? tcl/core100g_test_stream_ooc.tcl
+?? tcl/linux_migration.tcl
+?? tcl/m4_beam_l1.tcl
+?? tcl/m4_cmac_beam.tcl
+?? tcl/m4_cmac_stokes.tcl
+?? tcl/m4_microtile.tcl
+?? tcl/m4_pipeline_reader.tcl
+?? tcl/m4_pipeline_tile.tcl
+?? tcl/m4_products.tcl
+?? tcl/m4_science_faults.tcl
+?? tcl/m4_tile_stream.tcl
+?? tcl/si5338_config_sequence.tcl
+```
+
+### 2026-12-09 Codex：Ubuntu 81 网卡驱动与物理位置核对
+
+- 用户授权启用用于 FPGA 测试的 100GbE 网卡，并在可见终端完成 sudo。Linux 自带 `mlx5_core` 已加载，SLOT9 `17:00.0/.1` Ethernet 对应 `ens9f0np0`、`enp23s0f1np1`，两口已启用、无 IP/载波。SLOT10 `e3:00.0/.1` 随同一驱动绑定，模式仍为 IB，两口物理 LinkUp、逻辑 INIT。若唯有左侧双口光回环，则左侧为 SLOT10，另一张为 SLOT9。未实测 100GbE 链路。默认路由持续使用 `eno2np1`。
+- 原始结果 `/home/dingjl/apertureforge/build/cx-nic-enable-20261209-01/result-03.txt`，前两次终端启动未生效，第三次成功。更新 HANDOFF 与上板记录。没有提交推送。
+
+本轮结束未提交文件（含历史开发）：
+```text
+ M AGENTS.md
+ M README.md
+ M docs/m4-execution-goals.zh-CN.md
+ M rtl/af_science_reader.sv
+ M scripts/run-vivado-sim-job.mjs
+ M tcl/phase2_cmac_sim.tcl
+?? HANDOFF.zh-CN.md
+?? constraints/af_board_clock_diagnostic.xdc
+?? constraints/af_board_clock_smoke.xdc
+?? constraints/af_board_refclks.xdc
+?? constraints/m4_microtile_ooc.xdc
+?? docs/board-bringup-20261209.zh-CN.md
+?? docs/board-clock-input.zh-CN.md
+?? docs/board-refclk-observer.zh-CN.md
+?? docs/core100g-kids-roadmap.zh-CN.md
+?? docs/core100g-loopback.zh-CN.md
+?? docs/fnic-ku5p-demo-reference.zh-CN.md
+?? docs/linux-migration-20261209.zh-CN.md
+?? docs/m4-memory-review-20261105.zh-CN.md
+?? docs/m4-stokes-output.zh-CN.md
+?? docs/si5338-ram-initialization.zh-CN.md
+?? reports/board-clock-candidate-20261209.json
+?? reports/board-clock-config-20261209.json
+?? reports/board-clock-diagnostic-20261209.json
+?? reports/board-clock-expanded-20261209.json
+?? reports/board-clock-observation-20261209.json
+?? reports/board-preflight-20261209.json
+?? reports/board-refclk-candidate-20261209.json
+?? reports/board-refclk-observation-20261209.json
+?? reports/fnic-ku5p-demo-inventory-20261209.json
+?? reports/linux-migration-20261209.json
+?? reports/linux-migration-20261209.zh-CN.md
+?? reports/m4-cx-science-progress.json
+?? reports/m4-cx-science-progress.zh-CN.md
+?? reports/m4-l1-l4-memory.json
+?? reports/m4-l1-l4-memory.zh-CN.md
+?? reports/m4-l1-reader-integration.json
+?? reports/m4-l1-reader-integration.zh-CN.md
+?? reports/m4-microtile.json
+?? reports/m4-microtile.zh-CN.md
+?? rtl/af_beam_l1.sv
+?? rtl/af_board_clock_config.sv
+?? rtl/af_board_clock_diagnostic.sv
+?? rtl/af_board_clock_smoke.sv
+?? rtl/af_board_refclks.sv
+?? rtl/af_cmac_beam_l1_shell.sv
+?? rtl/af_cmac_stokes_l1_shell.sv
+?? rtl/af_core100g_test_stream.sv
+?? rtl/af_l1_science_consumer.sv
+?? rtl/af_pol_products.sv
+?? rtl/af_refclk_meter.sv
+?? rtl/af_refclk_observer.sv
+?? rtl/af_science_microtile.sv
+?? rtl/af_science_result_fifo.sv
+?? rtl/af_science_tile_stream.sv
+?? rtl/af_stokes_integrator.sv
+?? rtl/af_stokes_output.sv
+?? rtl/i2c_register_readonly.sv
+?? scripts/board-usb-preflight-admin.py
+?? scripts/check-board-refclk.mjs
+?? scripts/collect-board-clock-candidate.py
+?? scripts/collect-board-clock-diagnostic.py
+?? scripts/collect-board-clock-observation.py
+?? scripts/collect-board-preflight.py
+?? scripts/collect-board-refclk-candidate.py
+?? scripts/collect-board-refclk-observation.py
+?? scripts/core100g-kids-budget.mjs
+?? scripts/generate-m4-cmac-beam-shell.mjs
+?? scripts/generate-m4-cmac-stokes-shell.mjs
+?? scripts/linux-migration-evidence.mjs
+?? scripts/m4-cx-science-evidence.mjs
+?? scripts/prepare-board-clock-diagnostic.mjs
+?? scripts/prepare-board-refclks.mjs
+?? scripts/prepare-m4-beam-l1.mjs
+?? scripts/prepare-m4-cmac-beam.mjs
+?? scripts/prepare-m4-cmac-stokes.mjs
+?? scripts/prepare-m4-pipeline-tile.mjs
+?? scripts/prepare-m4-products.mjs
+?? scripts/prepare-m4-science-faults.mjs
+?? scripts/prepare-m4-serial-beam.mjs
+?? scripts/prepare-m4-tile-stream.mjs
+?? scripts/prepare-si5338-plan.mjs
+?? scripts/run-board-clock-config.sh
+?? scripts/run-board-clock-diagnostic.sh
+?? scripts/run-board-clock-program.py
+?? scripts/run-board-refclks-program.py
+?? scripts/run-linux-migration.mjs
+?? sim/tb_af_beam_l1.sv
+?? sim/tb_af_core100g_test_stream.sv
+?? sim/tb_af_m4_pipeline_reader.sv
+?? sim/tb_af_m4_products.sv
+?? sim/tb_af_m4_science_faults.sv
+?? sim/tb_af_refclk_observer.sv
+?? sim/tb_af_science_microtile.sv
+?? sim/tb_af_science_tile_stream.sv
+?? sim/tb_af_stokes_output.sv
+?? sim/tb_i2c_register_readonly.sv
+?? sim/tb_i2c_register_write.sv
+?? tcl/board_clock_build.tcl
+?? tcl/board_clock_config.tcl
+?? tcl/board_clock_config_apply.tcl
+?? tcl/board_clock_config_windows.tcl
+?? tcl/board_clock_diagnostic.tcl
+?? tcl/board_clock_diagnostic_capture.tcl
+?? tcl/board_clock_finalize.tcl
+?? tcl/board_clock_program.tcl
+?? tcl/board_jtag_identify.tcl
+?? tcl/board_pin_audit.tcl
+?? tcl/board_refclks.tcl
+?? tcl/board_refclks_capture.tcl
+?? tcl/board_refclks_program.tcl
+?? tcl/core100g_test_stream_ooc.tcl
+?? tcl/linux_migration.tcl
+?? tcl/m4_beam_l1.tcl
+?? tcl/m4_cmac_beam.tcl
+?? tcl/m4_cmac_stokes.tcl
+?? tcl/m4_microtile.tcl
+?? tcl/m4_pipeline_reader.tcl
+?? tcl/m4_pipeline_tile.tcl
+?? tcl/m4_products.tcl
+?? tcl/m4_science_faults.tcl
+?? tcl/m4_tile_stream.tcl
+?? tcl/si5338_config_sequence.tcl
+```
+
+### 2026-12-09 Codex：100GbE 网卡光纤回环
+
+- 用户完成 SLOT9 双口光纤回环并在可见终端输入 sudo。端口 100G 全双工、RS-FEC。隔离命名空间，MTU 9000，双向大包 Ping 5/5，iperf3 四流各 10s 接收 92.57／94.52 Gb/s、0 TCP 重传。物理计数交叉一致，无 CRC／符号错误或 PHY 丢弃增量。两口恢复启用无 IP，临时命名空间已清理，管理默认路由仍为 eno2np1。原始证据 Ubuntu 外部 `cx-nic-loop-20261209-01`，摘要 `reports/nic-100gbe-loopback-20261209.zh-CN.md`。后续 KU5P 联测核对 FEC，现有 CMAC 回环候选 RS-FEC 关闭。本轮未操作 FPGA，未提交推送。
+
+本轮结束未提交文件（含历史开发）：
+```text
+ M AGENTS.md
+ M README.md
+ M docs/m4-execution-goals.zh-CN.md
+ M rtl/af_science_reader.sv
+ M scripts/run-vivado-sim-job.mjs
+ M tcl/phase2_cmac_sim.tcl
+?? HANDOFF.zh-CN.md
+?? constraints/af_board_clock_diagnostic.xdc
+?? constraints/af_board_clock_smoke.xdc
+?? constraints/af_board_refclks.xdc
+?? constraints/m4_microtile_ooc.xdc
+?? docs/board-bringup-20261209.zh-CN.md
+?? docs/board-clock-input.zh-CN.md
+?? docs/board-refclk-observer.zh-CN.md
+?? docs/core100g-kids-roadmap.zh-CN.md
+?? docs/core100g-loopback.zh-CN.md
+?? docs/fnic-ku5p-demo-reference.zh-CN.md
+?? docs/linux-migration-20261209.zh-CN.md
+?? docs/m4-memory-review-20261105.zh-CN.md
+?? docs/m4-stokes-output.zh-CN.md
+?? docs/si5338-ram-initialization.zh-CN.md
+?? reports/board-clock-candidate-20261209.json
+?? reports/board-clock-config-20261209.json
+?? reports/board-clock-diagnostic-20261209.json
+?? reports/board-clock-expanded-20261209.json
+?? reports/board-clock-observation-20261209.json
+?? reports/board-preflight-20261209.json
+?? reports/board-refclk-candidate-20261209.json
+?? reports/board-refclk-observation-20261209.json
+?? reports/fnic-ku5p-demo-inventory-20261209.json
+?? reports/linux-migration-20261209.json
+?? reports/linux-migration-20261209.zh-CN.md
+?? reports/m4-cx-science-progress.json
+?? reports/m4-cx-science-progress.zh-CN.md
+?? reports/m4-l1-l4-memory.json
+?? reports/m4-l1-l4-memory.zh-CN.md
+?? reports/m4-l1-reader-integration.json
+?? reports/m4-l1-reader-integration.zh-CN.md
+?? reports/m4-microtile.json
+?? reports/m4-microtile.zh-CN.md
+?? reports/nic-100gbe-loopback-20261209.zh-CN.md
+?? rtl/af_beam_l1.sv
+?? rtl/af_board_clock_config.sv
+?? rtl/af_board_clock_diagnostic.sv
+?? rtl/af_board_clock_smoke.sv
+?? rtl/af_board_refclks.sv
+?? rtl/af_cmac_beam_l1_shell.sv
+?? rtl/af_cmac_stokes_l1_shell.sv
+?? rtl/af_core100g_test_stream.sv
+?? rtl/af_l1_science_consumer.sv
+?? rtl/af_pol_products.sv
+?? rtl/af_refclk_meter.sv
+?? rtl/af_refclk_observer.sv
+?? rtl/af_science_microtile.sv
+?? rtl/af_science_result_fifo.sv
+?? rtl/af_science_tile_stream.sv
+?? rtl/af_stokes_integrator.sv
+?? rtl/af_stokes_output.sv
+?? rtl/i2c_register_readonly.sv
+?? scripts/board-usb-preflight-admin.py
+?? scripts/check-board-refclk.mjs
+?? scripts/collect-board-clock-candidate.py
+?? scripts/collect-board-clock-diagnostic.py
+?? scripts/collect-board-clock-observation.py
+?? scripts/collect-board-preflight.py
+?? scripts/collect-board-refclk-candidate.py
+?? scripts/collect-board-refclk-observation.py
+?? scripts/core100g-kids-budget.mjs
+?? scripts/generate-m4-cmac-beam-shell.mjs
+?? scripts/generate-m4-cmac-stokes-shell.mjs
+?? scripts/linux-migration-evidence.mjs
+?? scripts/m4-cx-science-evidence.mjs
+?? scripts/prepare-board-clock-diagnostic.mjs
+?? scripts/prepare-board-refclks.mjs
+?? scripts/prepare-m4-beam-l1.mjs
+?? scripts/prepare-m4-cmac-beam.mjs
+?? scripts/prepare-m4-cmac-stokes.mjs
+?? scripts/prepare-m4-pipeline-tile.mjs
+?? scripts/prepare-m4-products.mjs
+?? scripts/prepare-m4-science-faults.mjs
+?? scripts/prepare-m4-serial-beam.mjs
+?? scripts/prepare-m4-tile-stream.mjs
+?? scripts/prepare-si5338-plan.mjs
+?? scripts/run-board-clock-config.sh
+?? scripts/run-board-clock-diagnostic.sh
+?? scripts/run-board-clock-program.py
+?? scripts/run-board-refclks-program.py
+?? scripts/run-linux-migration.mjs
+?? sim/tb_af_beam_l1.sv
+?? sim/tb_af_core100g_test_stream.sv
+?? sim/tb_af_m4_pipeline_reader.sv
+?? sim/tb_af_m4_products.sv
+?? sim/tb_af_m4_science_faults.sv
+?? sim/tb_af_refclk_observer.sv
+?? sim/tb_af_science_microtile.sv
+?? sim/tb_af_science_tile_stream.sv
+?? sim/tb_af_stokes_output.sv
+?? sim/tb_i2c_register_readonly.sv
+?? sim/tb_i2c_register_write.sv
+?? tcl/board_clock_build.tcl
+?? tcl/board_clock_config.tcl
+?? tcl/board_clock_config_apply.tcl
+?? tcl/board_clock_config_windows.tcl
+?? tcl/board_clock_diagnostic.tcl
+?? tcl/board_clock_diagnostic_capture.tcl
+?? tcl/board_clock_finalize.tcl
+?? tcl/board_clock_program.tcl
+?? tcl/board_jtag_identify.tcl
+?? tcl/board_pin_audit.tcl
+?? tcl/board_refclks.tcl
+?? tcl/board_refclks_capture.tcl
+?? tcl/board_refclks_program.tcl
+?? tcl/core100g_test_stream_ooc.tcl
+?? tcl/linux_migration.tcl
+?? tcl/m4_beam_l1.tcl
+?? tcl/m4_cmac_beam.tcl
+?? tcl/m4_cmac_stokes.tcl
+?? tcl/m4_microtile.tcl
+?? tcl/m4_pipeline_reader.tcl
+?? tcl/m4_pipeline_tile.tcl
+?? tcl/m4_products.tcl
+?? tcl/m4_science_faults.tcl
+?? tcl/m4_tile_stream.tcl
+?? tcl/si5338_config_sequence.tcl
+```
+
+---
+
+## 最新交接（2026-12-09 22:55，Core 1 RS-FEC + Core 2 满速 IPv4/UDP 通用底座 AF000006 实板 60 秒 PASS）
+
+- **执行环境约定（用户明确重申）**：所有编译、仿真、综合、布局布线、脚本与上板测试仅在 **Ubuntu 81（10.204.14.125）** 上执行；Mac 仅作为桥梁与 FUSE 挂载端，不在 Mac 或 81 上擅自安装虚拟机或额外软件（确需安装任何依赖前必须征得用户同意并做好来源追踪记录）。
+- **本阶段完成项**：
+  1. **Core 2 可复用 322.266 MHz × 512 bit IPv4/UDP 数据面（SIM PASS）**：
+     - 新增 rtl/af_core100g_udp_rx.sv、rtl/af_core100g_rx_fifo.sv、rtl/af_core100g_udp_tx.sv、rtl/af_core100g_udp_bench.sv、sim/tb_af_core100g_udp_datapath.sv。
+     - 冻结仿真：cx-core2-udp-sim-20261209-09（ALL_CORE2_UDP_DATAPATH_SIM_PASS，覆盖 MTU 9000、9 档边界长度、5 类错误注入及 FIFO 溢出回滚）。
+  2. **Core 1（RS-FEC 运行时可切换）+ Core 2 板级顶层（ROUTED PASS）**：
+     - 新增 rtl/af_board_core100g_base.sv、constraints/af_board_core100g_base.xdc、tcl/board_core100g_base_build.tcl、tcl/board_core100g_base_test.tcl、scripts/run-board-core100g-base.sh、scripts/collect-board-core100g-base.py。
+     - 冻结构建：cx-core100g-base-20261209-07（USR_ACCESS=0xAF000006、UNUSEDPIN=Pullnone、0 黑盒、0 严重 DRC、WNS +0.064 ns / WHS +0.012 ns / WPWS +0.003 ns、资源 7,248 LUT [3.34%] / 16,202 FF [3.73%] / 8.5 BRAM [1.77%] / 0 URAM / 0 DSP）。
+  3. **FNIC-KU5P 实板 60 秒连续满速验证（BOARD PASS）**：
+     - 冻结运行：cx-core100g-base-board-20261209-05，机器证据 reports/board-core100g-base-20261209.json（状态 BOARD_CORE2_UDP_60S_PMA_PASS），详细记录见 docs/core100g-base-datapath.zh-CN.md。
+     - 保持板载 Si5338 第 4 组 RAM（未写 Flash/NVM），近端 PMA 下 RS-FEC ON 连续 60.000 s MTU 9000 实测完成 82,218,812 帧 / 737.67 GB 有效 UDP 净荷（98.356 Gb/s 净荷、99.079 Gb/s 线速，0 丢包、0 错、0 坏 FCS、0 未纠码字）；MTU 1500 实测 90.752 Gb/s；64 B 最小帧达 99.2064 Mpps。
+  4. **单测回归**：node --test "tests/*.test.mjs" 在 Ubuntu 81 上 28/28 PASS；已清理 macFUSE ._* 残留文件；未执行 git commit / git push。
+- **当前板卡与外部网卡状态**：
+  - FPGA SRAM 当前运行 AF000006，处于 Normal 外部模式（RS-FEC ON）。
+  - 用户已将 ConnectX-5 ens9f0np0（17:00.0，MAC 10:70:fd:1e:2a:be）连至 KU5P 靠上的 QSFP 笼子。板端 Normal 采样显示 rxusr=32226591（与本地 txusr=32226538 存在 +1.6 ppm 频偏），表明 QSFP0 CDR 已捕获对端信号；当前未对齐原因为 Ubuntu 81 侧 ens9f0np0 仍处于 Auto-negotiation: on。
+- **下一步（交接起点）**：
+  1. 请用户在 Ubuntu 81 上以 sudo 关闭 ens9f0np0 自协商、强制 100000Mb/s + RS-FEC + MTU 9000 并配置同网段测试 IP（如 10.100.0.1/24），不触碰管理网口 eno2np1。
+  2. 验证 ConnectX-5 ens9f0np0 <-> KU5P QSFP0 外部实链路 aligned=1 / rsfec_align=1 / Link detected: yes，随后使用 AF000006 内置 Echo 模式（vio_cmd[11]=1）与 Bench 模式完成主机 <-> FPGA 双向外部 100GbE 实发实收与 60 s 压测。
+
+---
+
+## 最新交接（2026-12-10 00:20，100GbE 外环物理链路与硬件 Echo AF000007 PASS + PCIe Gen3 x8 XDMA AF000008 实板 user_lnk_up=1 PASS）
+
+- **本阶段免 `sudo` 完成项（全部在 Ubuntu 81 上执行）**：
+  1. **外部 100GbE 双向物理链路 + 硬件 UDP Echo 打通（`AF000007`）**：
+     - 定位并修复两项根因：（a）在 `rtl/af_board_core100g_base.sv` 与 `constraints/af_board_core100g_base.xdc` 中补齐 FNIC-KU5P QSFP0 侧边引脚（`qsfp_0_modsell=G10` 驱动 1、`qsfp_0_resetl=G9` 驱动 1、`qsfp_0_lpmode=F9` 驱动 0；观测 `qsfp_0_modprsl=F10`、`qsfp_0_intl=E11`）；（b）在 `tcl/board_core100g_base_build.tcl` 中显式设置 `CONFIG.TX_FLOW_CONTROL 0` 与 `CONFIG.RX_FLOW_CONTROL 0`，消除 CMAC 默认以 105.9 Mpps 发送全局 PAUSE 帧导致 ConnectX-5 暂停发包的问题；（c）Echo 模式下 `u_udp_tx` 目标指向 `ens9f0np0`（`10:70:fd:1e:2a:be` / `10.100.0.1:40001`）。
+     - **ROUTED PASS**：`cx-core100g-base-20261209-09`（`WNS=+0.122 ns`、`TNS=0.000`、`WHS=+0.010 ns`、`WPWS=+0.003 ns`、0 严重 DRC）。
+     - **BOARD PASS**：`cx-core100g-ext-echo-20261209-02` 实板验证 `ens9f0np0` 达成 `Speed: 100000Mb/s`、`Duplex: Full`、`Auto-negotiation: off`、`Link detected: yes`；KU5P VIO `modprsl=0, intl=0, aln=1, rxs=1, lf=0, rf=0, rsf_aln=1, am=0xf, corr=0, uncor=0`；`rx_global_pause delta=0`；10 包 Echo 硬件计数 `tx_packets_phy +10` / `rx_packets_phy +10` / `rx_vport_unicast_packets +10` / `rx_csum_complete +10` / `tx_discards_phy +0` / `rx_crc_errors_phy +0` / `Ip InHdrErrors +0`。
+     - 新增零依赖主机测包脚本 `scripts/host-100gbe-udp-test.py`（用户态单播验收待补 1 条 `sudo ip neigh` 静态 ARP）。
+  2. **PCIe Gen3 x8 XDMA + 64 KB BRAM 硬件冒烟（`AF000008`）**：
+     - 新增 `rtl/af_board_pcie_xdma_smoke.sv`、`constraints/af_board_pcie_xdma_smoke.xdc`、`tcl/board_pcie_xdma_smoke_build.tcl`、`tcl/board_pcie_xdma_smoke_probe.tcl`（`PCIE40E4_X0Y0`，Bank 225+224 `GTY X0Y7..X0Y0` `lane_order=Top`，`AB7/AB6` 100 MHz RefClk，`T19` 专用 `PERSTN0`，1x H2C + 1x C2H 256-bit AXI-MM @ 250 MHz 接 64 KB BRAM，Device ID `0x9038`）。
+     - **ROUTED PASS**：`cx-pcie-xdma-smoke-20261209-03`（`WNS=+0.437 ns`、`TNS=0.000`、`WHS=+0.010 ns`、`WPWS=0.000 ns`、0 严重 DRC、0 黑盒；占 11.04% LUT / 6.67% FF / 13.75% BRAM / 0% URAM / 0% DSP）。
+     - **BOARD PASS（VIO 链路建立）**：`cx-pcie-xdma-smoke-board-20261209-01`（易失 SRAM 烧录，未写 Flash/Si5338 NVM），实测 `USR_ACCESS=0xaf000008`、`user_lnk_up=1`、`axi_aresetn=1`、`pcie_reset_n (PERSTN0)=1`、`axi_aclk=24,999,976 / 100 ms (249.99976 MHz)`。
+  3. **文档与机器证据**：新增 `docs/pcie-xdma-bringup.zh-CN.md`、`reports/board-pcie-xdma-20261209.json`，同步更新 `HANDOFF.zh-CN.md`；未执行 `git commit` / `git push`。
+- **当前板卡 SRAM 状态**：KU5P 易失 SRAM 当前运行 **`AF000007`**（`cx-core100g-base-20261209-09`，严格单播 Echo 模式已通过 400/400 实测，`ens9f0np0` 静态 ARP 与 `ufw` UDP 40001 已配置完成）。
+- **复盘与下一阶段规划**：
+  - 完整复盘与四阶段单口 100GbE 通用底座演进规划已写入 `docs/core100g-base-next-plan.zh-CN.md`（B1 外部持续压测 → B2 通用底座标准应用接口 `af_core100g_app_if` + 动态配置/ARP/序号缺口标记 → B3 100GbE RX + PCIe Gen3 x8 XDMA 双出口合并与热重启枚举 → B4 KIDs 0 与射电插件接入）。
+  - 管理员权限（`sudo`）规则已明确：遇需 `sudo` 时暂停交由用户自行输入密码/执行，不绕过权限、不擅自安装软件。
+- **阶段 B1 完成记录（2026-12-10，外部 100GbE 持续压力实测 BOARD PASS）**：
+  - 新增零依赖 C 压测工具 `scripts/host-100gbe-udp-stress.c`（使用 Ubuntu 81 现有 `gcc 12.4.0` 编译至外部目录 `cx-core100g-ext-stress-20261210-01/udp_stress`，不安装任何新软件）。
+  - 在 `AF000007`（SRAM）与 `ens9f0np0` 间连续跑完 4 档（各 5 s）：MTU 9000（`22.936 Gb/s` TX / `22.646 Gb/s` RX、`0` 坏包）、MTU 1500（`4.392 Gb/s`、`0` 坏包）、64 B 最小帧（`443.9 kpps`、`0` 坏包）、混合包长 `18..8972 B`（`8.158 Gb/s`、`0` 坏包）。
+  - 硬件级证据：ConnectX-5 `tx_packets_phy +9,498,351`、`rx_packets_phy +9,498,176`（`27.18 GB`）、`rx_crc_errors_phy +0`、`tx_discards_phy +0`、`rx_global_pause +0`；KU5P VIO `fifo_peak=141`（单帧峰值、无堆积）、`bad_fcs=0`、`rsfec_corr=0`、`uncor=0`、`udp_err=196`（正确滤除系统非 UDP 杂包）。机器证据：`reports/board-core100g-ext-stress-20261210.json`。
+- **阶段 B2 完成记录（2026-12-10，单口 100GbE 通用底座 Shell `AF000009` SIM + ROUTED + BOARD PASS）**：
+  - RTL 升级：向后兼容扩展 `af_core100g_udp_rx`（输出 `m_meta_src_mac`）、`af_core100g_rx_fifo`（原子携带 96-bit 对端 MAC/IP/端口）、`af_core100g_udp_tx`（支持每包动态对端回填与单拍 IPv4 校验和重算）；新增 `rtl/af_core100g_arp.sv`（极简 ARP 应答）、`rtl/af_core100g_app_mon.sv`（标准化 `af_core100g_app_if` + 16 槽位序号连续性/缺口/乱序监测与 `cfg_epoch` 复位）、`rtl/af_core100g_shell.sv`（完整可复用底座 Shell + ARP/UDP 包原子 TX 仲裁器）、`rtl/af_board_core100g_shell.sv`（`USR_ACCESS=0xAF000009`）、`sim/tb_af_core100g_shell.sv`、`tcl/board_core100g_shell_build.tcl`、`tcl/board_core100g_shell_probe.tcl`、`scripts/host-100gbe-shell-test.py`。
+  - **SIM PASS**：`cx-core100g-shell-sim-20261210-02`（`AF_CORE100G_SHELL_SIM_PASS arp=1 udp_tx=10 peerA=7 peerB=3 gaps=1 ooo=1 ovf=2`）。
+  - **ROUTED PASS**：`cx-core100g-shell-20261210-01`（`WNS=+0.011 ns`、`TNS=0.000`、`WHS=+0.014 ns`、`WPWS=+0.003 ns`、0 严重 DRC、0 黑盒；占 `8,608` LUT `3.97%`、`18,873` FF `4.35%`、`10` BRAM `2.08%`、`0` URAM、`0` DSP）。
+  - **BOARD PASS**：`cx-core100g-shell-board-20261210-01`（易失 SRAM 烧录 `AF000009`，当前驻留 SRAM，处于外部动态 Echo + ARP + RS-FEC 模式 `0x018C00`）。PMA 1 s 回归：MTU 9000 `99.270 Gb/s`（`1,383,050` 帧零错）、MTU 1500 `95.709 Gb/s`（`8,127,440` 帧零错）、64 B 最小帧 **`148.81 Mpps`**（`148,809,552` 帧零错）；外部 ConnectX-5 多源端口（`51001 / 52002 / 40001`）动态 Echo `110/110` 零错（最小 RTT `19.42 µs`），注入的 1 次跳号与 1 次乱序被 KU5P VIO 精确计为 `seq_gap=1, seq_ooo=1`，且 `bfcs=0, corr=0, unc=0`。机器证据：`reports/board-core100g-shell-20261210.json`。
+  - **下一步**：进入**阶段 B3（免 `sudo` 先离线构建 100GbE RX 底座 + PCIe Gen3 x8 XDMA 双出口合并工程，时序收敛后再择机请用户配合一次 `sudo` 热重启完成 `10ee:9038` 枚举与 DMA 贯通）**。
+- **阶段 B3 免 `sudo` 部分完成记录（2026-12-10，100GbE Shell + PCIe Gen3 x8 XDMA Stream 双出口合并工程 `AF000010` SIM + ROUTED + BOARD VIO/100GbE PASS）**：
+  - 新增文件：`rtl/af_core100g_pcie_bridge.sv`（`322.266 MHz × 512b → 250 MHz × 256b` `xpm_fifo_axis` 独立时钟异步桥，32 KB BRAM）、`sim/tb_af_core100g_pcie_bridge.sv`、`rtl/af_board_core100g_pcie.sv`（`USR_ACCESS=0xAF000010`，`CMACE4_X0Y0` + `PCIE40E4_X0Y0` 共存，24-bit VIO 控制双出口切换）、`constraints/af_board_core100g_pcie.xdc`、`tcl/board_core100g_pcie_build.tcl`、`tcl/board_core100g_pcie_probe.tcl`、`reports/board-core100g-pcie-20261210.json`。
+  - **SIM PASS**：`cx-core100g-pcie-sim-20261210-02`（`AF_CORE100G_PCIE_BRIDGE_SIM_PASS pkts=5 beats=332 err=0`）。
+  - **ROUTED PASS**：`cx-core100g-pcie-20261210-03`（`WNS=+0.033 ns`、`TNS=0.000`、`WHS=+0.010 ns`、`WPWS=0.000 ns`、0 严重 DRC、0 黑盒、`CMACE4=1 / PCIE40E4=1 / GTYE4_CHANNEL=12 / IBUFDS_GTE4=2`；占 `29,735` LUT `13.71%`、`44,126` FF `10.17%`、`69` BRAM `14.38%`、`0` URAM、`0` DSP，`UNUSEDPIN=Pullnone`）。
+  - **BOARD PASS（易失 SRAM VIO + 外部 100GbE + 桥接计数）**：`cx-core100g-pcie-board-20261210-01`（`AF000010` 当前驻留 KU5P 易失 SRAM，默认 `0x018C00`）。实测同时锁定三路时钟（`ref=161.133 MHz`、`txu=322.265 MHz`、`axi=250.000 MHz`）与双链路（100GbE `aln=1 / rxs=1 / rsf=1 / am=0xf` + PCIe Gen3 x8 `user_lnk_up=1 / axi_aresetn=1 / perstn=1`）；外接 ConnectX-5 多源端口（`51001 / 52002 / 40001`）动态 Echo `110/110` 零错（最小 RTT `15.58 µs`、`seq_gap=1, seq_ooo=1, bfcs=0, corr=0, unc=0`）；切至 PCIe 出口模式（`0x618C00`）后 `100 × 1472 B` UDP 帧全部无错入栈（`uok=100, br_in=22` 写满 32 KB 异步桥，切回 `0x018C00` 后 `fill` 归零，全程 0 坏 FCS / 0 RS-FEC 错误）。
+  - **主机侧 PCIe Gen3 x8 枚举与端到端 DMA 实测（2026-12-10，BOARD 100% PASS）**：
+    - 用户带电热重启 Ubuntu 81 后保留 KU5P SRAM 中的 `AF000010` 与 Si5338 RAM，主机成功枚举 `0000:b1:00.0`（`10ee:9038`，`8.0 GT/s PCIe × 8`，BAR0 `0xe6600000` 64 KB）。
+    - 经用户审批，在外部目录 `/home/dingjl/apertureforge/build/xdma-driver-20261210/` 克隆并编译 AMD/Xilinx 官方 `Xilinx/dma_ip_drivers`（commit `a918c5196a09f95756af244a607d543d9dce5bfb`，来源记录于 `provenance.json`），加载 `xdma.ko 2025.2.0` 生成 `/dev/xdma0_{h2c,c2h}_0`；新增零依赖 C 测包工具 `scripts/host-pcie-xdma-test.c`。
+    - **PCIe H2C↔C2H 环回（`0x818C00`，`msi=1`）**：64 MB PRNG 逐字节零错（`byte_errors=0`）；2 GB（`512 × 4 MB`）持续环回耗时 `0.5643 s`，实测 **单向 `3.805 GB/s`（`30.443 Gb/s`）/ 双向 `7.611 GB/s`（`60.886 Gb/s`）**。
+    - **端到端 `100GbE (ConnectX-5 ens9f0np0) → KU5P → PCIe XDMA C2H (/dev/xdma0_c2h_0) → 主机内存`（`0x618C00`）**：`1,000 × 1472 B` 与 `2,000 × 8972 B` 共 `3,000` 帧 / `19.42 MB` 逐字节零错（`len_err=0, seq_err=0, pay_err=0`），KU5P VIO 精确核对 `uok=3000, br_in=3000, Δbr_out=3000, br_drop=0, peak=141, bfcs=0, corr=0, unc=0`。同时确认单描述符阻塞 `read()` 受限于单包 ~10–15 µs 系统调用往返，后续高速连续采集应采用 `256 KB–4 MB` 超级帧聚合或异步多描述符 C2H 环。
+    - 机器证据：`reports/board-core100g-pcie-20261210.json`；当前 KU5P SRAM 已恢复 `0x018C00`（100GbE 外部动态 Echo + PCIe Gen3 x8 就绪）。
+- **阶段 B4 完成记录（2026-12-10，纯 KIDs 0 科学闭环 `AF000011` MODEL + SIM + ROUTED + BOARD 100% PASS，免 `sudo`）**：
+  - 按用户确认范围：仅推进 KIDs（射电搁置，吞吐扩展/超级帧聚合延后），制定并与用户对齐 `docs/kids-rfsoc-icd-v1.zh-CN.md`（ICD v1.0：32 B 小端 UDP 输入头 + 时间优先 `{int16 I, int16 Q}` 载荷 + 32 B / 256-bit 事件记录 `magic_ver=0xAF10`）。
+  - 新增文件：`docs/kids-rfsoc-icd-v1.zh-CN.md`、`scripts/kids0_ref_model.py`、`rtl/af_kids_unpack.sv`、`rtl/af_kids_proj.sv`、`rtl/af_kids_fir.sv`、`rtl/af_kids_trig.sv`、`rtl/af_kids_core.sv`、`sim/tb_af_kids_core.sv`、`rtl/af_board_core100g_pcie_kids.sv`（`USR_ACCESS=0xAF000011`）、`constraints/af_board_core100g_pcie_kids.xdc`、`tcl/board_core100g_pcie_kids_build.tcl`、`tcl/board_core100g_pcie_kids_probe.tcl`、`scripts/host-kids0-board-test.py`、`reports/board-core100g-kids-20261210.json`。
+  - **MODEL + SIM PASS**：`cx-kids0-sim-20261210-01`（Vivado `xsim`，`AF_KIDS0_CORE_SIM_PASS pkts=5 samples=5120 events=8 gap_resets=2 sat=1 dt_suppr=3 err=0`，`8/8` 事件 256-bit 逐比特一致，且硬件自动 `seq_num` 缺口检测与 `cfg_epoch` 切换复位全部验证通过）。
+  - **ROUTED PASS**：`cx-core100g-kids-20261210-01`（`WNS=+0.026 ns`、`TNS=0.000`、`WHS=+0.012 ns`、`WPWS=0.000 ns`、0 严重 DRC、0 黑盒、`CMACE4=1 / PCIE40E4=1 / GTYE4_CHANNEL=12 / IBUFDS_GTE4=2`；占 `35,145` LUT `16.20%`、`54,932` FF `12.66%`、`73.5` BRAM `15.31%`、`0` URAM、`18` DSP `0.99%`）。
+  - **BOARD PASS（100GbE 实板闭环，免 `sudo` 免重启）**：`cx-core100g-kids-board-20261210-01`（`AF000011` 当前驻留 KU5P 易失 SRAM，`vio_cmd=0x3018C00`）。实测三路时钟（`ref=161.133 MHz, txu=322.265 MHz, axi=250.000 MHz`）与双链路（`aln=1, rxs=1, rsf=1, am=0xf, kids=1, lnk=1, rstn=1`）全锁定；主机 `ens9f0np0` 发送 5 帧 16 通道 ICD v1.0 合成 I/Q（`5 × 4,128 B = 5,120` 样本），KU5P 硬件实时提取 8 条 32 字节事件记录经 100GbE UDP 回传，**`8/8` 逐比特 100% 匹配定点参考模型**（`mismatches=0`），VIO 精确核对 `uok=5, utx=8, br_in=5, br_out=5, br_drop=0, k_pkts=5, k_samp=5120, k_trig=8, k_dt=3, k_sat=1, k_gap=2, k_drop=0, bfcs=0, corr=0, unc=0`。PCIe C2H 出口已连线并在 `ROUTED` 收敛，主机侧 PCIe DMA 实测标记为 `NOT RUN`（待后续需要热重启或扩展通道/在线配参时再测）。
+  - **下一步候选**：（1）动态参数配置通道（AXI-Lite / UDP 控制帧在线下发各通道 `I0, Q0, cos, sin, threshold, FIR coeffs`）；（2）按需扩展到 256–1024 通道（BRAM 状态表 + TDM 流水，仍远低于 KU5P 容量上限）；（3）如需走 PCIe DMA 直接落盘，可热重启后切 `vio_cmd=0x1218C00` 实测 `100GbE -> KIDs 0 -> PCIe C2H`。
+- **阶段 B5 完成记录（2026-12-10，1,024 通道 BRAM KIDs + 在线 UDP 配参 `ICD v1.1`，`AF000012` MODEL + SIM + ROUTED + BOARD 100% PASS，免 `sudo` 免重启）**：
+  - 按用户要求同步推进“在线配参控制面”与“1,024 通道规模扩展”：升级 `docs/kids-rfsoc-icd-v1.zh-CN.md` 至 ICD v1.1（新增 `flags=0xC001` 逐通道 `(ch_id, i0, q0, cos_q15, sin_q15, threshold)` 在线写帧与 `flags=0xC002` 全局 16 抽头 FIR 系数热更新帧，复用同一 100GbE UDP `40001` 端口，不扰动数据流 `seq_num` 跟踪，与 ICD v1.0 100% 向后兼容）。
+  - 升级/新增文件：`docs/kids-rfsoc-icd-v1.zh-CN.md`、`scripts/kids1_1024ch_ref_model.py`、`rtl/af_kids_{unpack,proj,fir,trig,core}.sv`（升级至 `N_CHANS=1024` + 上电/复位自动 1,024 拍状态表清零扫描 + 4 级流水触发器）、`sim/tb_af_kids_1024ch.sv`、`rtl/af_board_core100g_pcie_kids.sv`（`N_CHANS=1024`、`USR_ACCESS=0xAF000012`、VIO `probe_in26[31:16]` 暴露 `kids_cfg_writes`）、`tcl/board_core100g_pcie_kids_build.tcl`、`tcl/board_core100g_pcie_kids_probe.tcl`、`scripts/host-kids1024-board-test.py`、`reports/board-core100g-kids1024-20261210.json`。
+  - **MODEL + SIM PASS**：`cx-kids1-1024ch-sim-20261210-01`（Vivado `xsim`）：
+    - 1,024 通道 + 在线配参仿真：`AF_KIDS1_1024CH_SIM_PASS pkts=60 samples=122880 cfg_writes=11 events=9 gap_resets=1 sat=1 dt_suppr=0 err=0`（`9/9` 256-bit 事件逐比特一致，覆盖 `ch=0, 17, 128, 255, 512[sat], 768, 999, 1023` 与 `ch=513` 运行时经 `0xC001` 降阈值/转角后在 `epoch=2` 触发）。
+    - 16 通道 B4 向后兼容回归：`AF_KIDS0_CORE_SIM_PASS pkts=5 samples=5120 events=8 gap_resets=2 sat=1 dt_suppr=3 err=0`（`8/8` 逐比特一致）。
+  - **ROUTED PASS**：`cx-core100g-kids1024-20261210-02`（`WNS=+0.004 ns`、`TNS=0.000`、`WHS=+0.010 ns`、`WPWS=0.000 ns`、0 严重 DRC、0 黑盒、`CMACE4=1 / PCIE40E4=1 / GTYE4_CHANNEL=12 / IBUFDS_GTE4=2`；全片占 `41,871` LUT `19.30%`（含 `10,174` LUTRAM `10.19%`）、`48,975` FF `11.29%`、`79.5` BRAM `16.56%`、`0` URAM、`18` DSP `0.99%`，`UNUSEDPIN=Pullnone`、`USR_ACCESS=0xAF000012`）。
+  - **BOARD PASS（100GbE 实板闭环，免 `sudo` 免重启）**：`cx-core100g-kids1024-board-20261210-01`（`AF000012` 当前驻留 KU5P 易失 SRAM，`vio_cmd=0x3018C00`）。主机 `ens9f0np0` 发送 3 帧 UDP 控制帧（`0xC001 × 2` + `0xC002 × 1`）与 60 帧 MTU 9000 `8,224 B` 1,024 通道合成 I/Q（共 `493,760 B` / `122,880` 样本），KU5P 实时提取 9 条 32 B 事件经 100GbE UDP 回传，**`9/9` 逐比特 100% 匹配定点参考模型**（`mismatches=0`，耗时 `186.54 ms`），VIO 精确核对 `uok=63, utx=9, br_in=63, br_out=63, br_drop=0, k_pkts=60, k_samp=122880, k_cfg=11, k_trig=9, k_dt=0, k_sat=1, k_gap=1, k_drop=0, bfcs=0, corr=0, unc=0`。PCIe C2H 出口在 `AF000012` 中保留连线，主机侧 PCIe DMA 实测标记为 `NOT RUN`。
+- **阶段 B6 完成记录（2026-12-10，论文级 KU5P KIDs 实验表征 + BRAM/URAM 256–4,096 通道真实布线扩展，免 `sudo` 免重启）**：
+  - 新增/升级文件：`scripts/kids_paper_exp1_physics_hil.py`、`scripts/kids_paper_exp23_stress_latency.py`、`tcl/kids_core_ooc_scale.tcl`、`rtl/af_kids_{proj,fir,trig,core}.sv`（2 级 `DOA_REG` + `USE_URAM` 参数化）、`reports/paper-b6-kids-ku5p-20261210.json`。
+  - **Exp 1（物理级 1,024 通道 MKID HIL 实板，`BOARD PASS`，`AF000012`，`cx-kids-paper-b6-20261210-01`）**：
+    - **Exp 1A（能量分辨力 $R=E/\Delta E$ 与定点量化损失、亚采样定时精度）**：256 光子/SNR 点（含白噪声 `sigma=120` + 1/f TLS 粉红噪声 `sigma=35` + 亚采样随机到达时间），`SNR=12/16/22/30` 检出率 `99.22%/100%/100%/100%`（0 虚警），相比 FP64 最优匹配滤波定点量化损失仅 **`0.102% / 0.097% / 0.053% / 0.019%`**，3 点抛物线亚采样将定时抖动 $\sigma_t$ 从 `0.292` 样本降至 **`0.1862 / 0.1709 / 0.1599 / 0.1565` 样本**（`0.641 µs @ 244.14 kHz/ch`）。
+    - **Exp 1B（在线 `0xC001` 阈值扫描 ROC）**：`SNR=7.5` 下 6 档阈值（`3.5σ–7.0σ`）0 次 FPGA 重烧，纯度全 100%。
+    - **Exp 1C（泊松高计数率死时间/堆积曲线，$\tau_d=131.072\ \mu\text{s}$）**：`1k / 3k / 6k / 12k / 20k cps/px` 实测检出效率 `91.04% / 79.87% / 60.36% / 40.61% / 30.20%`（非瘫痪理论 `88.41% / 71.78% / 55.98% / 38.87% / 27.61%`）。VIO：`k_samp=2,490,368, k_cfg=8,193, k_trig=2,365, k_dt=625, k_drop=0, br_drop=0, bfcs=0, corr=0, unc=0`。
+  - **Exp 2 & 3（在线热配参零毛刺 + 端到端硬件 RTT + 持续压测，`BOARD PASS`，`AF000012`，`cx-kids-paper-b6-20261210-01`）**：
+    - **Exp 2**：连续 1,024 通道流中热切 `0xC001` 阈值与 `0xC002` FIR $\tau: 3.5 \to 2.0$ 并跨越 `cfg_epoch 1 -> 2`，`16/16` 事件零错零毛刺。
+    - **Exp 3A**：200 次硬件往返延迟 **`min=37.93 µs, P50=59.96 µs, P95=77.49 µs, P99=83.60 µs, max=171.37 µs`**。
+    - **Exp 3B**：`2,500` 帧 `8,224 B` 巨帧（`20.56 MB` / `5,120,000` 样本、`548.27 Mbps`、`17.07 MS/s`），`500/500` 事件逐条命中、0 丢包。VIO：`uok=8178, utx=716, k_samp=16,719,872, k_cfg=1063, k_trig=716, k_drop=0, br_drop=0, bfcs=0, corr=0, unc=0`。
+  - **Exp 4（BRAM/URAM 优化与 256–4,096 通道 OOC 真实布线扩展曲线，`SIM + ROUTED PASS`，`cx-kids-scale-b6-20261210-02`）**：
+    - **SIM PASS**：`tb_af_kids_1024ch`（`9/9`, `err=0`）+ `tb_af_kids_core`（`8/8`, `err=0`）双回归逐比特通过。
+    - **ROUTED PASS（Vivado 2025.1, `xcku5p-ffvb676-1-i`, OOC 250 MHz, 0 DRC Error/CW）**：
+      - `256 ch (BRAM)`：`3,072 LUT (1.42%)`, `2,677 FF`, `7 BRAM36 (1.46%)`, `0 URAM`, `18 DSP (0.99%)`, `WNS=+0.382 ns`, `WHS=+0.030 ns`, $F_{\max}=276.4\text{ MHz}$。
+      - `1,024 ch (BRAM)`：`4,718 LUT (2.17%)`, `2,759 FF`, `14 BRAM36 (2.92%)`, `0 URAM`, `18 DSP (0.99%)`, `WNS=+0.530 ns`, `WHS=+0.020 ns`, $F_{\max}=288.2\text{ MHz}$（`u_fir` LUTRAM 降至 0，推断 8 BRAM36）。
+      - `2,048 ch (URAM)`：`7,157 LUT (3.30%)`, `2,854 FF`, `0 BRAM36`, `7 URAM288 (10.94%)`, `18 DSP (0.99%)`, `WNS=+0.534 ns`, `WHS=+0.036 ns`, $F_{\max}=288.5\text{ MHz}$。
+      - `4,096 ch (URAM)`：`11,449 LUT (5.28%)`, `2,921 FF`, `0 BRAM36`, `7 URAM288 (10.94%)`, `18 DSP (0.99%)`, `WNS=+0.413 ns`, `WHS=+0.012 ns`, $F_{\max}=278.8\text{ MHz}$。
+    - 说明：阶段 B6 的 `DOA_REG` + `USE_URAM` RTL 尚未重新打包为全片 Shell 实板位流（`full_shell_bitstream_reintegration = NOT RUN`），当前板卡易失 SRAM 仍驻留稳定验收的阶段 B5 `AF000012`。
+
+- **阶段 B7 完成记录（2026-12-10，4,096 通道 URAM 全片实板 `AF000013` + 在线维纳滤波 + 多能峰能谱 + JTAG SYSMON 功耗，无提权免重启）**：
+  - 新增/升级文件：`rtl/af_board_core100g_pcie_kids.sv`（升级 `N_CHANS=4096, USE_URAM=1, cfg_wr_ch=12'd0`）、`tcl/board_core100g_pcie_kids_build.tcl`（`USR_ACCESS=0xAF000013` + `report_power`）、`tcl/board_sysmon_power_probe.tcl`、`scripts/kids_paper_b7_4096_wiener_spectrum.py`、`reports/paper-b7-kids4096-ku5p-20261210.json`。
+  - **ROUTED PASS（`cx-core100g-kids4096-20261210-01`）**：`WNS=+0.036 ns, TNS=0.000, WHS=+0.008 ns, THS=0.000, WPWS=0.000 ns`、0 严重 DRC、0 黑盒、`CMACE4=1 / PCIE40E4=1 / GTYE4_CHANNEL=12 / IBUFDS_GTE4=2`；全片占 `42,184` LUT `19.44%`、`48,664` FF `11.21%`、`73.5` BRAM `15.31%`、`7` URAM288 `10.94%`、`18` DSP `0.99%`；Vivado 布局布线后全片功耗 `7.149 W`（`1.745 mW/像素`），`u_kids_core`（4,096 ch）仅 `0.341 W`（**`0.083 mW/像素`**）。
+  - **BOARD PASS（`cx-kids-paper-b7-20261210-01`，`AF000013` 当前驻留 KU5P 易失 SRAM，`vio_cmd=0x3018C00`）**：
+    - 三路时钟（`161.133M / 322.265M / 250.000M`）与双链路全锁；JTAG SYSMON 实测空载与负载后结温稳定 `39.30 °C`、`VCCINT=0.847 V`、`VCCBRAM=0.847 V`、`VCCAUX=1.781 V`。
+    - **Exp B7-A（4,096 ch 四条带全阵列闭环）**：`10/10` 事件覆盖全部 4 象限（`ch 0, 513, 1024, 1537, 2048, 2561[sat], 3072, 3585, 4095`）与 `epoch 1 -> 2` 切换，零错。
+    - **Exp B7-B（在线 `0xC002` 最优维纳滤波 vs 朴素指数模板，强 $1/f$ TLS 噪声）**：同一含噪 4,096 ch 数据集，0 次重烧，`R_exp=3.766 -> R_wiener=4.965`（**`+31.84%`** 实板能量分辨力提升）。
+    - **Exp B7-C（三能峰光子能谱直方图，$E_1:E_2:E_3=1:2:3$）**：`768/768 (100%)` 检出、0 虚警、线性度 **`R²=0.999989`**（`R1=4.728, R2=5.237, R3=5.225`）。
+    - VIO 守恒：`uok=968, utx=1290, br_in=968, br_out=968, br_drop=0, k_pkts=824, k_samp=1,687,552, k_cfg=17,679, k_trig=1290, k_dt=0, k_sat=1, k_gap=4, k_drop=0, bfcs=0, corr=0, unc=0`。PCIe C2H 出口在 `AF000013` 中保持连线，主机侧 PCIe DMA 实测标记为 `NOT RUN`。
+- **2026-12-10 T510 R0–R1 (`AF510001`)**: `xczu47dr-ffve1156-2-i` (`localhost:3146/xilinx_tcf/Digilent/210279736335A`) 100GbE CMAC (`CMACE4_X0Y0`, `X0Y4~X0Y7`, `M28/M29 156.25 MHz`) + ICD v1.2 Array TOD generator (`8,032 B`, `79,604 pps`, `5.142 Gbps`) `SIM/ROUTED/BOARD PASS` (`2.21% LUT`, `WNS=+0.028 ns`, `0` RS-FEC uncorr, `100/100` Echo, `0/200` bad I/Q on `enp23s0f1np1`); FNIC-KU5P `AF000013` remains intact on `210279918483A`. Report: `reports/t510-r1-core100g-20261210.json`.
+
+## Stage R2 T510 RFDC Notes (2026-12-10)
+- `AF510002` (`cx-t510-rfdc-r2-20261210-05`) is `ROUTED PASS` (`WNS=+0.217 ns @ 384 MHz`) and `BOARD PASS` on T510 (`Digilent/210279736335A`, volatile SRAM only, KU5P `AF000013` untouched).
+- Pure `xsdb` bring-up (`tcl/t510_r2_bringup.tcl` + `psu_init.tcl`) configures LMK04828 (`245.76 MHz`, `PLL1=1, PLL2=1`) and restarts RFDC tiles (`STATE=15`, `RFCLK=384.001 MHz`) without needing an aarch64 cross-compiler or SD card.
+- Remember RFDC Gen3 ADC DSA register (`0x80014244..0x80014250`) uses inverted code (`0x3B` = DisableRTS + `0 dB`), and ADC Nyquist Zone 2 is DRP `0x154` bit 2 (`0x4`).
+
+## Stage R3 & R4 T510 Array KIDs Readout Notes (2026-12-11)
+- **Stage R3 (`AF510003`, `cx-t510-r3-20261211-03`) — `SIM / ROUTED / BOARD PASS`** (volatile SRAM only on `Digilent/210279736335A`, KU5P `AF000013` untouched):
+  - Fixed all 3 hardware/DSP issues before sign-off: CMAC store-and-forward (zero mid-packet bubbles), `t510_fft128_sdf.sv` bin-order counter propagation (asymmetric 3-tone `xsim` `cx-t510-r3-sim-20261210-05` exact match), and atomic 125-beat async FIFO admission + synchronized reset (`t510_r3_icd_packer.sv` / `t510_r4_icd_mux8.sv`).
+  - `ROUTED PASS`: `WNS = +0.022 ns`, `WHS = +0.010 ns`, `0` DRC Errors/Critical Warnings/Warnings, `t510_r3.bit` generated.
+  - `BOARD PASS` (`reports/t510-r3-pfb-ddc-100g-20261210.json`): `ENG_VERSION = 0xaf510003`, `RFCLK = 384.002 MHz`, `CMAC_STAT = 0x17`, `r3_fifo_drops = 0`; `+404,726` consecutive `8,032 B` ICD v1.2 UDP jumbo frames on `enp23s0f1np1` with `rx_crc_errors_phy` delta = `0`, `seq_gaps = 0`, `hdr_errs = 0`, exact `9,999.97 pps` (`642.56 Mbps`).
+  - 3-tone full-band RF sweep (`1556.0625 / 2304.75 / 3051.9375 MHz`) locked to resonators `0 / 500 / 999` (`+31.22 / +29.20 / +28.25 dB` above off-tone median, raw attenuated SNR `85.09 / 84.82 / 79.63 dBc/Hz`). 1,000-tone full-band comb (`PAPR = 4.89 dB`) achieved `101.23 dBc/Hz` median de-embedded TOD SNR (at `-12 dBFS` ADC RMS; raw attenuated median `61.17 dBc/Hz`).
+- **Stage R4 (`AF510004`, 8 RF channels / 8,000 resonators / `80,000 pps` / `5.17 Gbps`) — `SIM PASS`, `ROUTED` in closure**:
+  - Added `rtl/t510_board_r4_top.sv`, `rtl/t510_rfdc_r4_engine.sv`, `rtl/t510_r4_icd_mux8.sv`, `constraints/t510_r4_8ch_100g.xdc`, `tcl/t510_r4_build.tcl`, `tcl/t510_r4_bringup.tcl`, `scripts/t510_r4_live_verify.py`, `tb/tb_t510_r4_mux8.sv` (`cx-t510-r4-sim-20261210-03` `SIM PASS`).
+  - Supports internal LMK04828 `245.76 MHz` + selectable dual-mode 1 PPS (`REG_CTRL[5]=ext_pps_en`, default `0` internal 10 kHz free-run 1 s tick).
