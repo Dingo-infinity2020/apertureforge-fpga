@@ -69,6 +69,7 @@ module t510_board_r4_top #(
     // -------------------------------------------------------------------------
     // 1. Block Design: PS + 8-ADC RFDC + Stage R4 CSR/DAC/ADC Engine
     // -------------------------------------------------------------------------
+    wire         rf_clk_raw;
     wire         rf_clk;
     wire         rf_rstn;
     wire [127:0] adc_tdata [0:7];
@@ -129,6 +130,7 @@ module t510_board_r4_top #(
         .vout10_0_v_p        (vout10_0_v_p),
         .vout20_0_v_n        (vout20_0_v_n),
         .vout20_0_v_p        (vout20_0_v_p),
+        .rf_clk_raw          (rf_clk_raw),
         .rf_clk_out          (rf_clk),
         .rf_rstn_out         (rf_rstn),
         .adc0_tdata_out      (adc_tdata[0]),
@@ -172,6 +174,18 @@ module t510_board_r4_top #(
     // -------------------------------------------------------------------------
     wire dsp_rst_rf = (!rf_rstn) || r3_dsp_rst_rf;
 
+    // Synchronize r4_ch_mask_axi into rf_clk for per-channel BUFGCE soft-start (0x00 = all gated OFF)
+    (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg [7:0] ch_mask_rf_m1 = 8'h00, ch_mask_rf = 8'h00;
+    always @(posedge rf_clk) begin
+        if (!rf_rstn) begin
+            ch_mask_rf_m1 <= 8'h00;
+            ch_mask_rf    <= 8'h00;
+        end else begin
+            ch_mask_rf_m1 <= r4_ch_mask_axi;
+            ch_mask_rf    <= ch_mask_rf_m1;
+        end
+    end
+
     wire [7:0]       tod_tvalid_all;
     wire [7:0]       tod_tlast_all;
     wire [8*512-1:0] tod_tdata_all;
@@ -179,25 +193,76 @@ module t510_board_r4_top #(
     genvar ch;
     generate
         for (ch = 0; ch < 8; ch = ch + 1) begin : g_rf_ch
-            // Per-channel local pipeline registers to eliminate die-wide fanout
-            (* max_fanout = 32 *) reg dsp_rst_ch = 1'b1;
-            reg [127:0] adc_tdata_ch  = 128'd0;
-            reg         adc_tvalid_ch = 1'b0;
-            reg         cfg_we_ch     = 1'b0;
-            reg [2:0]   cfg_lane_ch   = 3'd0;
-            reg [6:0]   cfg_slot_ch   = 7'd0;
-            reg [9:0]   cfg_bin_ch    = 10'd0;
-            reg [23:0]  cfg_step_ch   = 24'd0;
+            // Per-channel BUFGCE clock gate (parallel to bufg_rf, zero cascade skew, 0 W when disabled)
+            reg        ch_ce_q    = 1'b0;
+            reg [3:0]  ch_rst_cnt = 4'd0;
+            reg [2:0]  ch_off_cnt = 3'd0;
+            reg        ch_run_q   = 1'b0;
+            wire       rf_clk_ch;
 
             always @(posedge rf_clk) begin
-                dsp_rst_ch    <= dsp_rst_rf;
-                adc_tdata_ch  <= adc_tdata[ch];
-                adc_tvalid_ch <= adc_tvalid[ch];
-                cfg_we_ch     <= cfg_we_rf && ((cfg_ch_sel_rf == 4'hF) || (cfg_ch_sel_rf == ch[3:0]));
-                cfg_lane_ch   <= cfg_lane_rf;
-                cfg_slot_ch   <= cfg_slot_rf;
-                cfg_bin_ch    <= cfg_bin_rf;
-                cfg_step_ch   <= cfg_step_rf;
+                if (dsp_rst_rf) begin
+                    ch_ce_q    <= 1'b0;
+                    ch_rst_cnt <= 4'd0;
+                    ch_off_cnt <= 3'd0;
+                    ch_run_q   <= 1'b0;
+                end else if (ch_mask_rf[ch]) begin
+                    ch_ce_q    <= 1'b1;
+                    ch_off_cnt <= 3'd0;
+                    if (ch_rst_cnt != 4'hF) begin
+                        ch_rst_cnt <= ch_rst_cnt + 4'd1;
+                        ch_run_q   <= 1'b0;
+                    end else begin
+                        ch_run_q   <= 1'b1;
+                    end
+                end else begin
+                    ch_rst_cnt <= 4'd0;
+                    ch_run_q   <= 1'b0;
+                    if (ch_ce_q) begin
+                        if (ch_off_cnt != 3'h7)
+                            ch_off_cnt <= ch_off_cnt + 3'd1;
+                        else
+                            ch_ce_q <= 1'b0;
+                    end
+                end
+            end
+
+            BUFGCE #(.CE_TYPE("SYNC")) u_bufgce_ch (
+                .I  (rf_clk_raw),
+                .CE (ch_ce_q),
+                .O  (rf_clk_ch)
+            );
+
+            // 2-stage per-channel relay registers to break die-wide ctrl/reset/cfg flight time
+            reg         dsp_rst_s1    = 1'b1;
+            (* max_fanout = 32 *) reg dsp_rst_ch = 1'b1;
+            reg [127:0] adc_tdata_s1  = 128'd0, adc_tdata_ch  = 128'd0;
+            reg         adc_tvalid_s1 = 1'b0,   adc_tvalid_ch = 1'b0;
+            reg         cfg_we_s1     = 1'b0, cfg_we_ch     = 1'b0;
+            reg [2:0]   cfg_lane_s1   = 3'd0, cfg_lane_ch   = 3'd0;
+            reg [6:0]   cfg_slot_s1   = 7'd0, cfg_slot_ch   = 7'd0;
+            reg [9:0]   cfg_bin_s1    = 10'd0, cfg_bin_ch    = 10'd0;
+            reg [23:0]  cfg_step_s1   = 24'd0, cfg_step_ch  = 24'd0;
+
+            always @(posedge rf_clk) begin
+                dsp_rst_s1    <= dsp_rst_rf || (!ch_run_q);
+                adc_tdata_s1  <= adc_tdata[ch];
+                adc_tvalid_s1 <= adc_tvalid[ch];
+                cfg_we_s1     <= cfg_we_rf && ((cfg_ch_sel_rf == 4'hF) || (cfg_ch_sel_rf == ch[3:0]));
+                cfg_lane_s1   <= cfg_lane_rf;
+                cfg_slot_s1   <= cfg_slot_rf;
+                cfg_bin_s1    <= cfg_bin_rf;
+                cfg_step_s1   <= cfg_step_rf;
+            end
+            always @(posedge rf_clk_ch) begin
+                dsp_rst_ch    <= dsp_rst_s1;
+                adc_tdata_ch  <= adc_tdata_s1;
+                adc_tvalid_ch <= adc_tvalid_s1;
+                cfg_we_ch     <= cfg_we_s1;
+                cfg_lane_ch   <= cfg_lane_s1;
+                cfg_slot_ch   <= cfg_slot_s1;
+                cfg_bin_ch    <= cfg_bin_s1;
+                cfg_step_ch   <= cfg_step_s1;
             end
 
             wire               pfb_vld, pfb_fs, pfb_par;
@@ -205,7 +270,7 @@ module t510_board_r4_top #(
             wire signed [15:0] pfb_zr [0:7], pfb_zi [0:7];
 
             t510_pfb2048_2x_fir #(.ROM_DIR(ROM_DIR)) u_pfb (
-                .clk            (rf_clk),
+                .clk            (rf_clk_ch),
                 .rst            (dsp_rst_ch),
                 .s_adc_tdata    (adc_tdata_ch),
                 .s_adc_tvalid   (adc_tvalid_ch),
@@ -222,7 +287,7 @@ module t510_board_r4_top #(
             wire signed [17:0] fft_yr [0:7], fft_yi [0:7];
 
             t510_fft1024_r2c #(.ROM_DIR(ROM_DIR)) u_fft (
-                .clk            (rf_clk),
+                .clk            (rf_clk_ch),
                 .rst            (dsp_rst_ch),
                 .s_valid        (pfb_vld),
                 .s_frame_start  (pfb_fs),
@@ -241,7 +306,7 @@ module t510_board_r4_top #(
             wire         tod_tvalid_c, tod_tlast_c;
 
             t510_ddc1000_tdm #(.ROM_DIR(ROM_DIR)) u_ddc (
-                .clk          (rf_clk),
+                .clk          (rf_clk_ch),
                 .rst          (dsp_rst_ch),
                 .s_pfb_valid  (fft_vld),
                 .s_pfb_last   (fft_last),
@@ -259,7 +324,7 @@ module t510_board_r4_top #(
             );
 
             assign tod_tdata_all[ch*512 +: 512] = tod_tdata_c;
-            assign tod_tvalid_all[ch]           = tod_tvalid_c;
+            assign tod_tvalid_all[ch]           = ch_run_q && tod_tvalid_c;
             assign tod_tlast_all[ch]            = tod_tlast_c;
         end
     endgenerate

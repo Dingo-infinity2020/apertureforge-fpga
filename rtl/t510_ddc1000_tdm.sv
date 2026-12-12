@@ -111,11 +111,11 @@ module t510_ddc1000_tdm #(
     end
 
     // Shared pipeline control stages
-    reg        d1_vld, d2_vld, d2b_vld, d3_vld, d4_vld, d5_vld;
+    reg        d1_vld, d2_vld, d2a_vld, d2b_vld, d3_vld, d4_vld, d5_vld, d6_vld, d6_last;
     reg        d1_pp;
-    reg [6:0]  d1_slot, d2_slot, d2b_slot, d3_slot, d4_slot, d5_slot;
-    reg [8:0]  d1_dec,  d2_dec,  d2b_dec,  d3_dec,  d4_dec,  d5_dec;
-    reg signed [15:0] d1_win, d2_win, d2b_win, d3_win, d4_win;
+    reg [6:0]  d1_slot, d2_slot, d2a_slot, d2b_slot, d3_slot, d4_slot, d5_slot;
+    reg [8:0]  d1_dec,  d2_dec,  d2a_dec,  d2b_dec,  d3_dec,  d4_dec,  d5_dec;
+    reg signed [15:0] d1_win, d2_win, d2a_win, d2b_win, d3_win, d4_win;
 
     always_ff @(posedge clk) begin
         d1_vld  <= rst ? 1'b0 : tdm_act;
@@ -129,10 +129,15 @@ module t510_ddc1000_tdm #(
         d2_dec  <= d1_dec;
         d2_win  <= d1_win;
 
-        d2b_vld  <= rst ? 1'b0 : d2_vld;
-        d2b_slot <= d2_slot;
-        d2b_dec  <= d2_dec;
-        d2b_win  <= d2_win;
+        d2a_vld  <= rst ? 1'b0 : d2_vld;
+        d2a_slot <= d2_slot;
+        d2a_dec  <= d2_dec;
+        d2a_win  <= d2_win;
+
+        d2b_vld  <= rst ? 1'b0 : d2a_vld;
+        d2b_slot <= d2a_slot;
+        d2b_dec  <= d2a_dec;
+        d2b_win  <= d2a_win;
 
         d3_vld  <= rst ? 1'b0 : d2b_vld;
         d3_slot <= d2b_slot;
@@ -148,8 +153,11 @@ module t510_ddc1000_tdm #(
         d5_slot <= d4_slot;
         d5_dec  <= d4_dec;
 
-        m_tod_tvalid <= (!rst) && d5_vld && (d5_dec == 9'd299);
-        m_tod_tlast  <= (!rst) && d5_vld && (d5_dec == 9'd299) && (d5_slot == 7'd124);
+        d6_vld  <= (!rst) && d5_vld && (d5_dec == 9'd299);
+        d6_last <= (!rst) && d5_vld && (d5_dec == 9'd299) && (d5_slot == 7'd124);
+
+        m_tod_tvalid <= rst ? 1'b0 : d6_vld;
+        m_tod_tlast  <= rst ? 1'b0 : d6_last;
     end
 
     // Mux per-lane config words
@@ -186,36 +194,44 @@ module t510_ddc1000_tdm #(
                 end
             end
 
-            // Stage 1: Fetch bin_idx & advance NCO phase
+            // Stage 1: Synchronous read of phase_mem & cfg (breaks LUTRAM->CARRY8->LUTRAM path)
+            // Safe because tdm_slot increments 0..124 sequentially, so d1_slot != tdm_slot always.
             reg [9:0]  d1_bin;
-            reg [9:0]  d1_ph_idx;
+            reg [23:0] d1_cur_ph;
+            reg [23:0] d1_step;
             always_ff @(posedge clk) begin
                 if (!rst && tdm_act) begin
-                    logic [23:0] cur_ph;
-                    cur_ph = phase_mem[tdm_slot];
                     d1_bin    <= cf_word[li][33:24];
-                    d1_ph_idx <= cur_ph[23:14];
-                    phase_mem[tdm_slot] <= cur_ph + cf_word[li][23:0];
+                    d1_cur_ph <= phase_mem[tdm_slot];
+                    d1_step   <= cf_word[li][23:0];
+                end
+                if (!rst && d1_vld) begin
+                    phase_mem[d1_slot] <= d1_cur_ph + d1_step;
                 end
             end
 
-            // Stage 2: Read 288b PFB word & NCO LUT, select target bin[2:0]
-            reg [287:0] pfb_rd_word;
-            reg [2:0]   d2_bsel;
-            reg [31:0]  d2_sc;
+            // Stage 2 + 2a: Read 288b PFB word & NCO LUT with native BRAM DOA_REG=1
+            reg [287:0] pfb_rd_word, pfb_rd_word_r2;
+            reg [2:0]   d2_bsel, d2a_bsel;
+            reg [31:0]  d2_sc, d2a_sc;
             always_ff @(posedge clk) begin
                 if (!rst && s_pfb_valid)
                     pfb_mem[{pfb_wr_pp, s_pfb_q}] <= pfb_wr_word;
-                pfb_rd_word <= pfb_mem[{d1_pp, d1_bin[9:3]}];
-                d2_bsel     <= d1_bin[2:0];
-                d2_sc       <= nco_lut[d1_ph_idx];
+                if (!rst && d1_vld) begin
+                    pfb_rd_word <= pfb_mem[{d1_pp, d1_bin[9:3]}];
+                    d2_bsel     <= d1_bin[2:0];
+                    d2_sc       <= nco_lut[d1_cur_ph[23:14]];
+                end
+                pfb_rd_word_r2 <= pfb_rd_word;
+                d2a_bsel       <= d2_bsel;
+                d2a_sc         <= d2_sc;
             end
 
-            wire [35:0]       d2_bin_iq = pfb_rd_word[d2_bsel*36 +: 36];
+            wire [35:0]       d2_bin_iq = pfb_rd_word_r2[d2a_bsel*36 +: 36];
             wire signed [17:0] d2_yr    = $signed(d2_bin_iq[17:0]);
             wire signed [17:0] d2_yi    = $signed(d2_bin_iq[35:18]);
-            wire signed [15:0] d2_cos   = $signed(d2_sc[15:0]);
-            wire signed [15:0] d2_sin   = $signed(d2_sc[31:16]);
+            wire signed [15:0] d2_cos   = $signed(d2a_sc[15:0]);
+            wire signed [15:0] d2_sin   = $signed(d2a_sc[31:16]);
 
             // Stage 2b: Pipeline register after 8:1 bin mux & NCO LUT (breaks BRAM->DSP path)
             reg signed [17:0] d2b_yr, d2b_yi;
@@ -259,7 +275,8 @@ module t510_ddc1000_tdm #(
                 d5_prev_q <= (d4_dec == 9'd0) ? 48'sd0 : prev_q;
             end
 
-            // Stage 6: Accumulate & output beat
+            // Stage 6 + 6b: Accumulate (DSP PREG) & registered TOD output beat
+            reg [31:0] tod_i_r, tod_q_r;
             always_ff @(posedge clk) begin
                 if (!rst && d5_vld) begin
                     logic signed [47:0] ni, nq;
@@ -267,9 +284,11 @@ module t510_ddc1000_tdm #(
                     nq = d5_prev_q + {{10{wprod_q[37]}}, wprod_q};
                     acc_i_mem[d5_slot] <= ni;
                     acc_q_mem[d5_slot] <= nq;
-                    m_tod_tdata[li*64 +: 32]      <= ni[43:12];
-                    m_tod_tdata[li*64 + 32 +: 32] <= nq[43:12];
+                    tod_i_r <= ni[43:12];
+                    tod_q_r <= nq[43:12];
                 end
+                m_tod_tdata[li*64 +: 32]      <= tod_i_r;
+                m_tod_tdata[li*64 + 32 +: 32] <= tod_q_r;
             end
         end
     endgenerate

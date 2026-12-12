@@ -125,7 +125,7 @@ module t510_rfdc_r4_engine #(
 
     assign r3_tx_en_out     = reg_ctrl[3];
     assign r3_cfg_epoch_out = (reg_ctrl[31:16] == 16'd0) ? 16'd1 : reg_ctrl[31:16];
-    assign r4_ch_mask_out      = (reg_ctrl[15:8] == 8'h00) ? 8'hFF : reg_ctrl[15:8];
+    assign r4_ch_mask_out      = reg_ctrl[15:8];
     assign r4_ext_pps_en_out   = reg_ctrl[5];
     assign r4_ext_clk_lock_out = reg_ctrl[6];
 
@@ -202,10 +202,20 @@ module t510_rfdc_r4_engine #(
     reg        cap_busy_rf = 1'b0;
     reg        cap_done_rf = 1'b0;
     reg [12:0] adc_wr_addr = 13'd0;
+    reg [127:0] adc0_d_s1  = 128'd0;
+    reg [127:0] adc1_d_s1  = 128'd0;
     reg [127:0] adc0_d_r   = 128'd0;
     reg [127:0] adc1_d_r   = 128'd0;
     reg         adc_we_r   = 1'b0;
     reg [12:0]  adc_wa_r   = 13'd0;
+
+    // Free-running 2-stage capture register (no rf_rstn CE fanout; lets placer hug RFDC Tile)
+    always @(posedge rf_clk) begin
+        adc0_d_s1 <= s_adc0_tdata;
+        adc1_d_s1 <= s_adc1_tdata;
+        adc0_d_r  <= adc0_d_s1;
+        adc1_d_r  <= adc1_d_s1;
+    end
 
     always @(posedge rf_clk) begin
         if (!rf_rstn) begin
@@ -215,8 +225,6 @@ module t510_rfdc_r4_engine #(
             adc_we_r    <= 1'b0;
             adc_wa_r    <= 13'd0;
         end else begin
-            adc0_d_r <= s_adc0_tdata;
-            adc1_d_r <= s_adc1_tdata;
             adc_we_r <= 1'b0;
             if (cap_start_rf) begin
                 cap_busy_rf <= 1'b1;

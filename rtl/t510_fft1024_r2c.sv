@@ -22,7 +22,8 @@ module t510_fft1024_r2c #(
     output reg  signed [17:0]   m_y_re [0:7],
     output reg  signed [17:0]   m_y_im [0:7]
 );
-    localparam signed [15:0] INV_SQRT2 = 16'sd23170; // round(32768 / sqrt(2))
+    localparam signed [15:0] INV_SQRT2 = 16'sd23170;
+    localparam signed [15:0] NEG_INV_SQRT2 = -INV_SQRT2; // round(32768 / sqrt(2))
 
     // =========================================================================
     // 1. Pipelined 8-point Radix-8 DIF DFT (4 pipeline stages, /8 total scale)
@@ -67,7 +68,7 @@ module t510_fft1024_r2c #(
         p_b1i  <= (b_im[1] - b_re[1]) * INV_SQRT2;
         // b3 * (-1-j)/sqrt2: re = (bi-br)/sqrt2, im = (-br-bi)/sqrt2
         p_b3r  <= (b_im[3] - b_re[3]) * INV_SQRT2;
-        p_b3i  <= (-b_re[3] - b_im[3]) * INV_SQRT2;
+        p_b3i  <= (b_re[3] + b_im[3]) * NEG_INV_SQRT2;
     end
 
     // Stage R3: Second 4-pt butterfly layer
@@ -222,18 +223,20 @@ module t510_fft1024_r2c #(
         for (zg = 0; zg < 8; zg = zg + 1) begin : g_zmem
             (* ram_style = "block" *) reg [35:0] mem_a [0:255];
             (* ram_style = "block" *) reg [35:0] mem_b [0:255];
-            reg [35:0] qa_r, qb_r;
+            reg [35:0] qa_r, qb_r, qa_r2, qb_r2;
             wire [6:0] rd_q_b = (zg == 0) ? q_conj_r0 : q_conj_rn;
             always_ff @(posedge clk) begin
                 if (f128_vld[0]) begin
                     mem_a[{z_wr_pp, f128_q[0]}] <= {f128_im[zg], f128_re[zg]};
                     mem_b[{z_wr_pp, f128_q[0]}] <= {f128_im[zg], f128_re[zg]};
                 end
-                qa_r <= mem_a[{u_rd_pp, u_rd_q}];
-                qb_r <= mem_b[{u_rd_pp, rd_q_b}];
+                qa_r  <= mem_a[{u_rd_pp, u_rd_q}];
+                qb_r  <= mem_b[{u_rd_pp, rd_q_b}];
+                qa_r2 <= qa_r; // Enables native BRAM18E2 DOA_REG=1
+                qb_r2 <= qb_r;
             end
-            assign zk_raw[zg] = qa_r;
-            assign zb_out[zg] = qb_r;
+            assign zk_raw[zg] = qa_r2;
+            assign zb_out[zg] = qb_r2;
         end
     endgenerate
     assign zc_raw[0] = zb_out[0];
@@ -245,9 +248,9 @@ module t510_fft1024_r2c #(
     assign zc_raw[6] = zb_out[2];
     assign zc_raw[7] = zb_out[1];
 
-    reg [255:0] tw2k_word;
-    reg        u1_vld, u1_par;
-    reg [6:0]  u1_q;
+    reg [255:0] tw2k_word, tw2k_word_r2;
+    reg        u1_vld, u1_par, u1a_vld, u1a_par;
+    reg [6:0]  u1_q, u1a_q;
 
     always_ff @(posedge clk) begin
         if (rst) begin
@@ -258,6 +261,7 @@ module t510_fft1024_r2c #(
             u_rd_par <= 1'b0;
             u_rd_q   <= 7'd0;
             u1_vld   <= 1'b0;
+            u1a_vld  <= 1'b0;
         end else begin
             if (u_rd_act) begin
                 if (u_rd_q == 7'd127)
@@ -273,10 +277,14 @@ module t510_fft1024_r2c #(
                 z_wr_pp  <= ~z_wr_pp;
                 z_wr_par <= ~z_wr_par;
             end
-            u1_vld    <= u_rd_act;
-            u1_par    <= u_rd_par;
-            u1_q      <= u_rd_q;
-            tw2k_word <= tw2048_rom[u_rd_q];
+            u1_vld       <= u_rd_act;
+            u1_par       <= u_rd_par;
+            u1_q         <= u_rd_q;
+            tw2k_word    <= tw2048_rom[u_rd_q];
+            u1a_vld      <= u1_vld;
+            u1a_par      <= u1_par;
+            u1a_q        <= u1_q;
+            tw2k_word_r2 <= tw2k_word;
         end
     end
 
@@ -287,10 +295,10 @@ module t510_fft1024_r2c #(
     reg [255:0]        u1b_tw2k;
 
     always_ff @(posedge clk) begin
-        u1b_vld  <= rst ? 1'b0 : u1_vld;
-        u1b_par  <= u1_par;
-        u1b_q    <= u1_q;
-        u1b_tw2k <= tw2k_word;
+        u1b_vld  <= rst ? 1'b0 : u1a_vld;
+        u1b_par  <= u1a_par;
+        u1b_q    <= u1a_q;
+        u1b_tw2k <= tw2k_word_r2;
         for (int i = 0; i < 8; i = i + 1) begin
             logic signed [17:0] zkr, zki, zcr, zci;
             logic signed [18:0] er, ei, or_, oi_;

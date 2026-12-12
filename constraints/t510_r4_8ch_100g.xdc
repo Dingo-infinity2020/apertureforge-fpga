@@ -46,14 +46,22 @@ set rsrc_all [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[[0-7]\]\.rd_gray_reg\
 set rdst_all [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[[0-7]\]\.rd_gray_s1_reg\[[0-9]+\]}]
 set_max_delay -datapath_only 2.500 -from $rsrc_all -to $rdst_all
 
-foreach c {0 1 2 3 4 5 6 7} {
-    set ws [get_cells -hier -filter "NAME =~ *u_mux8/g_ch_fifo[$c].wr_gray_reg*"]
-    set wd [get_cells -hier -filter "NAME =~ *u_mux8/g_ch_fifo[$c].wr_gray_s1_reg*"]
-    if {[llength $ws] > 0 && [llength $wd] > 0} { set_bus_skew 2.500 -from $ws -to $wd }
-    set rs [get_cells -hier -filter "NAME =~ *u_mux8/g_ch_fifo[$c].rd_gray_reg*"]
-    set rd [get_cells -hier -filter "NAME =~ *u_mux8/g_ch_fifo[$c].rd_gray_s1_reg*"]
-    if {[llength $rs] > 0 && [llength $rd] > 0} { set_bus_skew 2.500 -from $rs -to $rd }
-}
+set_bus_skew 2.500 -from [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[0\]\.wr_gray_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[0\]\.wr_gray_s1_reg\[[0-9]+\]}]
+set_bus_skew 2.500 -from [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[0\]\.rd_gray_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[0\]\.rd_gray_s1_reg\[[0-9]+\]}]
+set_bus_skew 2.500 -from [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[1\]\.wr_gray_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[1\]\.wr_gray_s1_reg\[[0-9]+\]}]
+set_bus_skew 2.500 -from [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[1\]\.rd_gray_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[1\]\.rd_gray_s1_reg\[[0-9]+\]}]
+set_bus_skew 2.500 -from [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[2\]\.wr_gray_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[2\]\.wr_gray_s1_reg\[[0-9]+\]}]
+set_bus_skew 2.500 -from [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[2\]\.rd_gray_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[2\]\.rd_gray_s1_reg\[[0-9]+\]}]
+set_bus_skew 2.500 -from [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[3\]\.wr_gray_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[3\]\.wr_gray_s1_reg\[[0-9]+\]}]
+set_bus_skew 2.500 -from [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[3\]\.rd_gray_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[3\]\.rd_gray_s1_reg\[[0-9]+\]}]
+set_bus_skew 2.500 -from [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[4\]\.wr_gray_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[4\]\.wr_gray_s1_reg\[[0-9]+\]}]
+set_bus_skew 2.500 -from [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[4\]\.rd_gray_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[4\]\.rd_gray_s1_reg\[[0-9]+\]}]
+set_bus_skew 2.500 -from [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[5\]\.wr_gray_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[5\]\.wr_gray_s1_reg\[[0-9]+\]}]
+set_bus_skew 2.500 -from [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[5\]\.rd_gray_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[5\]\.rd_gray_s1_reg\[[0-9]+\]}]
+set_bus_skew 2.500 -from [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[6\]\.wr_gray_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[6\]\.wr_gray_s1_reg\[[0-9]+\]}]
+set_bus_skew 2.500 -from [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[6\]\.rd_gray_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[6\]\.rd_gray_s1_reg\[[0-9]+\]}]
+set_bus_skew 2.500 -from [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[7\]\.wr_gray_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[7\]\.wr_gray_s1_reg\[[0-9]+\]}]
+set_bus_skew 2.500 -from [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[7\]\.rd_gray_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[7\]\.rd_gray_s1_reg\[[0-9]+\]}]
 
 # Control & Status 2-FF CDC bounds (s_axi_aclk <-> rf_clk / txusrclk2)
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[[0-6]\]}] -to [get_cells -hier -regexp {.*ctrl_m1_reg\[[0-4]\]}]
@@ -68,3 +76,9 @@ set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*cap_(busy|d
 set_false_path -to [get_cells -hier -regexp {.*s_(pkts|drps|csta|cudp|pps)_m1_reg\[[0-9]+\]}]
 
 set_false_path -to [get_cells -hier -regexp {.*(en_rf_m1|rf_rst_m1)_reg}]
+
+# Soft Pblocks for the 8 independent RF DSP channels (keep each channel localized near its ADC/half-die)
+
+# Per-channel BUFGCE soft-start CDC & phase-matched CLOCK_DELAY_GROUP with bufg_rf
+set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*ch_mask_rf_m1_reg\[[0-7]\]}]
+set_property CLOCK_DELAY_GROUP grp_rf_clk [get_nets -of [get_pins -hier -filter {NAME =~ "*bufg_rf*/*BUFG*/O" || NAME =~ "*u_bufgce_ch/O"}]]

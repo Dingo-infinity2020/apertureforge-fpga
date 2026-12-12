@@ -39,44 +39,95 @@ module t510_r2sdf_stage #(
     reg [5:0]          bf_tw_idx;
     reg [6:0] bf_cnt;
 
-    wire signed [W-1:0] old_re = dly_re[dptr];
-    wire signed [W-1:0] old_im = dly_im[dptr];
+    generate
+        if (LOG2_D >= 2) begin : g_sync_dly
+            // Stage 0: Synchronous delay-line read (breaks RAMS64E -> CARRY8 -> RAMS64E path)
+            // Safe because D >= 4 guarantees rd_ptr(t) != wr_ptr(t-1)
+            reg signed [W-1:0] old_re_r, old_im_r;
+            reg signed [W-1:0] in_re_d1, in_im_d1;
+            reg                in_vld_d1;
+            reg [6:0]          in_cnt_d1;
+            reg [PW-1:0]       dptr_d1;
+            reg                phase_d1;
 
-    // Scaling by 1/2 at every stage guarantees zero overflow
-    wire signed [W:0] sum_re  = old_re + in_re;
-    wire signed [W:0] sum_im  = old_im + in_im;
-    wire signed [W:0] diff_re = old_re - in_re;
-    wire signed [W:0] diff_im = old_im - in_im;
+            wire signed [W:0] sum_re  = old_re_r + in_re_d1;
+            wire signed [W:0] sum_im  = old_im_r + in_im_d1;
+            wire signed [W:0] diff_re = old_re_r - in_re_d1;
+            wire signed [W:0] diff_im = old_im_r - in_im_d1;
 
-    always_ff @(posedge clk) begin
-        if (rst) begin
-            bf_vld <= 1'b0;
-        end else if (in_valid) begin
-            if (!phase) begin
-                // Phase 0: store input into delay line, emit delayed difference from previous half
-                dly_re[dptr] <= in_re;
-                dly_im[dptr] <= in_im;
-                bf_re        <= old_re;
-                bf_im        <= old_im;
-                bf_mul       <= 1'b1; // Apply twiddle to difference output!
-                bf_tw_idx    <= (dptr * TW_STEP) & 6'h3F;
-            end else begin
-                // Phase 1: emit sum directly, store difference into delay line
-                dly_re[dptr] <= diff_re[W:1];
-                dly_im[dptr] <= diff_im[W:1];
-                bf_re        <= sum_re[W:1];
-                bf_im        <= sum_im[W:1];
-                bf_mul       <= 1'b0;
-                bf_tw_idx    <= 6'd0;
+            always_ff @(posedge clk) begin
+                old_re_r  <= dly_re[dptr];
+                old_im_r  <= dly_im[dptr];
+                in_re_d1  <= in_re;
+                in_im_d1  <= in_im;
+                in_vld_d1 <= rst ? 1'b0 : in_valid;
+                in_cnt_d1 <= in_cnt;
+                dptr_d1   <= dptr;
+                phase_d1  <= phase;
+
+                if (rst) begin
+                    bf_vld <= 1'b0;
+                end else if (in_vld_d1) begin
+                    if (!phase_d1) begin
+                        dly_re[dptr_d1] <= in_re_d1;
+                        dly_im[dptr_d1] <= in_im_d1;
+                        bf_re           <= old_re_r;
+                        bf_im           <= old_im_r;
+                        bf_mul          <= 1'b1;
+                        bf_tw_idx       <= (dptr_d1 * TW_STEP) & 6'h3F;
+                    end else begin
+                        dly_re[dptr_d1] <= diff_re[W:1];
+                        dly_im[dptr_d1] <= diff_im[W:1];
+                        bf_re           <= sum_re[W:1];
+                        bf_im           <= sum_im[W:1];
+                        bf_mul          <= 1'b0;
+                        bf_tw_idx       <= 6'd0;
+                    end
+                    bf_vld <= 1'b1;
+                    bf_cnt <= in_cnt_d1;
+                end else begin
+                    bf_vld <= 1'b0;
+                end
             end
-            bf_vld <= 1'b1;
-            bf_cnt <= in_cnt;
-        end else begin
-            bf_vld <= 1'b0;
-        end
-    end
+        end else begin : g_comb_dly
+            wire signed [W-1:0] old_re = dly_re[dptr];
+            wire signed [W-1:0] old_im = dly_im[dptr];
 
-    // Twiddle multiply (pipelined 2 cycles) — bypass for final stage (TW_STEP == 0)
+            wire signed [W:0] sum_re  = old_re + in_re;
+            wire signed [W:0] sum_im  = old_im + in_im;
+            wire signed [W:0] diff_re = old_re - in_re;
+            wire signed [W:0] diff_im = old_im - in_im;
+
+            always_ff @(posedge clk) begin
+                if (rst) begin
+                    bf_vld <= 1'b0;
+                end else if (in_valid) begin
+                    if (!phase) begin
+                        dly_re[dptr] <= in_re;
+                        dly_im[dptr] <= in_im;
+                        bf_re        <= old_re;
+                        bf_im        <= old_im;
+                        bf_mul       <= 1'b1;
+                        bf_tw_idx    <= (dptr * TW_STEP) & 6'h3F;
+                    end else begin
+                        dly_re[dptr] <= diff_re[W:1];
+                        dly_im[dptr] <= diff_im[W:1];
+                        bf_re        <= sum_re[W:1];
+                        bf_im        <= sum_im[W:1];
+                        bf_mul       <= 1'b0;
+                        bf_tw_idx    <= 6'd0;
+                    end
+                    bf_vld <= 1'b1;
+                    bf_cnt <= in_cnt;
+                end else begin
+                    bf_vld <= 1'b0;
+                end
+            end
+        end
+    endgenerate
+
+    // Twiddle multiply (pipelined 2 cycles) — zero-DSP for TW_STEP==0 & TW_STEP==32 (W^0=1, W^32=-j),
+    // and native DSP48E2 CE gating (if m1_mul) on all other stages (cuts DSP switching power by 50%)
     generate
         if (TW_STEP == 0) begin : g_no_tw
             always_ff @(posedge clk) begin
@@ -85,8 +136,90 @@ module t510_r2sdf_stage #(
                 out_re    <= bf_re;
                 out_im    <= bf_im;
             end
+        end else if (TW_STEP == 32) begin : g_tw_negj
+            // Exact trivial multiply by W^0=1 or W^32=-j (2-cycle pipeline matched, 0 DSPs!)
+            reg signed [W-1:0] s1_re, s1_im, s2_re, s2_im;
+            reg                s1_vld, s2_vld;
+            reg [6:0]          s1_cnt, s2_cnt;
+            always_ff @(posedge clk) begin
+                s1_vld <= rst ? 1'b0 : bf_vld;
+                s1_cnt <= bf_cnt;
+                if (bf_mul && bf_tw_idx[5]) begin
+                    s1_re <= bf_im;
+                    s1_im <= -bf_re;
+                end else begin
+                    s1_re <= bf_re;
+                    s1_im <= bf_im;
+                end
+                s2_vld <= rst ? 1'b0 : s1_vld;
+                s2_cnt <= s1_cnt;
+                s2_re  <= s1_re;
+                s2_im  <= s1_im;
+
+                out_valid <= rst ? 1'b0 : s2_vld;
+                out_cnt   <= s2_cnt;
+                out_re    <= s2_re;
+                out_im    <= s2_im;
+            end
+        end else if (TW_STEP == 16) begin : g_tw16_2dsp
+            // Exact 2-DSP multiply for W^0=1, W^16=(1-j)/sqrt2, W^32=-j, W^48=(-1-j)/sqrt2
+            localparam signed [15:0] INV_SQRT2 = 16'sd23170;
+            reg signed [W-1:0]  m1_re, m1_im;
+            reg signed [W:0]    m1_sum, m1_diff;
+            reg                 m1_vld, m1_mul;
+            reg [1:0]           m1_quad;
+            reg [6:0]           m1_cnt;
+
+            reg signed [W+16:0] p_sum, p_diff;
+            reg signed [W-1:0]  m2_re, m2_im;
+            reg                 m2_vld, m2_mul;
+            reg [1:0]           m2_quad;
+            reg [6:0]           m2_cnt;
+
+            always_ff @(posedge clk) begin
+                m1_vld  <= rst ? 1'b0 : bf_vld;
+                m1_mul  <= bf_mul;
+                m1_quad <= bf_tw_idx[5:4];
+                m1_cnt  <= bf_cnt;
+                m1_re   <= bf_re;
+                m1_im   <= bf_im;
+                if (bf_vld && bf_mul && bf_tw_idx[4]) begin
+                    m1_sum  <= bf_re + bf_im;
+                    m1_diff <= bf_im - bf_re;
+                end
+
+                m2_vld  <= rst ? 1'b0 : m1_vld;
+                m2_mul  <= m1_mul;
+                m2_quad <= m1_quad;
+                m2_cnt  <= m1_cnt;
+                m2_re   <= m1_re;
+                m2_im   <= m1_im;
+                if (m1_vld && m1_mul && m1_quad[0]) begin
+                    p_sum  <= m1_sum  * INV_SQRT2;
+                    p_diff <= m1_diff * INV_SQRT2;
+                end
+
+                out_valid <= rst ? 1'b0 : m2_vld;
+                out_cnt   <= m2_cnt;
+                if (!m2_mul || m2_quad == 2'd0) begin
+                    out_re <= m2_re;
+                    out_im <= m2_im;
+                end else if (m2_quad == 2'd2) begin
+                    out_re <= m2_im;
+                    out_im <= -m2_re;
+                end else if (m2_quad == 2'd1) begin
+                    // (re + j*im)*(1 - j)/sqrt2 = ((re+im) + j*(im-re))/sqrt2
+                    out_re <= p_sum[W+14:15];
+                    out_im <= p_diff[W+14:15];
+                end else begin
+                    // (re + j*im)*(-1 - j)/sqrt2 = ((im-re) - j*(re+im))/sqrt2
+                    out_re <= p_diff[W+14:15];
+                    out_im <= -p_sum[W+14:15];
+                end
+            end
         end else begin : g_tw
             reg signed [W-1:0]  m1_re, m1_im;
+            reg signed [W-1:0]  m1_tw_re, m1_tw_im;
             reg signed [15:0]   m1_wr, m1_wi;
             reg                 m1_vld, m1_mul;
             reg [6:0] m1_cnt;
@@ -102,18 +235,24 @@ module t510_r2sdf_stage #(
                 m1_cnt <= bf_cnt;
                 m1_re  <= bf_re;
                 m1_im  <= bf_im;
-                m1_wr  <= $signed(tw_rom[bf_tw_idx][15:0]);
-                m1_wi  <= $signed(tw_rom[bf_tw_idx][31:16]);
+                if (bf_vld && bf_mul) begin
+                    m1_tw_re <= bf_re;
+                    m1_tw_im <= bf_im;
+                    m1_wr    <= $signed(tw_rom[bf_tw_idx][15:0]);
+                    m1_wi    <= $signed(tw_rom[bf_tw_idx][31:16]);
+                end
 
                 m2_vld <= rst ? 1'b0 : m1_vld;
                 m2_mul <= m1_mul;
                 m2_cnt <= m1_cnt;
                 m2_re  <= m1_re;
                 m2_im  <= m1_im;
-                p_rr   <= m1_re * m1_wr;
-                p_ii   <= m1_im * m1_wi;
-                p_ri   <= m1_re * m1_wi;
-                p_ir   <= m1_im * m1_wr;
+                if (m1_vld && m1_mul) begin
+                    p_rr <= m1_tw_re * m1_wr;
+                    p_ii <= m1_tw_im * m1_wi;
+                    p_ri <= m1_tw_re * m1_wi;
+                    p_ir <= m1_tw_im * m1_wr;
+                end
 
                 out_valid <= rst ? 1'b0 : m2_vld;
                 out_cnt   <= m2_cnt;

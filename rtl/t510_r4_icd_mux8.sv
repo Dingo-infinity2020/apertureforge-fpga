@@ -110,6 +110,7 @@ module t510_r4_icd_mux8 #(
             reg wr_in_frame   = 1'b0;
             reg wr_drop_frame = 1'b0;
             reg drop_q        = 1'b0;
+            reg wr_has_room   = 1'b0;
             always_ff @(posedge rf_clk) begin
                 if (rf_rst) begin
                     wr_bin        <= '0;
@@ -119,13 +120,15 @@ module t510_r4_icd_mux8 #(
                     wr_in_frame   <= 1'b0;
                     wr_drop_frame <= 1'b0;
                     drop_q        <= 1'b0;
+                    wr_has_room   <= 1'b0;
                 end else begin
-                    rd_gray_s1 <= rd_gray;
-                    rd_gray_s2 <= rd_gray_s1;
-                    drop_q     <= 1'b0;
+                    rd_gray_s1  <= rd_gray;
+                    rd_gray_s2  <= rd_gray_s1;
+                    wr_has_room <= en_rf && (wr_free >= 9'd127);
+                    drop_q      <= 1'b0;
                     if (s_tod_tvalid[ci]) begin
                         if (!wr_in_frame) begin
-                            if (en_rf && (wr_free >= 9'd126)) begin
+                            if (wr_has_room) begin
                                 fifo_mem[wr_bin[AW-1:0]] <= {s_tod_tlast[ci], s_tod_tdata[ci*512 +: 512]};
                                 wr_bin        <= wr_bin + 1'b1;
                                 wr_gray       <= bin2gray(wr_bin + 1'b1);
@@ -183,7 +186,7 @@ module t510_r4_icd_mux8 #(
             reg         frame_rdy_r = 1'b0;
             always_ff @(posedge tx_clk) begin
                 if (tx_all_rst) frame_rdy_r <= 1'b0;
-                else            frame_rdy_r <= rd_vld_r && !ch_rd_pop[ci] && (fifo_used >= 9'd124);
+                else            frame_rdy_r <= ch_enable_mask[ci] && rd_vld_r && !ch_rd_pop[ci] && (fifo_used >= 9'd124);
             end
             assign ch_rd_vld[ci]      = rd_vld_r;
             assign ch_rd_word[ci]     = rd_word_r;
@@ -222,29 +225,33 @@ module t510_r4_icd_mux8 #(
         arb_ch    = rr_ptr;
         for (k = 0; k < N_CH; k = k + 1) begin
             c = rr_ptr + k[2:0];
-            if (!arb_found && ch_enable_mask[c] && ch_frame_ready[c]) begin
+            if (!arb_found && ch_frame_ready[c]) begin
                 arb_found = 1'b1;
                 arb_ch    = c;
             end
         end
     end
 
+    // 1-cycle registered arbiter output (breaks frame_rdy_r -> arb -> BRAM ENARDEN path)
+    reg         arb_found_r = 1'b0;
+    reg [2:0]   arb_ch_r    = 3'd0;
+
     wire out_can_step = !m_axis_tvalid || m_axis_tready;
 
     always_comb begin
         ch_rd_pop = '0;
         if (out_can_step) begin
-            if (!in_pkt && enable && arb_found) begin
-                ch_rd_pop[arb_ch] = 1'b1;
+            if (!in_pkt && enable && arb_found_r) begin
+                ch_rd_pop[arb_ch_r] = 1'b1;
             end else if (in_pkt && beat_idx < 8'd125 && ch_rd_vld[cur_ch]) begin
                 ch_rd_pop[cur_ch] = 1'b1;
             end
         end
     end
 
-    wire [7:0]  sel_rf_ch   = RF_CH_BASE + {5'd0, arb_ch};
+    wire [7:0]  sel_rf_ch   = RF_CH_BASE + {5'd0, arb_ch_r};
     wire [15:0] sel_choff   = ({8'd0, sel_rf_ch} * 16'd1000);
-    wire        sel_pps_syn = ext_pps_en ? pps_pending : (ch_pps_sub[arb_ch] == 16'd0);
+    wire        sel_pps_syn = ext_pps_en ? pps_pending : (ch_pps_sub[arb_ch_r] == 16'd0);
     wire [15:0] sel_flags   = 16'h0003
                             | (sel_pps_syn    ? 16'h0100 : 16'h0000)
                             | (ext_clk_locked ? 16'h0400 : 16'h0000);
@@ -257,7 +264,7 @@ module t510_r4_icd_mux8 #(
         16'd1000,                   // [175:160] n_chans = 1000
         sel_choff,                   // [159:144] chan_offset
         cfg_epoch,                   // [143:128] cfg_epoch
-        ch_sidx[arb_ch],             // [127:64]  sample_idx
+        ch_sidx[arb_ch_r],           // [127:64]  sample_idx
         seq_num,                     // [63:32]   seq_num
         sel_flags,                   // [31:16]   flags
         STREAM_ID                    // [15:0]    stream_id
@@ -269,6 +276,8 @@ module t510_r4_icd_mux8 #(
             m_axis_tlast    <= 1'b0;
             m_axis_tkeep    <= 64'hFFFF_FFFF_FFFF_FFFF;
             in_pkt          <= 1'b0;
+            arb_found_r     <= 1'b0;
+            arb_ch_r        <= 3'd0;
             rr_ptr          <= 3'd0;
             cur_ch          <= 3'd0;
             beat_idx        <= 8'd0;
@@ -288,19 +297,25 @@ module t510_r4_icd_mux8 #(
             end
             stat_pps_sec <= pps_sec_r;
 
+            if (!in_pkt && !arb_found_r && enable && arb_found) begin
+                arb_found_r <= 1'b1;
+                arb_ch_r    <= arb_ch;
+            end
+
             if (out_can_step) begin
                 if (!in_pkt) begin
-                    if (enable && arb_found) begin
-                        m_axis_tdata  <= {ch_rd_word[arb_ch][255:0], sel_hdr};
+                    if (enable && arb_found_r) begin
+                        m_axis_tdata  <= {ch_rd_word[arb_ch_r][255:0], sel_hdr};
                         m_axis_tkeep  <= 64'hFFFF_FFFF_FFFF_FFFF;
                         m_axis_tlast  <= 1'b0;
                         m_axis_tvalid <= 1'b1;
-                        prev_hi       <= ch_rd_word[arb_ch][511:256];
-                        cur_ch        <= arb_ch;
-                        rr_ptr        <= arb_ch + 3'd1;
+                        prev_hi       <= ch_rd_word[arb_ch_r][511:256];
+                        cur_ch        <= arb_ch_r;
+                        rr_ptr        <= arb_ch_r + 3'd1;
                         in_pkt        <= 1'b1;
+                        arb_found_r   <= 1'b0;
                         beat_idx      <= 8'd1;
-                        if (ext_pps_en && arb_ch == 3'd7) pps_pending <= 1'b0;
+                        if (ext_pps_en && arb_ch_r == 3'd7) pps_pending <= 1'b0;
                     end else begin
                         m_axis_tvalid <= 1'b0;
                     end

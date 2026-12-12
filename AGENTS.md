@@ -2017,3 +2017,14 @@ Codex，`codex/m2-m3-receiver` / 基线`ae69ad0`。用户要求“请规划M4，
 - **Stage R4 (`AF510004`, 8 RF channels / 8,000 resonators / `80,000 pps` / `5.17 Gbps`) — `SIM PASS`, `ROUTED` in closure**:
   - Added `rtl/t510_board_r4_top.sv`, `rtl/t510_rfdc_r4_engine.sv`, `rtl/t510_r4_icd_mux8.sv`, `constraints/t510_r4_8ch_100g.xdc`, `tcl/t510_r4_build.tcl`, `tcl/t510_r4_bringup.tcl`, `scripts/t510_r4_live_verify.py`, `tb/tb_t510_r4_mux8.sv` (`cx-t510-r4-sim-20261210-03` `SIM PASS`).
   - Supports internal LMK04828 `245.76 MHz` + selectable dual-mode 1 PPS (`REG_CTRL[5]=ext_pps_en`, default `0` internal 10 kHz free-run 1 s tick).
+
+## Stage R4 Low-Power & Stage R5 Integration Notes (2026-12-12)
+- **Stage R4 (`AF510004`, 8 RF ch / 8,000 res)**:
+  - Timing closure achieved in `cx-t510-r4-20261211-09` (`ROUTED PASS`: `WNS=+0.001 ns`, `WHS=+0.007 ns`, `WPWS=+0.454 ns`, `0` DRC Errors; `t510_r4.bit` 28 MB).
+  - Live bring-up with `r3_dsp_rst=1` succeeded across all 7 RFDC tiles (`DAC_T2..0`, `ADC_T0..3` all `STATE=15`, `RFCLK=384.001 MHz`). Releasing reset on all 8 channels tripped the stock `12V / 3A (36 W)` adapter (`report_power` showed `37.044 W` on-chip / `VCCINT=30.737 A`).
+  - Targeted low-power RTL (`cx-t510-r4-lp-20261211-01`, `SIM PASS`): `t510_fft128_sdf.sv` (`TW_STEP=32` 0-DSP `-256` DSP48E2, `TW_STEP=16` 2-DSP `-128` DSP48E2, native `if (m1_vld && m1_mul)` CE gating on remaining 1,152 DSPs), `t510_ddc1000_tdm.sv` (`ENARDEN` gating), `t510_board_r4_top.sv` (8x parallel `BUFGCE` per-channel soft-start, default `r4_ch_mask=0x00`), plus `gated_clock_conversion auto` + `power_opt_design`.
+  - Measured `report_power` (`-lp-01`): **`Total On-Chip Power = 24.051 W` (`-35.1%`), `VCCINT = 15.973 A` (`-48.0%`)** — safely fits inside stock `12V / 3A (36 W)` (~28-30 W wall draw).
+  - `cx-t510-r4-lp-20261211-02` is currently running to close the `1.396 ns` `bufg_rf`/`u_bufgce_ch` clock skew (fixed by moving `*_ch` relays into `rf_clk_ch` and fixing XDC `CLOCK_DELAY_GROUP grp_rf_clk` pin filter).
+- **Stage R5 KU5P (`AF000014`, `cx-ku5p-r5-20261211-02`) — `SIM PASS` + `ROUTED PASS` + `HOST SELF-TEST PASS`, `BOARD NOT RUN`**:
+  - Files: `rtl/af_r5_array_tod_mon.sv`, `rtl/af_board_r5_array_tod.sv`, `tb/tb_af_r5_array_tod.sv`, `tcl/board_r5_array_tod_build.tcl`, `tcl/board_r5_array_tod_probe.tcl`, `scripts/host_r5_pcie_tod_rx.py`.
+  - `ROUTED PASS`: `WNS=+0.017 ns`, `WHS=+0.011 ns`, `WPWS=0.000 ns`, `0` Errors/Warnings (`af_board_r5_array_tod.bit` 15 MB + `.ltx` 226 KB). KU5P board still runs `AF000013` untouched until Stage R4 `BOARD PASS`.

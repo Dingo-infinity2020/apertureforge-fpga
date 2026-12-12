@@ -1,3 +1,4 @@
+set_param general.maxThreads 16
 # Build Stage R4 MicroPhase T510 (xczu47dr-ffve1156-2-i) 8-RF-Channel 8,000-Resonator PFB/DDC + 100GbE (AF510004)
 set build [file normalize [lindex $argv 0]]
 set source [file join $build source]
@@ -95,6 +96,8 @@ connect_bd_net [get_bd_pins rst_100m/peripheral_aresetn] [get_bd_pins smc_0/ares
 
 # 384 MHz RF fabric clock from DAC0 outclk -> BUFG -> all 4 ADC + 3 DAC AXIS + eng_0
 connect_bd_net [get_bd_pins rfdc_0/clk_dac0] [get_bd_pins bufg_rf/BUFG_I]
+create_bd_port -dir O -type clk rf_clk_raw
+connect_bd_net [get_bd_pins rfdc_0/clk_dac0] [get_bd_ports rf_clk_raw]
 connect_bd_net [get_bd_pins bufg_rf/BUFG_O] [get_bd_pins rst_rf/slowest_sync_clk] \
     [get_bd_pins rfdc_0/m0_axis_aclk] [get_bd_pins rfdc_0/m1_axis_aclk] \
     [get_bd_pins rfdc_0/m2_axis_aclk] [get_bd_pins rfdc_0/m3_axis_aclk] \
@@ -185,6 +188,7 @@ if {![string match *synth_design*Complete* [get_property STATUS [get_runs synth_
 }
 
 set_property strategy Performance_ExplorePostRoutePhysOpt [get_runs impl_1]
+set_property STEPS.POWER_OPT_DESIGN.IS_ENABLED true [get_runs impl_1]
 launch_runs impl_1 -jobs 8
 wait_on_run impl_1
 set impl_status [get_property STATUS [get_runs impl_1]]
@@ -193,12 +197,27 @@ if {![string match *Complete* $impl_status]} {
 }
 
 open_run impl_1
+set pre_slk [get_property SLACK [get_timing_paths -delay_type max -max_paths 1]]
+puts "IMPL1_WNS = $pre_slk"
+if {$pre_slk < 0.0 && $pre_slk > -0.25} {
+    puts "Running extra post-route phys_opt + tns_cleanup closure pass..."
+    phys_opt_design -directive AggressiveExplore
+    route_design -tns_cleanup
+    set post_slk [get_property SLACK [get_timing_paths -delay_type max -max_paths 1]]
+    puts "POST_CLOSURE_WNS = $post_slk"
+    if {$post_slk < 0.0 && $post_slk > -0.10} {
+        phys_opt_design -directive AggressiveFanoutOpt
+        route_design -tns_cleanup
+    }
+    write_checkpoint -force [file join $build t510_r4_closed.dcp]
+}
 file mkdir [file join $build reports]
 report_utilization -file [file join $build reports utilization.rpt]
 report_timing_summary -report_unconstrained -file [file join $build reports timing.rpt]
 report_clocks -file [file join $build reports clocks.rpt]
 report_cdc -details -file [file join $build reports cdc.rpt]
 report_drc -file [file join $build reports drc.rpt]
+report_power -file [file join $build reports power.rpt]
 report_io -file [file join $build reports io.rpt]
 
 set severe_drc [get_drc_violations -quiet -filter {SEVERITY==Error || SEVERITY=="Critical Warning"}]
