@@ -68,6 +68,7 @@ set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_re
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[3\]}] -to [get_cells -hier -regexp {.*tx_en_m1_reg}]
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[5\]}] -to [get_cells -hier -regexp {.*ext_pps_m1_reg}]
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[6\]}] -to [get_cells -hier -regexp {.*ext_clk_m1_reg}]
+set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[7\]}] -to [get_cells -hier -regexp {.*dst_ku5p_m1_reg}]
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*ch_mask_m1_reg\[[0-7]\]}]
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*epoch_m1_reg\[[0-9]+\]}]
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*cfg_tog_axi_reg}] -to [get_cells -hier -regexp {.*cfg_t1_reg}]
@@ -75,10 +76,15 @@ set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*(reg_cfg_ad
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*cap_(busy|done)_rf_reg}] -to [get_cells -hier -regexp {.*st_m1_reg\[[0-1]\]}]
 set_false_path -to [get_cells -hier -regexp {.*s_(pkts|drps|csta|cudp|pps)_m1_reg\[[0-9]+\]}]
 
-set_false_path -to [get_cells -hier -regexp {.*(en_rf_m1|rf_rst_m1)_reg}]
+set_false_path -to [get_cells -hier -regexp {.*(en_ch_m1|drop_tog_m1|rf_rst_m1)_reg}]
+set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[3\]}] -to [get_cells -hier -regexp {.*tx_en_rf_m1_reg}]
+set_false_path -from [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[[0-7]\]\.ts_mem_reg.*}] -to [get_clocks -of [get_nets txusrclk2]]
 
 # Soft Pblocks for the 8 independent RF DSP channels (keep each channel localized near its ADC/half-die)
 
 # Per-channel BUFGCE soft-start CDC & phase-matched CLOCK_DELAY_GROUP with bufg_rf
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*ch_mask_rf_m1_reg\[[0-7]\]}]
 set_property CLOCK_DELAY_GROUP grp_rf_clk [get_nets -of [get_pins -hier -filter {NAME =~ "*bufg_rf*/*BUFG*/O" || NAME =~ "*u_bufgce_ch/O"}]]
+
+# Quasi-static software per-channel BUFGCE soft-start enable (CE_TYPE=SYNC is glitch-free; toggled only during bring-up)
+set_false_path -from [get_cells -hier -regexp {.*ch_ce_q_reg.*}] -to [get_pins -hier -filter {NAME =~ "*u_bufgce_ch/CE"}]

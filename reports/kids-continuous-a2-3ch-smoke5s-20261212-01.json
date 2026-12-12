@@ -1,0 +1,112 @@
+{
+  "status": "FAIL",
+  "mode": "single_board_a",
+  "failure_reasons": [
+    "seq_gaps={0: 33311, 1: 0}",
+    "rate_out_of_tol(got=23205.8,expected=30000.0,tol=5.0%)",
+    "timestamp_jump_errors=16504",
+    "incomplete_timestamps=33309(missing_rf_total=33774)"
+  ],
+  "first_anomaly": {
+    "pillar": "transport",
+    "reason": "seq_gap_or_reset",
+    "frame_index": 24,
+    "stream_byte_offset": 184736,
+    "stream_id": 0,
+    "rf_ch_id": 0,
+    "sample_idx": 3690,
+    "expected_seq": 11081,
+    "actual_seq": 11082
+  },
+  "pillars": {
+    "transport": {
+      "status": "FAIL",
+      "reasons": [
+        "seq_gaps={0: 33311, 1: 0}",
+        "rate_out_of_tol(got=23205.8,expected=30000.0,tol=5.0%)"
+      ]
+    },
+    "sync_and_mapping": {
+      "status": "FAIL",
+      "reasons": [
+        "timestamp_jump_errors=16504",
+        "incomplete_timestamps=33309(missing_rf_total=33774)"
+      ]
+    },
+    "content": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "hw_counters": {
+      "status": "NOT_APPLICABLE",
+      "reasons": [],
+      "values": null
+    }
+  },
+  "bytes_received": 931960992,
+  "chunks_received": 116031,
+  "frames_total": 116031,
+  "frames_good": 116031,
+  "frames_bad": 0,
+  "frames_b0": 116031,
+  "frames_b1": 0,
+  "seq_gaps_b0": 33311,
+  "seq_gaps_b1": 0,
+  "leading_discarded_bytes": 0,
+  "mid_stream_truncated_events": 0,
+  "mid_stream_discarded_bytes": 0,
+  "trailing_truncated_bytes": 0,
+  "resync_events": 0,
+  "expected_rf_mask": "0x0007",
+  "active_rf_mask": "0x0007",
+  "active_rf_channels": 3,
+  "rf_ch_counts": [
+    49932,
+    49434,
+    16665,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "complete_timestamps": 16626,
+  "incomplete_timestamps": 33309,
+  "locked_cfg_epoch": 2,
+  "last_pps_sec": 5,
+  "t_start_monotonic": 1285.949915,
+  "t_end_monotonic": 1290.949999,
+  "elapsed_s": 5.000084,
+  "rate_pps": 23205.81,
+  "rate_gbps_payload": 1.491,
+  "track_rf_ch": 0,
+  "tone_metrics": {
+    "0": {
+      "n_samples": 4096,
+      "carrier_mag": 1056.84,
+      "tod_snr_dbc_hz": 57.41
+    },
+    "500": {
+      "n_samples": 4096,
+      "carrier_mag": 1966.84,
+      "tod_snr_dbc_hz": 62.67
+    },
+    "999": {
+      "n_samples": 4096,
+      "carrier_mag": 380.28,
+      "tod_snr_dbc_hz": 48.44
+    }
+  },
+  "active_channels_requested": 3,
+  "subset_mode": true,
+  "full_8ch_status": "BLOCKED_BY_36W_PSU_CH5_OCP",
+  "subset_note": "Stage A2 PCIe XDMA subset verification (3/8 RF ch, T510 -> 100GbE -> KU5P -> PCIe XDMA); NOT equivalent to full 8-ch Stage A pass."
+}

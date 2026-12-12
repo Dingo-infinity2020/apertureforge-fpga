@@ -1,0 +1,147 @@
+{
+  "status": "FAIL",
+  "mode": "single_board_a",
+  "failure_reasons": [
+    "no_valid_frames",
+    "duration_insufficient(got=0.5005849960143678,min=4.75)",
+    "rate_out_of_tol(got=0.0,expected=40000.0,tol=5.0%)",
+    "rf_mask_mismatch(got=0x0000,expected=0x000f)",
+    "complete_timestamps_too_few(got=0,min=1)"
+  ],
+  "first_anomaly": null,
+  "pillars": {
+    "transport": {
+      "status": "FAIL",
+      "reasons": [
+        "no_valid_frames",
+        "duration_insufficient(got=0.5005849960143678,min=4.75)",
+        "rate_out_of_tol(got=0.0,expected=40000.0,tol=5.0%)"
+      ]
+    },
+    "sync_and_mapping": {
+      "status": "FAIL",
+      "reasons": [
+        "rf_mask_mismatch(got=0x0000,expected=0x000f)",
+        "complete_timestamps_too_few(got=0,min=1)"
+      ]
+    },
+    "content": {
+      "status": "NOT_CHECKED",
+      "reasons": []
+    },
+    "hw_counters": {
+      "status": "PASS",
+      "reasons": [],
+      "values": {
+        "fpga_fifo_drops_delta": 0,
+        "nic_rx_crc_errors_delta": 0,
+        "udp_bad_len_pkts": 0
+      }
+    }
+  },
+  "bytes_received": 0,
+  "chunks_received": 0,
+  "frames_total": 0,
+  "frames_good": 0,
+  "frames_bad": 0,
+  "frames_b0": 0,
+  "frames_b1": 0,
+  "seq_gaps_b0": 0,
+  "seq_gaps_b1": 0,
+  "leading_discarded_bytes": 0,
+  "mid_stream_truncated_events": 0,
+  "mid_stream_discarded_bytes": 0,
+  "trailing_truncated_bytes": 0,
+  "resync_events": 0,
+  "expected_rf_mask": "0x000f",
+  "active_rf_mask": "0x0000",
+  "active_rf_channels": 0,
+  "rf_ch_counts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "complete_timestamps": 0,
+  "incomplete_timestamps": 0,
+  "locked_cfg_epoch": 2,
+  "last_pps_sec": 0,
+  "t_start_monotonic": 199926.207585854,
+  "t_end_monotonic": 199926.70817085,
+  "elapsed_s": 0.500585,
+  "rate_pps": 0.0,
+  "rate_gbps_payload": 0.0,
+  "track_rf_ch": 0,
+  "tone_metrics": {},
+  "rf_quality": {
+    "analog_loopback_channels": [
+      0,
+      1
+    ],
+    "real_resonators_attached": 0,
+    "detector_status": "DETECTOR NOT VERIFIED",
+    "channels": {
+      "rf_ch0": {
+        "packets": 0,
+        "analog_loopback_attached": true,
+        "noise_floor_median": 0.0,
+        "signal_median": 0.0,
+        "coherent_median": 0.0,
+        "snr_p10_db": null,
+        "snr_p50_db": null,
+        "snr_p90_db": null,
+        "tones_gt_20db": null
+      },
+      "rf_ch1": {
+        "packets": 0,
+        "analog_loopback_attached": true,
+        "noise_floor_median": 0.0,
+        "signal_median": 0.0,
+        "coherent_median": 0.0,
+        "snr_p10_db": null,
+        "snr_p50_db": null,
+        "snr_p90_db": null,
+        "tones_gt_20db": null
+      },
+      "rf_ch2": {
+        "packets": 0,
+        "analog_loopback_attached": false,
+        "noise_floor_median": 0.0,
+        "signal_median": 0.0,
+        "coherent_median": 0.0,
+        "snr_p10_db": null,
+        "snr_p50_db": null,
+        "snr_p90_db": null,
+        "tones_gt_20db": null
+      },
+      "rf_ch3": {
+        "packets": 0,
+        "analog_loopback_attached": false,
+        "noise_floor_median": 0.0,
+        "signal_median": 0.0,
+        "coherent_median": 0.0,
+        "snr_p10_db": null,
+        "snr_p50_db": null,
+        "snr_p90_db": null,
+        "tones_gt_20db": null
+      }
+    }
+  },
+  "version": "0xAF510004",
+  "active_channels_requested": 4,
+  "subset_mode": true,
+  "full_8ch_status": "BLOCKED_BY_36W_PSU_CH5_OCP",
+  "subset_note": "Subset verification (4/8 RF ch, mask=0x0F); NOT equivalent to full 8-ch Stage A pass."
+}

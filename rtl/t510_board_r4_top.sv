@@ -80,6 +80,7 @@ module t510_board_r4_top #(
     wire [7:0]   r4_ch_mask_axi;
     wire         r4_ext_pps_en_axi;
     wire         r4_ext_clk_lock_axi;
+    wire         r4_dst_ku5p_axi;
     wire         cfg_we_rf;
     wire [3:0]   cfg_ch_sel_rf;
     wire [2:0]   cfg_lane_rf;
@@ -155,6 +156,7 @@ module t510_board_r4_top #(
         .r4_ch_mask_out      (r4_ch_mask_axi),
         .r4_ext_pps_en_out   (r4_ext_pps_en_axi),
         .r4_ext_clk_lock_out (r4_ext_clk_lock_axi),
+        .r4_dst_ku5p_out     (r4_dst_ku5p_axi),
         .cfg_we_out          (cfg_we_rf),
         .cfg_ch_sel_out      (cfg_ch_sel_rf),
         .cfg_lane_out        (cfg_lane_rf),
@@ -174,18 +176,25 @@ module t510_board_r4_top #(
     // -------------------------------------------------------------------------
     wire dsp_rst_rf = (!rf_rstn) || r3_dsp_rst_rf;
 
-    // Synchronize r4_ch_mask_axi into rf_clk for per-channel BUFGCE soft-start (0x00 = all gated OFF)
+    // Synchronize r4_ch_mask_axi & r3_tx_en_axi into rf_clk for staggered BUFGCE soft-start + unified synchronous acquisition
     (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg [7:0] ch_mask_rf_m1 = 8'h00, ch_mask_rf = 8'h00;
+    (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg       tx_en_rf_m1   = 1'b0,  tx_en_rf   = 1'b0;
     always @(posedge rf_clk) begin
         if (!rf_rstn) begin
             ch_mask_rf_m1 <= 8'h00;
             ch_mask_rf    <= 8'h00;
+            tx_en_rf_m1   <= 1'b0;
+            tx_en_rf      <= 1'b0;
         end else begin
             ch_mask_rf_m1 <= r4_ch_mask_axi;
             ch_mask_rf    <= ch_mask_rf_m1;
+            tx_en_rf_m1   <= r3_tx_en_axi;
+            tx_en_rf      <= tx_en_rf_m1;
         end
     end
 
+    wire [7:0]       rf_clk_ch_all;
+    wire [7:0]       dsp_rst_ch_all;
     wire [7:0]       tod_tvalid_all;
     wire [7:0]       tod_tlast_all;
     wire [8*512-1:0] tod_tdata_all;
@@ -236,6 +245,7 @@ module t510_board_r4_top #(
             // 2-stage per-channel relay registers to break die-wide ctrl/reset/cfg flight time
             reg         dsp_rst_s1    = 1'b1;
             (* max_fanout = 32 *) reg dsp_rst_ch = 1'b1;
+            reg         acq_en_s1     = 1'b0, acq_en_ch     = 1'b0;
             reg [127:0] adc_tdata_s1  = 128'd0, adc_tdata_ch  = 128'd0;
             reg         adc_tvalid_s1 = 1'b0,   adc_tvalid_ch = 1'b0;
             reg         cfg_we_s1     = 1'b0, cfg_we_ch     = 1'b0;
@@ -246,6 +256,7 @@ module t510_board_r4_top #(
 
             always @(posedge rf_clk) begin
                 dsp_rst_s1    <= dsp_rst_rf || (!ch_run_q);
+                acq_en_s1     <= tx_en_rf && ch_run_q;
                 adc_tdata_s1  <= adc_tdata[ch];
                 adc_tvalid_s1 <= adc_tvalid[ch];
                 cfg_we_s1     <= cfg_we_rf && ((cfg_ch_sel_rf == 4'hF) || (cfg_ch_sel_rf == ch[3:0]));
@@ -256,6 +267,7 @@ module t510_board_r4_top #(
             end
             always @(posedge rf_clk_ch) begin
                 dsp_rst_ch    <= dsp_rst_s1;
+                acq_en_ch     <= acq_en_s1;
                 adc_tdata_ch  <= adc_tdata_s1;
                 adc_tvalid_ch <= adc_tvalid_s1;
                 cfg_we_ch     <= cfg_we_s1;
@@ -308,6 +320,7 @@ module t510_board_r4_top #(
             t510_ddc1000_tdm #(.ROM_DIR(ROM_DIR)) u_ddc (
                 .clk          (rf_clk_ch),
                 .rst          (dsp_rst_ch),
+                .acq_en       (acq_en_ch),
                 .s_pfb_valid  (fft_vld),
                 .s_pfb_last   (fft_last),
                 .s_pfb_q      (fft_q),
@@ -323,8 +336,10 @@ module t510_board_r4_top #(
                 .m_tod_tlast  (tod_tlast_c)
             );
 
+            assign rf_clk_ch_all[ch]            = rf_clk_ch;
+            assign dsp_rst_ch_all[ch]           = dsp_rst_ch;
             assign tod_tdata_all[ch*512 +: 512] = tod_tdata_c;
-            assign tod_tvalid_all[ch]           = ch_run_q && tod_tvalid_c;
+            assign tod_tvalid_all[ch]           = tod_tvalid_c;
             assign tod_tlast_all[ch]            = tod_tlast_c;
         end
     endgenerate
@@ -412,6 +427,7 @@ module t510_board_r4_top #(
     (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg        tx_en_m1     = 1'b0, tx_en_sync     = 1'b0;
     (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg        ext_pps_m1   = 1'b0, ext_pps_sync   = 1'b0;
     (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg        ext_clk_m1   = 1'b0, ext_clk_sync   = 1'b0;
+    (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg        dst_ku5p_m1  = 1'b0, dst_ku5p_sync  = 1'b0;
     (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg [7:0]  ch_mask_m1   = 8'hFF, ch_mask_sync  = 8'hFF;
     (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg [15:0] epoch_m1     = 16'd1, epoch_sync    = 16'd1;
 
@@ -420,12 +436,14 @@ module t510_board_r4_top #(
             tx_en_m1     <= 1'b0;  tx_en_sync   <= 1'b0;
             ext_pps_m1   <= 1'b0;  ext_pps_sync <= 1'b0;
             ext_clk_m1   <= 1'b0;  ext_clk_sync <= 1'b0;
+            dst_ku5p_m1  <= 1'b0;  dst_ku5p_sync <= 1'b0;
             ch_mask_m1   <= 8'hFF; ch_mask_sync <= 8'hFF;
             epoch_m1     <= 16'd1; epoch_sync   <= 16'd1;
         end else begin
             tx_en_m1     <= r3_tx_en_axi;        tx_en_sync   <= tx_en_m1;
             ext_pps_m1   <= r4_ext_pps_en_axi;   ext_pps_sync <= ext_pps_m1;
             ext_clk_m1   <= r4_ext_clk_lock_axi; ext_clk_sync <= ext_clk_m1;
+            dst_ku5p_m1  <= r4_dst_ku5p_axi;     dst_ku5p_sync <= dst_ku5p_m1;
             ch_mask_m1   <= r4_ch_mask_axi;      ch_mask_sync <= ch_mask_m1;
             epoch_m1     <= r3_cfg_epoch_axi;    epoch_sync   <= epoch_m1;
         end
@@ -436,19 +454,27 @@ module t510_board_r4_top #(
     wire         app_tx_tlast, app_tx_tvalid, app_tx_tready;
     wire [15:0]  app_tx_pay_bytes;
 
+    // Register mux enable cleanly in txusrclk2 (eliminates combinational CDC-10 before synchronizers)
+    reg mux_enable_tx = 1'b0;
+    always @(posedge txusrclk2) begin
+        if (dp_reset) mux_enable_tx <= 1'b0;
+        else          mux_enable_tx <= tx_en_sync && stat_rx_aligned_r;
+    end
+
     t510_r4_icd_mux8 #(
         .N_CH       (8),
         .STREAM_ID  (16'h0000),
         .RF_CH_BASE (8'd0)
     ) u_mux8 (
-        .rf_clk          (rf_clk),
+        .ch_rf_clk       (rf_clk_ch_all),
+        .ch_rf_rst       (dsp_rst_ch_all),
         .rf_rst          (dsp_rst_rf),
         .s_tod_tvalid    (tod_tvalid_all),
         .s_tod_tlast     (tod_tlast_all),
         .s_tod_tdata     (tod_tdata_all),
         .tx_clk          (txusrclk2),
         .tx_rst          (dp_reset),
-        .enable          (tx_en_sync && stat_rx_aligned_r),
+        .enable          (mux_enable_tx),
         .ch_enable_mask  (ch_mask_sync),
         .cfg_epoch       (epoch_sync),
         .ext_pps_en      (ext_pps_sync),
@@ -465,12 +491,15 @@ module t510_board_r4_top #(
         .stat_pps_sec    (stat_r4_pps_sec)
     );
 
-    localparam logic [47:0] FPGA_MAC  = 48'h02_AF_51_00_00_11;
-    localparam logic [31:0] FPGA_IP   = 32'h0A_64_01_0B; // 10.100.1.11
-    localparam logic [15:0] FPGA_PORT = 16'd40001;
-    localparam logic [47:0] HOST_MAC  = 48'h10_70_FD_1E_2A_BF;
-    localparam logic [31:0] HOST_IP   = 32'h0A_64_01_01; // 10.100.1.1
-    localparam logic [15:0] HOST_PORT = 16'd40001;
+    localparam logic [47:0] FPGA_MAC       = 48'h02_AF_51_00_00_11;
+    localparam logic [31:0] FPGA_IP_HOST   = 32'h0A_64_01_0B; // 10.100.1.11 (A1 host-debug subnet)
+    localparam logic [31:0] FPGA_IP_KU5P   = 32'h0A_64_00_0B; // 10.100.0.11 (A2/A3 KU5P-direct subnet)
+    localparam logic [15:0] FPGA_PORT      = 16'd40001;
+    localparam logic [47:0] HOST_MAC       = 48'h10_70_FD_1E_2A_BF;
+    localparam logic [31:0] HOST_IP        = 32'h0A_64_01_01; // 10.100.1.1 (Ubuntu 81 enp23s0f1np1)
+    localparam logic [47:0] KU5P_MAC       = 48'h02_AF_00_00_00_06;
+    localparam logic [31:0] KU5P_IP        = 32'h0A_64_00_06; // 10.100.0.6 (KU5P AF000014 direct)
+    localparam logic [15:0] HOST_PORT      = 16'd40001;
 
     wire [511:0] app_rx_tdata;
     wire [63:0]  app_rx_tkeep;
@@ -487,10 +516,10 @@ module t510_board_r4_top #(
         .cfg_arp_en           (1'b1),
         .cfg_dyn_dst_en       (1'b0),
         .cfg_local_mac        (FPGA_MAC),
-        .cfg_local_ip         (FPGA_IP),
+        .cfg_local_ip         (dst_ku5p_sync ? FPGA_IP_KU5P : FPGA_IP_HOST),
         .cfg_local_port       (FPGA_PORT),
-        .cfg_static_dst_mac   (HOST_MAC),
-        .cfg_static_dst_ip    (HOST_IP),
+        .cfg_static_dst_mac   (dst_ku5p_sync ? KU5P_MAC : HOST_MAC),
+        .cfg_static_dst_ip    (dst_ku5p_sync ? KU5P_IP  : HOST_IP),
         .cfg_static_dst_port  (HOST_PORT),
         .cfg_max_mtu          (16'd9000),
         .cfg_epoch            (epoch_sync),

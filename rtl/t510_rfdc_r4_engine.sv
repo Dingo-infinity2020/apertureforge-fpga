@@ -68,6 +68,7 @@ module t510_rfdc_r4_engine #(
     output wire [7:0]   r4_ch_mask_out,
     output wire         r4_ext_pps_en_out,
     output wire         r4_ext_clk_lock_out,
+    output wire         r4_dst_ku5p_out,
     output reg          cfg_we_out,
     output reg  [3:0]   cfg_ch_sel_out,
     output reg  [2:0]   cfg_lane_out,
@@ -128,6 +129,7 @@ module t510_rfdc_r4_engine #(
     assign r4_ch_mask_out      = reg_ctrl[15:8];
     assign r4_ext_pps_en_out   = reg_ctrl[5];
     assign r4_ext_clk_lock_out = reg_ctrl[6];
+    assign r4_dst_ku5p_out     = reg_ctrl[7];
 
     // Sync CTRL & cfg_tog -> rf_clk
     (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg [4:0] ctrl_m1 = 5'd0, ctrl_rf = 5'd0;

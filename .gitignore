@@ -23,3 +23,7 @@ __pycache__/
 *.pyc
 .DS_Store
 xsim.dir/
+
+# Compiled local C helpers (keep .c sources only)
+scripts/af_udp_recvmmsg
+scripts/af_xdma_read

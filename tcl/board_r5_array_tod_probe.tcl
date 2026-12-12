@@ -15,7 +15,7 @@ set action [lindex $argv 3]
 
 open_hw_manager
 connect_hw_server -url $url -allow_non_jtag
-open_hw_target
+open_hw_target [lindex [get_hw_targets *210279918483A*] 0]
 set dev [lindex [get_hw_devices xcku5p*] 0]
 current_hw_device $dev
 

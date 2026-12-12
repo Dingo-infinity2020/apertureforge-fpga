@@ -1,0 +1,133 @@
+{
+  "status": "FAIL",
+  "mode": "single_board_a",
+  "failure_reasons": [
+    "incomplete_timestamps=2(missing_rf_total=2)"
+  ],
+  "first_anomaly": {
+    "pillar": "sync_and_mapping",
+    "reason": "missing_rf_channel_at_timestamp",
+    "frame_index": 31,
+    "stream_byte_offset": 240960,
+    "sample_idx": 57188,
+    "missing_rf_channels": [
+      0
+    ],
+    "seen_rf_channels": [
+      1
+    ]
+  },
+  "pillars": {
+    "transport": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "sync_and_mapping": {
+      "status": "FAIL",
+      "reasons": [
+        "incomplete_timestamps=2(missing_rf_total=2)"
+      ]
+    },
+    "content": {
+      "status": "NOT_CHECKED",
+      "reasons": []
+    },
+    "hw_counters": {
+      "status": "PASS",
+      "reasons": [],
+      "values": {
+        "fpga_fifo_drops_delta": 0,
+        "nic_rx_crc_errors_delta": 0,
+        "udp_bad_len_pkts": 0
+      }
+    }
+  },
+  "bytes_received": 803200000,
+  "chunks_received": 100000,
+  "frames_total": 100000,
+  "frames_good": 100000,
+  "frames_bad": 0,
+  "frames_b0": 100000,
+  "frames_b1": 0,
+  "seq_gaps_b0": 0,
+  "seq_gaps_b1": 0,
+  "leading_discarded_bytes": 0,
+  "mid_stream_truncated_events": 0,
+  "mid_stream_discarded_bytes": 0,
+  "trailing_truncated_bytes": 0,
+  "resync_events": 0,
+  "expected_rf_mask": "0x0003",
+  "active_rf_mask": "0x0003",
+  "active_rf_channels": 2,
+  "rf_ch_counts": [
+    50000,
+    50000,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "complete_timestamps": 49999,
+  "incomplete_timestamps": 2,
+  "locked_cfg_epoch": 2,
+  "last_pps_sec": 57,
+  "t_start_monotonic": 200881.920548,
+  "t_end_monotonic": 200886.920549,
+  "elapsed_s": 5.000001,
+  "rate_pps": 20000.0,
+  "rate_gbps_payload": 1.285,
+  "track_rf_ch": 0,
+  "tone_metrics": {
+    "0": {
+      "n_samples": 4096,
+      "carrier_mag": 2043.77,
+      "tod_snr_dbc_hz": 65.3
+    },
+    "500": {
+      "n_samples": 4096,
+      "carrier_mag": 348.14,
+      "tod_snr_dbc_hz": 50.45
+    },
+    "999": {
+      "n_samples": 4096,
+      "carrier_mag": 903.93,
+      "tod_snr_dbc_hz": 55.62
+    }
+  },
+  "rf_analog_quality": {
+    "rf_ch0": {
+      "packets": 50000,
+      "noise_floor_med": 595.67,
+      "median_snr_db": 7.88,
+      "min_snr_db": -13.94,
+      "max_snr_db": 17.86,
+      "coherence_median": 0.9978,
+      "loopback_attached": true
+    },
+    "rf_ch1": {
+      "packets": 50000,
+      "noise_floor_med": 610.8,
+      "median_snr_db": 8.1,
+      "min_snr_db": -12.04,
+      "max_snr_db": 15.73,
+      "coherence_median": 0.9975,
+      "loopback_attached": true
+    }
+  },
+  "rf_analog_note": "Only analog loopback channels (0, 1) carry live RF combs; transport/sync verification covers active channels 0..1.",
+  "version": "0xAF510004",
+  "active_channels_requested": 2,
+  "subset_mode": true,
+  "full_8ch_status": "BLOCKED_BY_36W_PSU_CH5_OCP",
+  "subset_note": "Subset verification (2/8 RF ch, mask=0x03); NOT equivalent to full 8-ch Stage A pass."
+}

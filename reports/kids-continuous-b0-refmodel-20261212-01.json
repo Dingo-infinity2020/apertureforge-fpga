@@ -1,0 +1,128 @@
+{
+  "provenance": "MODEL",
+  "detector_status": "DETECTOR NOT VERIFIED",
+  "fs_pfb_subband_hz": 3000000.0,
+  "filters": {
+    "stage_a_10k_blackman300": {
+      "num_taps": 300,
+      "decimation": 300,
+      "fs_out_hz": 10000.0,
+      "f_pass_hz": 4000.0,
+      "f_3db_hz": 8239.7,
+      "passband_ripple_db": 0.6905,
+      "worst_alias_rejection_db": 1.6,
+      "group_delay_us": 49.833
+    },
+    "stage_b_100k_kaiser120_q16": {
+      "num_taps": 120,
+      "decimation": 30,
+      "fs_out_hz": 100000.0,
+      "f_pass_hz": 32000.0,
+      "f_3db_hz": 30120.8,
+      "passband_ripple_db": 3.4407,
+      "worst_alias_rejection_db": 21.49,
+      "group_delay_us": 19.833,
+      "rtl_shift_bits": 16
+    },
+    "stage_b_1m_kaiser24_q16": {
+      "num_taps": 24,
+      "decimation": 3,
+      "fs_out_hz": 1000000.0,
+      "f_pass_hz": 280000.0,
+      "f_3db_hz": 301345.8,
+      "passband_ripple_db": 2.2401,
+      "worst_alias_rejection_db": 70.17,
+      "group_delay_us": 3.833,
+      "rtl_shift_bits": 16
+    }
+  },
+  "pulse_fidelity_clean_tr2us_td25us": {
+    "10kSps_D300": {
+      "true_peak_rad": 0.5,
+      "meas_peak_rad": 0.1805,
+      "peak_rel_err_pct": -63.9,
+      "true_t50_us": 600.993,
+      "meas_t50_us": 600.0,
+      "t50_err_us": -0.993,
+      "t_peak_err_us": -5.205,
+      "blank_rms_rad": 0.0
+    },
+    "100kSps_D30": {
+      "true_peak_rad": 0.5,
+      "meas_peak_rad": 0.425,
+      "peak_rel_err_pct": -14.99,
+      "true_t50_us": 600.993,
+      "meas_t50_us": 600.945,
+      "t50_err_us": -0.048,
+      "t_peak_err_us": 4.795,
+      "blank_rms_rad": 0.0
+    },
+    "1MSps_D3_phase0": {
+      "true_peak_rad": 0.5,
+      "meas_peak_rad": 0.4995,
+      "peak_rel_err_pct": -0.09,
+      "true_t50_us": 600.993,
+      "meas_t50_us": 601.282,
+      "t50_err_us": 0.289,
+      "t_peak_err_us": -0.205,
+      "blank_rms_rad": 0.0
+    },
+    "1MSps_D3_phase1": {
+      "true_peak_rad": 0.5,
+      "meas_peak_rad": 0.5003,
+      "peak_rel_err_pct": 0.06,
+      "true_t50_us": 600.993,
+      "meas_t50_us": 601.24,
+      "t50_err_us": 0.247,
+      "t_peak_err_us": 0.128,
+      "blank_rms_rad": 0.0
+    },
+    "1MSps_D3_phase2": {
+      "true_peak_rad": 0.5,
+      "meas_peak_rad": 0.4998,
+      "peak_rel_err_pct": -0.04,
+      "true_t50_us": 600.993,
+      "meas_t50_us": 601.272,
+      "t50_err_us": 0.279,
+      "t_peak_err_us": 0.461,
+      "blank_rms_rad": 0.0
+    }
+  },
+  "pulse_fidelity_with_1p15MHz_interferer": {
+    "100kSps_D30": {
+      "true_peak_rad": 0.5,
+      "meas_peak_rad": 0.4251,
+      "peak_rel_err_pct": -14.99,
+      "true_t50_us": 600.993,
+      "meas_t50_us": 600.947,
+      "t50_err_us": -0.046,
+      "t_peak_err_us": 4.795,
+      "blank_rms_rad": 3.2e-05
+    },
+    "1MSps_D3": {
+      "true_peak_rad": 0.5,
+      "meas_peak_rad": 0.4995,
+      "peak_rel_err_pct": -0.09,
+      "true_t50_us": 600.993,
+      "meas_t50_us": 601.282,
+      "t50_err_us": 0.289,
+      "t_peak_err_us": -0.205,
+      "blank_rms_rad": 4e-06
+    }
+  },
+  "proposed_stage_b_packet_spec": {
+    "sample_fmt": "int32 I/Q (8 bytes/complex sample)",
+    "active_tones_baseline": 4,
+    "time_steps_per_packet": 128,
+    "header_bytes": 32,
+    "payload_bytes": 4096,
+    "total_frame_bytes": 4128,
+    "beats_256bit": 129,
+    "ku5p_bridge_compatible": true,
+    "packet_rate_pps_at_1MSps": 7812.5,
+    "payload_rate_MBps_at_1MSps": 32.0,
+    "total_600s_packets": 4687500,
+    "total_600s_raw_iq_GB": 19.2,
+    "total_600s_with_hdr_GB": 19.35
+  }
+}

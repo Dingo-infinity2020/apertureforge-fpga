@@ -7,6 +7,7 @@ module t510_ddc1000_tdm #(
 ) (
     input  wire                 clk,
     input  wire                 rst,
+    input  wire                 acq_en = 1'b1,
 
     // Coarse PFB output (8 complex bins/clk, 128 clks/frame @ 3.000 MSPS)
     input  wire                 s_pfb_valid,
@@ -93,19 +94,28 @@ module t510_ddc1000_tdm #(
                 endcase
             end
 
-            if (tdm_act) begin
-                if (tdm_slot == 7'd124)
-                    tdm_act <= 1'b0;
-                else
-                    tdm_slot <= tdm_slot + 7'd1;
-            end
-            if (s_pfb_valid && s_pfb_last) begin
-                tdm_act   <= 1'b1;
-                tdm_pp    <= pfb_wr_pp;
+            if (!acq_en) begin
+                pfb_wr_pp <= 1'b0;
+                tdm_act   <= 1'b0;
+                tdm_pp    <= 1'b0;
                 tdm_slot  <= 7'd0;
-                tdm_dec   <= dec_cnt;
-                pfb_wr_pp <= ~pfb_wr_pp;
-                dec_cnt   <= (dec_cnt == 9'd299) ? 9'd0 : (dec_cnt + 9'd1);
+                dec_cnt   <= 9'd0;
+                tdm_dec   <= 9'd0;
+            end else begin
+                if (tdm_act) begin
+                    if (tdm_slot == 7'd124)
+                        tdm_act <= 1'b0;
+                    else
+                        tdm_slot <= tdm_slot + 7'd1;
+                end
+                if (s_pfb_valid && s_pfb_last) begin
+                    tdm_act   <= 1'b1;
+                    tdm_pp    <= pfb_wr_pp;
+                    tdm_slot  <= 7'd0;
+                    tdm_dec   <= dec_cnt;
+                    pfb_wr_pp <= ~pfb_wr_pp;
+                    dec_cnt   <= (dec_cnt == 9'd299) ? 9'd0 : (dec_cnt + 9'd1);
+                end
             end
         end
     end

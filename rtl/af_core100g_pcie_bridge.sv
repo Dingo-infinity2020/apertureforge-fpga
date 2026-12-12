@@ -1,11 +1,13 @@
-// Stage B3 Async 100GbE-to-PCIe XDMA C2H Bridge (512-bit @ 322.266 MHz -> 256-bit @ 250 MHz)
+// Stage B3 / A2.3 Async 100GbE-to-PCIe XDMA C2H Bridge (512-bit @ 322.266 MHz -> 256-bit @ 250 MHz)
 // - Accepts standardized af_core100g_app_if RX stream (512-bit @ s_clk).
 // - Downsizes 512-bit beats to 256-bit beats (lower 256b first, then upper 256b if tkeep[32] is set).
 // - Crosses asynchronously from s_clk (322.266 MHz) to m_clk (250 MHz XDMA axi_aclk) via xpm_fifo_axis.
-// - Supports clean drop-on-full mode (cfg_drop_on_full=1) so an idle PCIe host never stalls 100GbE RX,
-//   or lossless backpressure mode (cfg_drop_on_full=0) for lossless host capture.
+// - Stage A2.3 whole-frame admission: in drop-on-full mode (cfg_drop_on_full=1), admission is decided
+//   strictly at frame start using prog_full_axis (headroom >= MAX_FRAME_BEATS_256 + 16), guaranteeing
+//   that an admitted frame is never truncated mid-frame and a dropped frame is discarded cleanly in full.
 module af_core100g_pcie_bridge #(
-    parameter integer FIFO_DEPTH = 1024  // 1024 x 256-bit = 32 KB BRAM async FIFO
+    parameter integer FIFO_DEPTH          = 1024, // 1024 x 256-bit = 32 KB BRAM async FIFO
+    parameter integer MAX_FRAME_BEATS_256 = 256   // 8032 B Array TOD frame = 251 x 32 B beats
 ) (
     // 100GbE Shell Clock Domain (322.266 MHz)
     input  wire         s_clk,
@@ -37,30 +39,40 @@ module af_core100g_pcie_bridge #(
     output logic [63:0] stat_out_beats = '0
 );
 
+    localparam integer PROG_FULL_TH =
+        (FIFO_DEPTH > (MAX_FRAME_BEATS_256 + 32)) ? (FIFO_DEPTH - MAX_FRAME_BEATS_256 - 16)
+                                                  : (FIFO_DEPTH / 2);
+
     (* max_fanout = 64 *) logic s_rst_q = 1'b1;
     always_ff @(posedge s_clk) s_rst_q <= s_rst;
 
     // -------------------------------------------------------------------------
-    // 512-bit -> 256-bit width converter in s_clk domain
+    // 512-bit -> 256-bit width converter with whole-frame admission in s_clk domain
     // -------------------------------------------------------------------------
     logic         hi_pending = 1'b0;
     logic [255:0] hi_data = '0;
     logic [31:0]  hi_keep = '0;
     logic         hi_last = 1'b0;
 
+    logic         in_frame    = 1'b0;
     logic         drop_active = 1'b0;
 
     wire          fifo_s_tready;
+    wire          fifo_prog_full;
     logic [255:0] fifo_s_tdata;
     logic [31:0]  fifo_s_tkeep;
     logic         fifo_s_tlast;
     logic         fifo_s_tvalid;
 
-    // When hi_pending=1 we are emitting the upper half of the previous 512-bit beat.
-    // In drop_on_full mode, if a new frame starts while FIFO isn't ready, we drop the entire frame cleanly.
+    // Whole-frame admission rule:
+    // - Never start dropping mid-frame (in_frame == 1).
+    // - At frame boundary (!in_frame), drop the entire frame if cfg_drop_on_full is set
+    //   and FIFO lacks guaranteed headroom for a full frame (fifo_prog_full || !fifo_s_tready).
+    // - Once drop_active is asserted, drain until s_axis_tlast regardless of FIFO state.
     wire can_accept_new = !s_rst_q && cfg_enable && !hi_pending;
-    wire accept_to_fifo = can_accept_new && !drop_active && fifo_s_tready;
-    wire drop_now       = can_accept_new && cfg_drop_on_full && (drop_active || !fifo_s_tready);
+    wire drop_now       = can_accept_new &&
+                          (drop_active || (!in_frame && cfg_drop_on_full && (fifo_prog_full || !fifo_s_tready)));
+    wire accept_to_fifo = can_accept_new && !drop_now && fifo_s_tready;
 
     assign s_axis_tready = !s_rst_q && (!cfg_enable ? 1'b0 : (accept_to_fifo || drop_now));
 
@@ -90,6 +102,7 @@ module af_core100g_pcie_bridge #(
             hi_data          <= '0;
             hi_keep          <= '0;
             hi_last          <= 1'b0;
+            in_frame         <= 1'b0;
             drop_active      <= 1'b0;
             stat_in_frames   <= 64'd0;
             stat_drop_frames <= 32'd0;
@@ -100,6 +113,7 @@ module af_core100g_pcie_bridge #(
                 end
             end else if (s_axis_tvalid && s_axis_tready) begin
                 if (drop_now) begin
+                    in_frame <= 1'b0;
                     if (s_axis_tlast) begin
                         drop_active      <= 1'b0;
                         stat_drop_frames <= stat_drop_frames + 32'd1;
@@ -109,7 +123,10 @@ module af_core100g_pcie_bridge #(
                 end else begin
                     // Accepted lower half into FIFO
                     if (s_axis_tlast) begin
+                        in_frame       <= 1'b0;
                         stat_in_frames <= stat_in_frames + 64'd1;
+                    end else begin
+                        in_frame       <= 1'b1;
                     end
                     if (!s_axis_tlast || s_axis_tkeep[32]) begin
                         hi_pending <= 1'b1;
@@ -133,7 +150,7 @@ module af_core100g_pcie_bridge #(
         .FIFO_MEMORY_TYPE    ("block"),
         .PACKET_FIFO         ("false"),
         .PROG_EMPTY_THRESH   (10),
-        .PROG_FULL_THRESH    (FIFO_DEPTH - 16),
+        .PROG_FULL_THRESH    (PROG_FULL_TH),
         .RD_DATA_COUNT_WIDTH ($clog2(FIFO_DEPTH) + 1),
         .RELATED_CLOCKS      (0),
         .SIM_ASSERT_CHK      (0),
@@ -141,7 +158,7 @@ module af_core100g_pcie_bridge #(
         .TDEST_WIDTH         (1),
         .TID_WIDTH           (1),
         .TUSER_WIDTH         (1),
-        .USE_ADV_FEATURES    ("0000"),
+        .USE_ADV_FEATURES    ("0002"),
         .WR_DATA_COUNT_WIDTH ($clog2(FIFO_DEPTH) + 1)
     ) u_async_fifo (
         .s_aclk           (s_clk),
@@ -169,7 +186,7 @@ module af_core100g_pcie_bridge #(
         .almost_full_axis (),
         .dbiterr_axis     (),
         .prog_empty_axis  (),
-        .prog_full_axis   (),
+        .prog_full_axis   (fifo_prog_full),
         .rd_data_count_axis(),
         .sbiterr_axis     (),
         .wr_data_count_axis(),

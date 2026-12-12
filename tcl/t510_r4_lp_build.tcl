@@ -152,7 +152,7 @@ make_bd_pins_external -name led_dac_active [get_bd_pins eng_0/led_dac_active]
 make_bd_pins_external -name led_cap_done   [get_bd_pins eng_0/led_cap_done]
 
 # Export R4 DSP & status ports from eng_0 to top-level SV
-foreach pin {rf_clk_out rf_rstn_out adc0_tdata_out adc0_tvalid_out adc1_tdata_out adc1_tvalid_out r3_tx_en_out r3_dsp_rst_out r3_cfg_epoch_out r4_ch_mask_out r4_ext_pps_en_out r4_ext_clk_lock_out cfg_we_out cfg_ch_sel_out cfg_lane_out cfg_slot_out cfg_bin_out cfg_step_out r3_tx_pkts_in r3_fifo_drops_in cmac_stat_in cmac_tx_udp_in r4_pps_sec_in} {
+foreach pin {rf_clk_out rf_rstn_out adc0_tdata_out adc0_tvalid_out adc1_tdata_out adc1_tvalid_out r3_tx_en_out r3_dsp_rst_out r3_cfg_epoch_out r4_ch_mask_out r4_ext_pps_en_out r4_ext_clk_lock_out r4_dst_ku5p_out cfg_we_out cfg_ch_sel_out cfg_lane_out cfg_slot_out cfg_bin_out cfg_step_out r3_tx_pkts_in r3_fifo_drops_in cmac_stat_in cmac_tx_udp_in r4_pps_sec_in} {
     make_bd_pins_external -name $pin [get_bd_pins eng_0/$pin]
 }
 

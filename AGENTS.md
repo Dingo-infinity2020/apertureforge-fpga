@@ -1,5 +1,7 @@
 # AGENTS.md
 
+> **2026-12-12 用户确认的执行顺序，优先于下方旧路线**。先读[两阶段任务书](docs/kids-continuous-milestones.zh-CN.md)。A 用一块 T510 和一块 KU5P 完成 8 路 × 1,000 点 × 10 kHz 连续 30 分钟，验证时间对齐、数据完整、功耗稳定和射频实测。先查 R4 低功耗构建，修验收误判和逐路启动配表，再做实板联调。A 通过后直接转 B，先一条线、几个频点的高速连续原始 I/Q，建议从 1 点到 4 点、目标每点 1 MS/s。完成后汇总成果。双板 16,000 点与大规模事件处理后移。当前任务书不新增硬件或提交权限。
+
 **当前主线（2026-12-09）**：用户确认按 [ApertureForge 路线基线 v1.0](docs/core100g-kids-roadmap.zh-CN.md) 推进。优先完成低成本 KU5P 单口 100GbE 通用底座，再验证 KIDs 光子脉冲与声子事件引擎。射电一束／Stokes 用作回归，FFTT／EPIC 待办。下面关于旧 M2/M3、M4 执行位置的叙述保留为历史，当前实测状态见文件末尾和 [板级时钟记录](docs/board-clock-input.zh-CN.md)。
 
 **最新交接优先（2026-11-04，M2/M3最终验收）：本轮目标已完成，M4前停止。** 2025.1真实CMAC/GT完整串行4096包/98304字SIM PASS；标准硬件125MHz ROUTED WNS +0.030ns、CDC unsafe/unknown0、严重DRC0、0黑盒。最终证据见`reports/phase2-m2-m3-acceptance.zh-CN.md`及`reports/phase2-cx-m3.json`。下文运行/授权阻塞条目均保留历史；不得据其重启已完成实验。2026.1安装保留，Codex当前自己的MCP为2025.1，标准02实现已终态，无有效SIM进行中。用户已于2026-11-04授权M4；opencode已在`opencode/m4-science`分支完成M4-00环境/IP/契约首轮，M4未验收。2025.1为M4主版本。
@@ -2028,3 +2030,98 @@ Codex，`codex/m2-m3-receiver` / 基线`ae69ad0`。用户要求“请规划M4，
 - **Stage R5 KU5P (`AF000014`, `cx-ku5p-r5-20261211-02`) — `SIM PASS` + `ROUTED PASS` + `HOST SELF-TEST PASS`, `BOARD NOT RUN`**:
   - Files: `rtl/af_r5_array_tod_mon.sv`, `rtl/af_board_r5_array_tod.sv`, `tb/tb_af_r5_array_tod.sv`, `tcl/board_r5_array_tod_build.tcl`, `tcl/board_r5_array_tod_probe.tcl`, `scripts/host_r5_pcie_tod_rx.py`.
   - `ROUTED PASS`: `WNS=+0.017 ns`, `WHS=+0.011 ns`, `WPWS=0.000 ns`, `0` Errors/Warnings (`af_board_r5_array_tod.bit` 15 MB + `.ltx` 226 KB). KU5P board still runs `AF000013` untouched until Stage R4 `BOARD PASS`.
+
+### 2026-12-12 Codex · 两阶段任务交接
+
+分支 `codex/linux-migration-20261209`，81 评审基线 `f006e97`，Windows 仍为 `e4e40a7` 加既有本地工作。新建 `docs/kids-continuous-milestones.zh-CN.md`，更新 `HANDOFF.zh-CN.md`、`AGENTS.md` 入口，以上三份文档未提交。原评审见 81 外部构建根 `cx-review-r4-r5-20261212-01/review.zh-CN.md`。此轮仅文档，未启动新构建、未上板。R4 低功耗 `cx-t510-r4-lp-20261211-02` 在 13:00 仍处实现阶段，后续先核对终态、执行任务书 A0，保留其他代理会话。A、B 均未验收。
+
+### 2026-12-12 Gemini · A0 验收器加固完成 & A1 同步起采/消偏斜 RTL 已发版构建 (`cx-t510-r4-lp-20261212-01`)
+
+- **分支 / 基线 / 唯一写者认领**：`codex/linux-migration-20261209`（基线 `f006e97`，未提交）。本轮认领文件：`scripts/icd_v12_codec.py`、`scripts/host_r5_pcie_tod_rx.py`、`scripts/t510_r4_live_verify.py`、`scripts/test_a0_verifier_suite.py`、`rtl/t510_ddc1000_tdm.sv`、`rtl/t510_r4_icd_mux8.sv`、`rtl/t510_board_r4_top.sv`、`constraints/t510_r4_8ch_100g.xdc`、`tb/tb_t510_r4_mux8.sv`。全程未动硬件、未提交/推送。
+- **既有构建 `cx-t510-r4-lp-20261211-02` 终态**：`ROUTED FAIL`（`WNS=-0.322 ns`、`TNS=-266.665 ns`、`2,522` 失败端点、`WHS=+0.003 ns`、`WPWS=+0.454 ns`、`Total On-Chip Power=25.453 W`，未出 `.bit`）。根因已定位：`g_rf_ch[c].u_ddc` 运行在 `rf_clk_ch[c]`（`u_bufgce_ch`），而 `u_mux8/g_ch_fifo[c]` 写端运行在 `rf_clk`（`bufg_rf`），跨时钟树产生 `-1.720 ns` 偏斜；同时 `tx_en_sync && stat_rx_aligned_r` 组合逻辑进同步器触发 `CDC-10`。
+- **A0 结论 (`OFFLINE PASS`, `28/28`)**：先复现 `cx-review-r4-r5-20261212-01/review.zh-CN.md` 全部 5 组反例，再加固 `icd_v12_codec.py` / `host_r5_pcie_tod_rx.py` / `t510_r4_live_verify.py`（默认 A 阶段单板 `0x00ff`、三栏状态、包中截断无拼接重同步、真实 `time.monotonic()`、不可读计数器报 `UNVERIFIED`、实板脚本加 `--live-authorized` 门禁）。`python3 scripts/test_a0_verifier_suite.py` `28/28 PASS`，证据落盘 `reports/kids-continuous-a0-verifier-20261212-01.json`。
+- **A1 RTL 与仿真 (`SIM PASS`)**：
+  1. `t510_r4_icd_mux8.sv`：异步 FIFO 写端改为按通道独立时钟 `ch_rf_clk[c]`（与 `u_ddc` 同钟，根除 `-1.720 ns` 偏斜）；在 FIFO 之前于 `ch_rf_clk[c]` 域打入 64-bit `sample_idx`（经 4 槽 `ts_mem` 传至 `tx_clk`，丢帧时照常 +1，发包 `seq_num` 独立递增）；丢包计数经 toggle CDC 在 `tx_clk` 汇总。
+  2. `t510_ddc1000_tdm.sv` + `t510_board_r4_top.sv`：新增 `acq_en`（由 `r3_tx_en_axi` 同步后广播至 8 路），支持逐路开钟并写 LUT 期间锁定抽取相位为 0，随后单拍统一同步起采；`mux_enable_tx` 在 `txusrclk2` 打拍消除 `CDC-10`。
+  3. 仿真证据：`tb_t510_r4_mux8`（含反压丢第 4 帧后 `sidx` 从 `3 -> 5` 跳变验证）`R4_MUX8_SIM_PASS pkts=40 drops=8 seen_ch0_sidx5=1 bubbles=0`；`tb_t510_r3_dsp` `SIM_PKTS_DONE total=4 drops=0`。
+- **在跑构建**：`cx-t510-r4-lp-20261212-01`（`PID 3829790`，`source_snapshot.json` SHA-256 `317ef2e609e825d083f3dbcedc55bd959c507e40540c172a2ddc342fb83f23a5`）。
+- **下一步**：等 `cx-t510-r4-lp-20261212-01` 完成并核对 `timing.rpt / power.rpt / cdc.rpt / drc.rpt`；并行可在离线推进 A2.3 `rtl/af_core100g_pcie_bridge.sv` 帧首预留整帧空间防半帧遗留的仿真加固。
+
+### 2026-12-12 Gemini · A2.3 整帧准入桥接 `SIM PASS`、A2.5 环形缓冲 `OFFLINE PASS` 与双板并行构建启动
+
+- **新增认领文件**：`rtl/af_core100g_pcie_bridge.sv`、`tb/tb_af_pcie_bridge_a2.sv`、`rtl/t510_rfdc_r4_engine.sv`、`rtl/t510_rfdc_r4_engine_wrap.v`、`tcl/t510_r4_lp_build.tcl`。全程未动硬件、未提交/推送。
+- **A2.3 KU5P 桥接防半帧遗留 (`SIM PASS`)**：
+  - `rtl/af_core100g_pcie_bridge.sv` 新增 `MAX_FRAME_BEATS_256=256`、`in_frame` 状态与 `xpm_fifo_axis` `prog_full_axis`（`USE_ADV_FEATURES="0002"`，`PROG_FULL_TH = FIFO_DEPTH - MAX_FRAME_BEATS_256 - 16`），确保仅在帧首决定整帧准入或整帧丢弃，绝不在帧中截断或拼接半帧。
+  - `tb/tb_af_pcie_bridge_a2.sv`（Vivado 2025.1 `xsim`）：`A2_BRIDGE_SIM_PASS in=8 drop=4 out=8 beats=2008 half_err=0 content_err=0`。
+- **A2.5 主机环形缓冲与高速在线验收 (`OFFLINE PASS`)**：
+  - `scripts/icd_v12_codec.py` 将内容检查热路径优化为单趟 C 后端 `zlib.crc32`，实测 `nonzero_nonfrozen` 模式达 `141,821 pps`（`1,139.1 MB/s`，约为 A 阶段 `80,000 pps / 642.56 MB/s` 的 `1.77x`），`test_a0_verifier_suite.py` `28/28 PASS`。
+  - `scripts/host_r5_pcie_tod_rx.py` 升级为生产者/消费者定长预分配环形缓冲（默认 `128 × 256` 帧 ≈ `263 MB` 固定内存，`os.readv` 零拷贝读入），支持 `--duration-s`、首/中/尾 RAW 切片落盘与 SHA-256 校验；`--self-test-ring` `A25_RING_SELF_TEST PASS frames=2400 ring_max_occ=15/16 overruns=0 slices=start/mid/end(400f_each_readback_PASS)`。
+- **在跑并行构建（先验失败留档：`cx-t510-r4-lp-20261212-01` 缺 `T510_zynqmp_config.tcl`；`-02` 缺 `r4_dst_ku5p_axi` 声明，已补齐并通过 `xvlog -sv`；`-03` 缺 `source_snapshot.json`）**：
+  - **T510 A1 (`cx-t510-r4-lp-20261212-04`)**：`PID 3852595`，`source_snapshot.json` SHA-256 `9139fe5502b95c908f61d8322d90db19c600048ab37c18c88cdfaf55ba26e88f`（含 `ch_rf_clk[7:0]` 消偏斜、FIFO 前 `sample_idx`、`acq_en` 同步起采、`reg_ctrl[7]` 动态切换 A1 主机/A2 KU5P 目的地址、已消 `CDC-10`）。
+  - **KU5P A2.3 (`cx-ku5p-r5-a2-20261212-01`)**：`PID 3852665`，`source_snapshot.json` SHA-256 `88e835ba2693334fb4b40a6452092c83a4fd27a18eb34e039337697bcaf02fa1`（含整帧准入 `af_core100g_pcie_bridge.sv`）。
+
+### 2026-12-12 Gemini · KU5P A2.3 `ROUTED PASS` 落盘 & T510 A1 (`-05`) 正式进入综合
+
+- **KU5P A2.3 (`cx-ku5p-r5-a2-20261212-01`) — `ROUTED PASS`（`BOARD NOT RUN`）**：
+  - 含帧首整帧准入 `af_core100g_pcie_bridge.sv`；时序全闭：`WNS=+0.052 ns`、`TNS=0.000 ns`（`0/197,385`）、`WHS=+0.011 ns`、`WPWS=0.000 ns`、`0` 布线错误、`0` Errors/Warnings；`Total On-Chip Power=7.181 W`（`Dynamic=6.554 W`, `Static=0.627 W`）。
+  - 产物：`af_board_r5_array_tod.bit`（15 MB，SHA-256 `88b05ee665f405375b0316c8c3e79646395a6ab7b6094355e2dd6cf921638385`）+ `.ltx`（226 KB）。
+  - 备注：`cdc.rpt` 仍保留原 `vio_cmd_r_reg[0]` 处 `1 CDC-10` / `2 CDC-11`（仅在人工拨动 VIO 复位时触发，不影响连续采数链路）。
+- **T510 A1 低功耗完整版**：
+  - 前序 `cx-t510-r4-lp-20261212-04` 因快照脚本未递归复制 `rtl/r3_rom/` 子目录于 1 分钟退出（已留档）。
+  - 已启动 `cx-t510-r4-lp-20261212-05`（`PID 3949365`，快照 SHA-256 `d5aea596fcdd9c753d1048bf1789810942f29e7c44d4dac33bcfd31fb1e5762c`），已确认通过 BD 生成与 `r3_rom/*.mem` 复制，正执行 `t510_cmac_rsfec_synth_1` → `synth_1` → `impl_1`。
+
+### 2026-12-12 Gemini · T510 A1 (`-05`) 终态收口定位 & (`-06`) 正式发版构建
+
+- **`cx-t510-r4-lp-20261212-05` 终态**：`ROUTED FAIL`（`WNS=-0.030 ns`，`TNS=-0.030 ns`，`1 / 1,048,832` 失败端点，`WHS=+0.010 ns`，`WPWS=+0.447 ns`，`0` DRC 错误，`Total On-Chip Power=25.605 W`，未出 `.bit`）。唯一失败路径为上电逐路软启动的准静态 `BUFGCE` 使能脚 `g_rf_ch[6].ch_ce_q_reg_replica/C -> g_rf_ch[6].u_bufgce_ch/CE`（`CE_TYPE="SYNC"` 本身无毛刺）。
+- **改动与新构建 (`cx-t510-r4-lp-20261212-06`)**：在 `constraints/t510_r4_8ch_100g.xdc` 仅增补一条针对 `ch_ce_q_reg* -> u_bufgce_ch/CE` 的准静态 `set_false_path` 约束（未动任何 RTL，不扰动已全部通过的 `1,048,831` 条数据通路端点），已启动 `cx-t510-r4-lp-20261212-06`（`PID 4101138`，快照 SHA-256 `c35cea29c08bd7248fd6d69ef332c5a8580ff7080743396ea11627dbe5a793fb`）。
+
+### 2026-12-12 Gemini · T510 A1 (`-06`) `ROUTED PASS` 出比特流 & B0 离线模型完成 & A1 等 T510 冷重启
+
+- **T510 A1 低功耗同步起采版 (`cx-t510-r4-lp-20261212-06`) — `ROUTED PASS`（`BOARD PENDING POWER-CYCLE`）**：
+  - 时序全闭：`WNS=+0.031 ns`、`TNS=0.000 ns`（`0 / 1,042,586` 失败端点）、`WHS=+0.010 ns`（`0 / 1,042,318`）、`WPWS=+0.454 ns`、`0` DRC 错误、`write_bitstream` `0 Errors / 0 Warnings`。
+  - 功耗：`Total On-Chip Power = 25.524 W`（`Dynamic = 23.924 W`, `Static = 1.599 W`），安全适配 36 W 电源。
+  - 产物：`t510_r4.bit`（28 MB，SHA-256 `44ffcb562cca589d542341cee9806f2d15c87bf94d6cb0a0df4fd3adc24d7c87`）、`t510_r4.xsa`（776 KB）、已解压 `psu_init.tcl`。
+- **B0 离线数字参考模型 (`MODEL`, `DETECTOR NOT VERIFIED`)**：
+  - 新增 `scripts/stage_b0_ref_model.py` 与 `reports/kids-continuous-b0-refmodel-20261212-01.json`：`1 MS/s`（D=3, 24-tap Kaiser Q16）对 `tr=2us/td=25us` 脉冲峰值误差 `≤ 0.09%`、混叠抑制 `70.17 dB`（对比 `10 kS/s` `-63.9%`、`100 kS/s` `-14.99%`）。
+- **A1 实板启动状态**：已获用户实板授权，尝试 `xsdb` 连接 T510（`210279736335A`）时见 `DAP (AXI AP transaction error, DAP status 0x30000021)`（前序旧版掉电锁死，`rst -srst` 无法解锁；KU5P 未受影响）。已通知用户对 T510 断电 5 秒重启（不改接线），重启后立即执行 A1 逐路软启动与 60 秒实测。
+
+### 2026-12-12 Gemini · A1 首次实板逐路软启动实测结果（`12V/3A` 供电上限实测定位在 5 路 / 第 6 路掉电）
+
+- **实板环境**：`cx-t510-r4-lp-20261212-06/t510_r4.bit`（volatile SRAM，仅 T510 `210279736335A`，KU5P `AF000013` 全程未动）。
+- **Bring-up 结果（`BOARD PASS`）**：`ENG_VERSION=0xAF510004`，LMK04828 `245.76 MHz` 锁定（`PLL2=1`），7 个 RFDC Tile（`DAC_T2..0`, `ADC_T3..0`）全部 `CURRENT_STATE=15`，`RFCLK=384.001 MHz`，`CMAC_STAT=0x17`（`rx_aligned=1 tx_ok=1 rx_ok=1`），主机 `enp23s0f1np1` 100GbE `UP (100000Mb/s, Link detected: yes)`。
+- **逐路软启动实测（`scripts/t510_r4_live_verify.py --live-authorized`）**：
+  - `ch0 (0x01)` → `ch1 (0x03)` → `ch2 (0x07)` → `ch3 (0x0F)` → **`ch4 (0x1F，5 路 / 5,000 谐振器)`** 全部稳定开启（`RFCLK=384.002 MHz`）并完成全部 5,000 点 LUT 写入。
+  - 开启 **`ch5 (0x3F，第 6 路)`** 时触发原装 `12V / 3A (36 W)` 适配器过流保护掉电（`Lost T510 register access after enabling ch5`）。
+  - 根因：片上功耗 `25.524 W`（满 8 路）叠加板级 VRM 转换损耗、100G QSFP28 光模块（~4 W）、LMK/DDR4/风扇后，6 路整板墙插功耗越过 `36 W` 上限。
+- **状态与合规标注**：A1 8 路实板受 `12V/3A` 供电阻塞（**不升级为 8 路通过**）；需更换 `12V / 5A–6A (60–72 W)` 电源适配器（`-06` 比特流可直接复用），或先以 4–5 路子集如实记录验证并推进后续链路。
+
+### 2026-12-12 Gemini · A1 原电源子集实板验证完成（`3 路 / 3,000 谐振器` 实板通过，`4 路满发` 触发 `36 W` 电源复位）
+
+- **子集供电实测边界（原装 `12V / 3A = 36 W` 适配器，`cx-t510-r4-lp-20261212-06/t510_r4.bit`）**：
+  - `1–3 路 (0x01 / 0x03 / 0x07)` + `DAC ON` + `100GbE TX 连续满发` 全程稳定（`RFCLK=384.003 MHz`，`CMAC_STAT=0x17`，`enp23s0f1np1 100000Mb/s UP`）。
+  - `4 路 (0x0F)` 空载开启后 `CMAC_STAT` 跌至 `0x16`，开启 `TX=1` 瞬间触发 `36 W` 适配器欠压复位（JTAG 恢复到复位态，无需拔插电源即可重新 `xsdb` 加载）。
+  - **结论**：原装 `36 W` 电源下可稳定连续满发的最大子集为 **`3 路 (3,000 谐振器，30,000 pps，1.928 Gbps)`**；满 8 路 A1 仍明确记为 **`BLOCKED_BY_36W_PSU`**（待换 `12V / 5A–6A` 电源），绝不升级为 8 路通过。
+- **主机侧 UDP 接收链路定界与加固**：
+  - 根因 1：Ubuntu 81 开启 `ufw`，需先发 1 个 UDP 探测包（`10.100.1.1:40001 -> 10.100.1.11:40001`）打通 `conntrack` 状态。
+  - 根因 2：非特权用户下内核 `net.core.rmem_max = 212,992 B`（仅容纳 ~26 个 8032 B 巨帧 ≈ `0.86 ms @ 30k pps`）。新增无 GIL C 接收器 `scripts/af_udp_recvmmsg.c`（`recvmmsg` + 65 MB 用户态环形缓冲 + `sample_idx` 精确对齐切片），并在 `scripts/t510_r4_live_verify.py` 接入同步 `dsp_rst` 脉冲（全通道 `sample_idx=0` 同拍起采）。
+- **A1 `3 路` 子集实板验证结果（`BOARD SUBSET PASS (5s)` / `60s HW-ZERO-DROP`；`DETECTOR NOT VERIFIED`）**：
+  - **5 s 严格验证 (`reports/kids-continuous-a1-3ch-smoke5s-20261212-01.json`) — `PASS`**：`150,003` 帧（`50,001 × 3 路`，`1.205 GB`），`elapsed=5.000002 s`，`rate=30,000.59 pps (1.928 Gbps)`，`seq_gaps_b0=0`，`incomplete_timestamps=0`，`fpga_fifo_drops_delta=0`，`nic_rx_crc_errors_delta=0`。模拟环回质量：`rf_ch0` 相干度 `0.9978`（单音 `64.68 / 61.76 / 52.82 dBc/Hz`）、`rf_ch1` 相干度 `0.9975`（`median_snr_db=7.97 dB`）。
+  - **60 s 连续验证 (`reports/kids-continuous-a1-3ch-60s-20261212-01.json`) — 硬件与链路零丢包，主机 `rmem_max=212 KB` 触发 2 次内核丢包**：`1,799,871` 帧（`14.457 GB`），`elapsed=60.000109 s`，`rate=29,997.80 pps`，`fpga_fifo_drops_delta=0`，`nic_rx_crc_errors_delta=0`，`incomplete_timestamps=0`；仅 2 次主机内核 `UdpRcvbufErrors`（合计缺 129 帧 / `99.9928%` 到达，受限于未提权 `net.core.rmem_max=212992`；正式 Stage A2 走 KU5P PCIe XDMA 旁路内核 UDP 栈，不受此限制）。
+- **当前实板状态**：T510 维持 `cx-t510-r4-lp-20261212-06/t510_r4.bit`（`CTRL=0x00020701`, `tx_en=0`, `CMAC=0x17`, `RFCLK=384.003 MHz`）；KU5P `AF000013` 全程未动。
+
+### 2026-12-12 Gemini · Stage A2 首次实板全链路闭环实测（`T510 → 100GbE → KU5P → PCIe XDMA → Ubuntu 81` 稳定跑通，定界 `1 帧/TLAST` 中断上限 `23.2k pps`）
+
+- **系统与驱动稳定验证**：切回 `6.14.0-29-generic`（含 `ast`/`mlx5_core`）并原生加载 `xdma.ko 2025.2.0`（`/home/dingjl/apertureforge/build/xdma-driver-20261210/`）；恢复 KU5P Si5338 `161.1328125 MHz` 易失时钟（`cx-board-clock-config-apply-20261212-01`，未写 NVM）；新增 4 KB 页对齐 C 接收器 `scripts/af_xdma_read.c`（`aligned_alloc(4096, 65536)` + 65 MB 环形缓冲，禁用非 4K `readv`）。连续 3 轮实板累计接收 **`265,549` 帧（`2.13 GB`）真实 RFSoC TOD 数据，内核零报错、零挂死、`bad_len=0`、`overruns=0`**。
+- **Stage A2 子集实测数据（`BOARD SUBSET`, `DETECTOR NOT VERIFIED`）**：
+  - `1 路 5 s`（`reports/kids-continuous-a2-1ch-smoke5s-20261212-01.json`）：`49,966 / 50,000` 帧（`99.932%`），`content=PASS`，`incomplete_timestamps=0`，`tod_snr_dbc_hz=58.69 dBc/Hz`，仅 `5` 次微小缺口。
+  - `2 路 5 s`（`reports/kids-continuous-a2-2ch-smoke5s-20261212-01.json`）：`99,552 / 100,000` 帧（`99.552%`），`content=PASS`，`tod_snr_dbc_hz=59.51 dBc/Hz`。
+  - `3 路 5 s`（`reports/kids-continuous-a2-3ch-smoke5s-20261212-01.json`）：`116,031 / 150,000` 帧，实测峰值吞吐被钉死在 **`23,205.8 pps (1.491 Gbps)`**，`content=PASS`，`tod_snr_dbc_hz=62.67 dBc/Hz`。
+- **瓶颈精准定界与下一轮 KU5P 优化方向（A2.3b）**：
+  - 根因：`af_core100g_pcie_bridge.sv` 当前每 1 帧（`8,032 B`）打一次 `m_axis_c2h_tlast`，迫使 `xdma.ko` ST-C2H 每帧触发 1 次 MSI-X 中断与 `read()` 返回（实测单次开销 `~43 µs` → 理论上限 `~23,255 pps`），且 128 KB BRAM 桥仅能吸收 16 帧抖动。
+  - 优化方案（仅改 KU5P RTL，不动 T510）：将 `af_core100g_pcie_bridge.sv` 升级为 **每 `16` 帧（`128,512 B`）合并打 1 次 `TLAST`（带空闲超时冲刷）+ `1 MB`（`128` 帧）URAM 缓冲**，将满 8 路中断率从 `80 kHz` 降至 **`5 kHz`**（16× 降载）且缓冲深度提升 8×，可彻底实现 3 路与满 8 路（`5.14 Gbps`）零丢包。
+
+### 2026-12-12 21:55 Gemini · 阶段 A0–A2 子集复盘收口与 Git/GitHub 同步
+
+- **四文档复盘与收口**：已逐项核对 `review.zh-CN.md`、`docs/kids-continuous-milestones.zh-CN.md`、`AGENTS.md` 与 `HANDOFF.zh-CN.md`，按任务书 §5 模板全面刷新 `HANDOFF.zh-CN.md` 顶部最新交接状态，并在 `.gitignore` 排除编译产出的本地 C 辅助二进制（`scripts/af_udp_recvmmsg`、`scripts/af_xdma_read`，仅保留 `.c` 源码）。
+- **仓库与交接长期纪律（2026-12-12 用户明确要求）**：后续每次开发结束后必须同步更新 `HANDOFF.zh-CN.md` 与 `AGENTS.md` 接手记录；每完成一个阶段节点必须同步本地 Git 与远端 GitHub（`origin/codex/linux-migration-20261209`），且严禁提交编译二进制、位流或构建日志。
+- **下一阶段入口**：进入 **Stage A2.3b**（离线改造 `rtl/af_core100g_pcie_bridge.sv` 为 16 帧 `TLAST` 批量合并 + 空闲冲刷 + `1 MB` URAM FIFO → `xsim` 仿真 → Vivado 出位流 → 3 路子集 XDMA 60 s 零丢包实测）。

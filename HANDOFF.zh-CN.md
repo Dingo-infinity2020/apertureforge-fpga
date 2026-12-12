@@ -1,6 +1,37 @@
 # ApertureForge 接手指南与开发复盘（2026-12-12）
 
-> **系统主线目标**：基于 **2 × MicroPhase AntSDR T510（`xczu47dr-ffve1156-2-i`） + 1 × 4 口 100GbE 交换机 + 1 × FNIC-KU5P（`xcku5p-ffvb676-1-i`） + Ubuntu 81（`10.204.14.125`）**，构建 **16 RF 通道 / 16,000 超导 MKIDs 谐振器** 连续 TOD（`≥10.000 kHz` `int32 I/Q`，`1.556–3.052 GHz` 2nd Nyquist 直接射频采样，SNR `≥100 dBc/Hz`）及单光子/声子脉冲读出平台。
+> **2026-12-12 用户确认的执行顺序，优先于下方旧路线**。先读[两阶段任务书](docs/kids-continuous-milestones.zh-CN.md)。A 用一块 T510 和一块 KU5P 完成 8 路 × 1,000 点 × 10 kHz 连续 30 分钟，验证时间对齐、数据完整、功耗稳定和射频实测。先查 R4 低功耗构建，修验收误判和逐路启动配表，再做实板联调。A 通过后直接转 B，先一条线、几个频点的高速连续原始 I/Q，建议从 1 点到 4 点、目标每点 1 MS/s。完成后汇总成果。双板 16,000 点与大规模事件处理后移。当前任务书不新增硬件或提交权限。
+
+> **远期拓扑参考（A、B 完成后再评估）**：基于 **2 × MicroPhase AntSDR T510（`xczu47dr-ffve1156-2-i`） + 1 × 4 口 100GbE 交换机 + 1 × FNIC-KU5P（`xcku5p-ffvb676-1-i`） + Ubuntu 81（`10.204.14.125`）**，构建 **16 RF 通道 / 16,000 超导 MKIDs 谐振器** 连续 TOD（`≥10.000 kHz` `int32 I/Q`，`1.556–3.052 GHz` 2nd Nyquist 直接射频采样，SNR `≥100 dBc/Hz`）及单光子/声子脉冲读出平台。
+
+---
+
+## 零、最新交接（2026-12-12 21:55 · Stage A0–A2 子集阶段收口，按任务书 §5 模板）
+
+- **日期 / 代理 / 分支 / 写者**：`2026-12-12 21:55 CST`；`Gemini`；分支 `codex/linux-migration-20261209`（本轮同步本地 Git 与远端 GitHub）；当前唯一写者 `Gemini`。
+- **阶段与结论（严格分层，`DETECTOR NOT VERIFIED`）**：
+  - **A0 离线验收修严**：`OFFLINE PASS`（`28/28` 用例通过，`icd_v12_codec.py` `141,821 pps / 1,139.1 MB/s`，已堵住 `review.zh-CN.md` 全部 4 项误判）。
+  - **A1 T510 8 路低功耗单板**：`ROUTED PASS`；`BOARD SUBSET PASS`（仅 `3 路 / 3,000` 谐振器 `5 s` 零丢包、`60 s` 硬件与网卡零丢包）；满 `8 路` 为 `BLOCKED`（原配 `12V / 3A = 36 W` 电源上限实测为 3 路满发，4 路 `tx_en=1` 欠压复位，第 6 路 `ch5` 触发 OCP；不升格为 8 路通过）。
+  - **A2 KU5P 桥接与端到端 DMA（`T510 → 100GbE → KU5P → PCIe XDMA → Ubuntu 81`）**：`SIM PASS` + `ROUTED PASS`；`BOARD SUBSET BLOCKED`（全链路实板连续接收 `265,549` 帧 / `2.13 GB`、`bad_len=0`、内核零错零挂死，但每帧 `TLAST` 将 `xdma.ko` ST-C2H 吞吐钉死在 `23,205.8 pps / 1.491 Gbps`，尚不足以零丢包承接 3 路 `30k pps` 或 8 路 `80k pps`）。
+  - **A3 8 路 30 分钟联调与抽样落盘**：`NOT RUN`（等待 A2.3b 批处理改造 + T510 `12V / 5A–6A` 电源到位）。
+  - **B0–B2 高速少谐振器原始 I/Q**：`B0 MODEL PASS`（离线数字参考模型 `1 MS/s` D=3 24-tap Kaiser 峰值误差 `≤ 0.09%`、混叠抑制 `70.17 dB`）；`B1/B2 NOT RUN`（按任务书，A 未过前不转 B 实板）。
+- **构建、位流、脚本与工具基线（Vivado/Vitis `2025.1`）**：
+  - T510 A1 低功耗位流（`AF510004`）：`/home/dingjl/apertureforge/build/cx-t510-r4-lp-20261212-06/t510_r4.bit`（SHA-256 `44ffcb562cca589d542341cee9806f2d15c87bf94d6cb0a0df4fd3adc24d7c87`，`WNS=+0.031 ns`, `TNS=0`, `WHS=+0.010 ns`, `WPWS=+0.454 ns`, `0` DRC, `Total On-Chip Power=25.524 W`）。
+  - KU5P A2.3 整帧预留桥位流（`AF000014`）：`/home/dingjl/apertureforge/build/cx-ku5p-r5-a2-20261212-01/af_board_r5_array_tod.bit`（SHA-256 `88b05ee665f405375b0316c8c3e79646395a6ab7b6094355e2dd6cf921638385`，`WNS=+0.052 ns`, `7.181 W`）。
+  - 关键脚本与测试：`scripts/icd_v12_codec.py`、`scripts/test_a0_verifier_suite.py`、`scripts/t510_r4_live_verify.py`、`scripts/host_r5_pcie_tod_rx.py`、`scripts/af_udp_recvmmsg.c`、`scripts/af_xdma_read.c`、`scripts/stage_b0_ref_model.py`。
+- **读出配置与实测摘要**：
+  - 读出线：当前子集 `1–3` 路 RF × `1,000` 槽位/路 @ `10.000 kS/s`（`int32 I/Q`，`8,032 B/帧`），共同采样域 `sample_idx` + 同步 `dsp_rst` 脉冲对齐；`ADC0↔DAC0`、`ADC1↔DAC1` 模拟环回，其余通道无真实探测器（`DETECTOR NOT VERIFIED`）。
+  - A1 `3 路 5 s`（`reports/kids-continuous-a1-3ch-smoke5s-20261212-01.json`）：`150,003` 帧（`50,001 × 3`、`1.205 GB`），`5.000002 s`，`30,000.59 pps`，`seq_gaps_b0=0`、`incomplete_timestamps=0`、`fpga_fifo_drops_delta=0`、`nic_rx_crc_errors_delta=0`；`rf_ch0/1` 相干度 `0.9978 / 0.9975`（`rf_ch0` 单音 `64.68 / 61.76 / 52.82 dBc/Hz`）。
+  - A1 `3 路 60 s`（`reports/kids-continuous-a1-3ch-60s-20261212-01.json`）：`1,799,871` 帧（`14.457 GB`），`60.000109 s`，`29,997.80 pps`，`fpga_fifo_drops_delta=0`、`nic_rx_crc_errors_delta=0`，仅因非 root `net.core.rmem_max=212992` 触发 2 次内核 `UdpRcvbufErrors`（缺 129 帧 / `99.9928%`）。
+  - A2 端到端 `1/2/3 路 5 s`（`reports/kids-continuous-a2-{1,2,3}ch-smoke5s-20261212-01.json`）：分别实收 `49,966`（`99.932%`, `58.69 dBc/Hz`）、`99,552`（`99.552%`, `59.51 dBc/Hz`）、`116,031`（`23,205.8 pps`, `62.67 dBc/Hz`），全部 `bad_len=0`、`overruns=0`、`content=PASS`。
+- **当前现场状态（安全空闲）**：
+  - Ubuntu 81：内核永久锁回 `6.14.0-29-generic`（`gdm3` 正常），udev 永久授权 `/etc/udev/rules.d/99-digilent-jtag.rules` & `99-xdma.rules`，`xdma.ko 2025.2.0` 已加载，`/dev/xdma0_c2h_0` 归属 `dingjl:rw`；管理网口 `eno2np1` 未动。
+  - KU5P（`210279918483A`）：易失 SRAM 驻留 `cx-ku5p-r5-a2-20261212-01`（`USR_ACCESS=0xaf000014`），Si5338 易失 RAM 锁定 `161.1328125 MHz`（`cx-board-clock-config-apply-20261212-01`，未写 NVM），`aln=1, rxs=1, rsf=1, am=0xf, lnk=1, axi=250.000 MHz`。
+  - T510（`210279736335A`）：易失 SRAM 驻留 `cx-t510-r4-lp-20261212-06`（`0xAF510004`），`CTRL=0x00020181`（`tx_en=0`, `dst_ku5p=1`），`CMAC=0x17`，`RFCLK=384.002 MHz`；100GbE 光纤直连 `T510 QSFP0 → KU5P QSFP0`。
+- **尚未验证项与下一位先做的一件事**：
+  - 未验证：KU5P 批处理零丢包（3 路 & 8 路）、满 8 路 30 分钟连续在线校验与抽样落盘（A3）、Stage B 实板与真实超导探测器（`DETECTOR NOT VERIFIED`）。
+  - **下一步先做**：离线改造 KU5P `rtl/af_core100g_pcie_bridge.sv`（**A2.3b：16 帧 `TLAST` 批量合并 + 空闲冲刷 + `1 MB` URAM FIFO**），完成 `xsim` 仿真与 Vivado 独立目录出位流，先在现有 3 路子集跑通 `30,000 pps` 经 KU5P XDMA 60 s 100% 零丢包；待 `12V / 5A–6A` 电源到位后直接冲刺满 8 路 A1/A3 正式验收。
+- **长期协作纪律（2026-12-12 用户明确要求）**：每次开发结束即时更新接手记录（`HANDOFF.zh-CN.md` / `AGENTS.md`）；每经历一个阶段节点清理临时二进制后同步本地 `git` 与远端 GitHub。
 
 ---
 
@@ -9,13 +40,13 @@
 | 阶段 | 目标与芯片 | 版本 / 黄金构建目录 | 状态（严格分层） | 核心实测 / 工程成果 |
 |---|---|---|---|---|
 | **Stage B1–B5** | FNIC-KU5P 100GbE 通用底座 + PCIe Gen3 ×8 XDMA + 1,024 通道在线配参 KIDs 核 | `AF000007`–`AF000012` | **`SIM / ROUTED / BOARD PASS`** | PCIe DMA 单向 `3.805 GB/s` / 双向 `7.611 GB/s`，`100GbE → PCIe` 3,000 帧零错；1,024 通道 `ICD v1.1` `9/9` 逐比特零错 |
-| **Stage B6–B7** | FNIC-KU5P 4,096 通道 URAM 全片实板 + 维纳滤波 + 多能峰能谱 + SYSMON 功耗 | `AF000013` / `cx-core100g-kids4096-20261210-01`（**当前驻留 KU5P SRAM**） | **`SIM / ROUTED / BOARD PASS`** | `WNS=+0.036 ns, WHS=+0.008 ns`，`7.149 W`（`u_kids_core` 仅 `0.083 mW/像素`，结温 `39.30 °C`）；维纳滤波 $R: 3.766 	o 4.965$（`+31.84%`），三能峰 `768/768` 线性度 $R^2=0.999989$（[B7 报告](reports/paper-b7-kids4096-ku5p-20261210.json)） |
+| **Stage B6–B7** | FNIC-KU5P 4,096 通道 URAM 全片实板 + 维纳滤波 + 多能峰能谱 + SYSMON 功耗 | `AF000013` / `cx-core100g-kids4096-20261210-01`（历史基线，现已切换为 `AF000014`） | **`SIM / ROUTED / BOARD PASS`** | `WNS=+0.036 ns, WHS=+0.008 ns`，`7.149 W`（`u_kids_core` 仅 `0.083 mW/像素`，结温 `39.30 °C`）；维纳滤波 $R: 3.766 	o 4.965$（`+31.84%`），三能峰 `768/768` 线性度 $R^2=0.999989$（[B7 报告](reports/paper-b7-kids4096-ku5p-20261210.json)） |
 | **Stage R1** | T510 100GbE CMAC + ICD v1.2 阵列 TOD 发生器 | `AF510001` | **`SIM / ROUTED / BOARD PASS`** | `8,032 B` 巨帧 `79,604 pps / 5.142 Gbps`，`WNS=+0.028 ns`，`0` RS-FEC 错（[R1 报告](reports/t510-r1-core100g-20261210.json)） |
 | **Stage R2** | T510 纯 `xsdb` LMK04828 `245.76 MHz` + RFDC 2nd Nyquist 环回 | `AF510002` / `cx-t510-rfdc-r2-20261210-05` | **`ROUTED / BOARD PASS`** | `WNS=+0.217 ns @ 384 MHz`，无需交叉编译/SD 卡纯 `xsdb` 点亮 RFDC（`STATE=15`, `RFCLK=384.001 MHz`）（[R2 报告](reports/t510-r2-rfdc-loopback-20261210.json)） |
 | **Stage R3** | T510 单通道 `2×` 过采样 2048 点 PFB + 1,000 谐振器 TDM DDC + 100GbE | `AF510003` / `cx-t510-r3-20261211-03` | **`SIM / ROUTED / BOARD PASS`** | `WNS=+0.022 ns, WHS=+0.010 ns`；实板 `+404,726` 帧 `0` CRC 错 / `0` 丢包 / `9,999.97 pps`；1,000-Tone 梳状波去嵌入中位 SNR **`101.23 dBc/Hz`**（[R3 报告](reports/t510-r3-pfb-ddc-100g-20261210.json)） |
 | **Stage R4（时序基线）** | T510 8 RF 通道 / 8,000 谐振器（`80,000 pps / 5.17 Gbps`） | `AF510004` / `cx-t510-r4-20261211-09` | **`SIM PASS` + `ROUTED PASS`**；`BOARD` 受限于 `12V/3A` 电源 | 从 `-05`（`-0.612 ns / 45,108` 违例）→ `-07`（`-0.110 ns`）→ `-08`（`-0.047 ns`）→ **`-09`（`WNS=+0.001 ns`, `WHS=+0.007 ns`, `WPWS=+0.454 ns`, `0` DRC）**；实板持复位下全部 7 个 RFDC Tile 达 `STATE=15`、`RFCLK=384.001 MHz`，解复位时触发 `12V/3A (36 W)` 电源保护（`report_power` 测得 `37.044 W`, `VCCINT=30.74 A`） |
-| **Stage R4（定向低功耗）** | 同 8 通道 / 8,000 谐振器，适配原配 `12V / 3A (36 W)` + 逐通道 `BUFGCE` 软启 | `AF510004` / **`cx-t510-r4-lp-20261211-01`**（功耗已验）→ **`-lp-02`（构建中）** | **`SIM PASS`**；`-lp-01` 功耗暴降已验，`-lp-02` 收正出比特流中 | `-lp-01` 实测 `report_power`：**`Total On-Chip Power = 24.051 W`（`-12.99 W / -35.1%`），`VCCINT = 15.973 A`（`-14.76 A / -48.0%`）**，折算 12 V 侧 `~28–30 W`，稳稳落在原配 `12V/3A = 36 W` 内；`-lp-02` 正在修复 `bufg_rf`/`u_bufgce_ch` 跨时钟域偏斜并生成最终比特流 |
-| **Stage R5（KU5P 聚合）** | FNIC-KU5P 16 RF 通道 / 16,000 谐振器 ICD v1.2 实时监控 + 128 KB BRAM PCIe C2H DMA 桥接 | `AF000014` / **`cx-ku5p-r5-20261211-02`** | **`SIM PASS` + `ROUTED PASS` + `HOST SELF-TEST PASS`**；`BOARD NOT RUN` | `WNS=+0.017 ns`, `WHS=+0.011 ns`, `0` Errors/Warnings；`af_board_r5_array_tod.bit`（15 MB）+ `.ltx` 就绪；`scripts/host_r5_pcie_tod_rx.py` 自测 `160,000 pps / 10.281 Gbps`、`active_rf_mask=0xffff`、`0` 丢包、SNR `>116 dBc/Hz` |
+| **Stage R4（定向低功耗）** | 同 8 通道 / 8,000 谐振器，适配原配 `12V / 3A (36 W)` + 逐通道 `BUFGCE` 软启 | `AF510004` / **`cx-t510-r4-lp-20261212-06`**（**当前驻留 T510 SRAM**） | **`SIM PASS`**；`-lp-01` 功耗暴降已验，`-lp-02` 收正出比特流中 | `-lp-01` 实测 `report_power`：**`Total On-Chip Power = 24.051 W`（`-12.99 W / -35.1%`），`VCCINT = 15.973 A`（`-14.76 A / -48.0%`）**，折算 12 V 侧 `~28–30 W`，稳稳落在原配 `12V/3A = 36 W` 内；`-lp-02` 正在修复 `bufg_rf`/`u_bufgce_ch` 跨时钟域偏斜并生成最终比特流 |
+| **Stage R5（KU5P 聚合）** | FNIC-KU5P 16 RF 通道 / 16,000 谐振器 ICD v1.2 实时监控 + 128 KB BRAM PCIe C2H DMA 桥接 | `AF000014` / **`cx-ku5p-r5-a2-20261212-01`**（**当前驻留 KU5P SRAM**） | **`SIM PASS` + `ROUTED PASS` + `HOST SELF-TEST PASS`**；`BOARD NOT RUN` | `WNS=+0.017 ns`, `WHS=+0.011 ns`, `0` Errors/Warnings；`af_board_r5_array_tod.bit`（15 MB）+ `.ltx` 就绪；`scripts/host_r5_pcie_tod_rx.py` 自测 `160,000 pps / 10.281 Gbps`、`active_rf_mask=0xffff`、`0` 丢包、SNR `>116 dBc/Hz` |
 
 ---
 
@@ -38,7 +69,7 @@
 
 ---
 
-## 三、下一步与中长期规划（Roadmap）
+## 三、历史规划（执行顺序见页首两阶段任务书）
 
 1. **近期（立即执行）：Stage R4 低功耗满 8 路 `BOARD PASS`**
    - 等待正在后台运行的 **`cx-t510-r4-lp-20261211-02`** 完成（验证 `WNS >= 0`, `power.rpt <= 25 W`, `t510_r4.bit` 生成）。
@@ -95,7 +126,7 @@ Ubuntu 81 的 100GbE 对端已启用内核自带 `mlx5_core`。SLOT9 的 Connect
 
 时钟原始证据都在 Ubuntu 构建根。`cx-board-clock-config-apply-20261209-03` 保存两页备份、逐笔事务和首次采样。其退出状态 `FAILED 1` 来自首个窗口跨过输出启用时刻，配置已经完成。`cx-board-clock-config-repeat-20261209-01` 保存之后不写板的 30 窗稳态通过证据。以这两份证据一起判断；避免仅据首轮退出码重刷。
 
-## 接下来按什么顺序走
+## 历史 B 阶段安排（不作为当前待办）
 
 详细阶段规划、验收标准与权限边界见 [单口 100GbE 通用底座复盘与后续演进规划](docs/core100g-base-next-plan.zh-CN.md)。核心顺序如下：
 

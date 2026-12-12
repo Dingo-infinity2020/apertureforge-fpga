@@ -1,0 +1,612 @@
+{
+  "stage": "A0_OFFLINE_VERIFIER_SUITE",
+  "date": "2026-12-12",
+  "overall_status": "PASS",
+  "checks_passed": 28,
+  "checks_total": 28,
+  "elapsed_monotonic_s": 0.7559,
+  "review_counterexamples": [
+    {
+      "case": "review_counterexample:control",
+      "expected_status": "PASS",
+      "actual_status": "PASS",
+      "check_passed": true,
+      "active_rf_mask": "0xffff",
+      "rate_pps": 160000.0,
+      "failure_reasons": [],
+      "first_anomaly": null
+    },
+    {
+      "case": "review_counterexample:bad timestamp",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "check_passed": true,
+      "active_rf_mask": "0xffff",
+      "rate_pps": 160000.0,
+      "failure_reasons": [
+        "timestamp_frozen_errors=2032",
+        "timestamp_dup_rf_errors=2032"
+      ],
+      "first_anomaly": {
+        "pillar": "sync_and_mapping",
+        "reason": "timestamp_frozen",
+        "frame_index": 17,
+        "stream_byte_offset": 0,
+        "rf_ch_id": 0,
+        "sample_idx": 0
+      }
+    },
+    {
+      "case": "review_counterexample:wrong board",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "check_passed": true,
+      "active_rf_mask": "0xffff",
+      "rate_pps": 160000.0,
+      "failure_reasons": [
+        "board_rf_mapping_errors=2048"
+      ],
+      "first_anomaly": {
+        "pillar": "sync_and_mapping",
+        "reason": "stream_id_rf_ch_mismatch",
+        "frame_index": 1,
+        "stream_byte_offset": 0,
+        "stream_id": 1,
+        "rf_ch_id": 0,
+        "expected_stream_id": 0,
+        "sample_idx": 0
+      }
+    },
+    {
+      "case": "review_counterexample:RF0 only",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "check_passed": true,
+      "active_rf_mask": "0x0001",
+      "rate_pps": 10000.0,
+      "failure_reasons": [
+        "rate_out_of_tol(got=10000.0,expected=160000.0,tol=5.0%)",
+        "rf_mask_mismatch(got=0x0001,expected=0xffff)",
+        "incomplete_timestamps=128(missing_rf_total=1920)",
+        "complete_timestamps_too_few(got=0,min=1)"
+      ],
+      "first_anomaly": {
+        "pillar": "sync_and_mapping",
+        "reason": "missing_rf_channel_at_timestamp",
+        "frame_index": 17,
+        "stream_byte_offset": 0,
+        "sample_idx": 0,
+        "missing_rf_channels": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "seen_rf_channels": [
+          0
+        ]
+      }
+    },
+    {
+      "case": "review_counterexample:bad seq",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "check_passed": true,
+      "active_rf_mask": "0xffff",
+      "rate_pps": 160000.0,
+      "failure_reasons": [
+        "seq_gaps={0: 2, 1: 0}"
+      ],
+      "first_anomaly": {
+        "pillar": "transport",
+        "reason": "seq_gap_or_reset",
+        "frame_index": 801,
+        "stream_byte_offset": 0,
+        "stream_id": 0,
+        "rf_ch_id": 0,
+        "sample_idx": 50,
+        "expected_seq": 400,
+        "actual_seq": 1
+      }
+    }
+  ],
+  "a0_matrix": [
+    {
+      "case": "01_valid_8ch_seq_wrap_arbitrary_chunks",
+      "expected_status": "PASS",
+      "actual_status": "PASS",
+      "exit_code_sim": 0,
+      "check_passed": true,
+      "transport_status": "PASS",
+      "sync_status": "PASS",
+      "content_status": "PASS",
+      "hw_counters_status": "PASS",
+      "failure_reasons": [],
+      "first_anomaly": null
+    },
+    {
+      "case": "02_rf0_only_missing_channels",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "exit_code_sim": 1,
+      "check_passed": true,
+      "transport_status": "PASS",
+      "sync_status": "FAIL",
+      "content_status": "NOT_CHECKED",
+      "hw_counters_status": "NOT_APPLICABLE",
+      "failure_reasons": [
+        "rf_mask_mismatch(got=0x0001,expected=0x00ff)",
+        "incomplete_timestamps=32(missing_rf_total=224)",
+        "complete_timestamps_too_few(got=0,min=1)"
+      ],
+      "first_anomaly": {
+        "pillar": "sync_and_mapping",
+        "reason": "missing_rf_channel_at_timestamp",
+        "frame_index": 17,
+        "stream_byte_offset": 0,
+        "sample_idx": 0,
+        "missing_rf_channels": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "seen_rf_channels": [
+          0
+        ]
+      }
+    },
+    {
+      "case": "03_same_ts_dup_rf_missing_other",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "exit_code_sim": 1,
+      "check_passed": true,
+      "transport_status": "PASS",
+      "sync_status": "FAIL",
+      "content_status": "NOT_CHECKED",
+      "hw_counters_status": "NOT_APPLICABLE",
+      "failure_reasons": [
+        "timestamp_frozen_errors=1",
+        "timestamp_jump_errors=1",
+        "timestamp_dup_rf_errors=1",
+        "incomplete_timestamps=1(missing_rf_total=1)"
+      ],
+      "first_anomaly": {
+        "pillar": "sync_and_mapping",
+        "reason": "timestamp_frozen",
+        "frame_index": 62,
+        "stream_byte_offset": 0,
+        "rf_ch_id": 2,
+        "sample_idx": 7
+      }
+    },
+    {
+      "case": "04_wrong_stream_id_board",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "exit_code_sim": 1,
+      "check_passed": true,
+      "transport_status": "PASS",
+      "sync_status": "FAIL",
+      "content_status": "NOT_CHECKED",
+      "hw_counters_status": "NOT_APPLICABLE",
+      "failure_reasons": [
+        "unexpected_stream_errors=128",
+        "board_rf_mapping_errors=128"
+      ],
+      "first_anomaly": {
+        "pillar": "sync_and_mapping",
+        "reason": "unexpected_stream_id",
+        "frame_index": 1,
+        "stream_byte_offset": 0,
+        "stream_id": 1,
+        "rf_ch_id": 0,
+        "sample_idx": 0
+      }
+    },
+    {
+      "case": "05_wrong_chan_offset",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "exit_code_sim": 1,
+      "check_passed": true,
+      "transport_status": "PASS",
+      "sync_status": "FAIL",
+      "content_status": "NOT_CHECKED",
+      "hw_counters_status": "NOT_APPLICABLE",
+      "failure_reasons": [
+        "chan_offset_errors=1"
+      ],
+      "first_anomaly": {
+        "pillar": "sync_and_mapping",
+        "reason": "chan_offset_mismatch",
+        "frame_index": 36,
+        "stream_byte_offset": 0,
+        "rf_ch_id": 3,
+        "expected_chan_offset": 3000,
+        "actual_chan_offset": 3001,
+        "sample_idx": 4
+      }
+    },
+    {
+      "case": "06_frozen_timestamp_continuous_seq",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "exit_code_sim": 1,
+      "check_passed": true,
+      "transport_status": "PASS",
+      "sync_status": "FAIL",
+      "content_status": "NOT_CHECKED",
+      "hw_counters_status": "NOT_APPLICABLE",
+      "failure_reasons": [
+        "timestamp_frozen_errors=120",
+        "timestamp_dup_rf_errors=120"
+      ],
+      "first_anomaly": {
+        "pillar": "sync_and_mapping",
+        "reason": "timestamp_frozen",
+        "frame_index": 9,
+        "stream_byte_offset": 0,
+        "rf_ch_id": 0,
+        "sample_idx": 0
+      }
+    },
+    {
+      "case": "07_jumped_timestamp_continuous_seq",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "exit_code_sim": 1,
+      "check_passed": true,
+      "transport_status": "PASS",
+      "sync_status": "FAIL",
+      "content_status": "NOT_CHECKED",
+      "hw_counters_status": "NOT_APPLICABLE",
+      "failure_reasons": [
+        "timestamp_jump_errors=8"
+      ],
+      "first_anomaly": {
+        "pillar": "sync_and_mapping",
+        "reason": "timestamp_jump",
+        "frame_index": 41,
+        "stream_byte_offset": 0,
+        "rf_ch_id": 0,
+        "expected_sample_idx": 5,
+        "actual_sample_idx": 7
+      }
+    },
+    {
+      "case": "08_channel_skewed_by_1_step",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "exit_code_sim": 1,
+      "check_passed": true,
+      "transport_status": "PASS",
+      "sync_status": "FAIL",
+      "content_status": "NOT_CHECKED",
+      "hw_counters_status": "NOT_APPLICABLE",
+      "failure_reasons": [
+        "incomplete_timestamps=2(missing_rf_total=8)"
+      ],
+      "first_anomaly": {
+        "pillar": "sync_and_mapping",
+        "reason": "missing_rf_channel_at_timestamp",
+        "frame_index": 128,
+        "stream_byte_offset": 1020064,
+        "sample_idx": 0,
+        "missing_rf_channels": [
+          7
+        ],
+        "seen_rf_channels": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      }
+    },
+    {
+      "case": "09_mixed_cfg_epoch",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "exit_code_sim": 1,
+      "check_passed": true,
+      "transport_status": "PASS",
+      "sync_status": "FAIL",
+      "content_status": "NOT_CHECKED",
+      "hw_counters_status": "NOT_APPLICABLE",
+      "failure_reasons": [
+        "cfg_epoch_errors=64"
+      ],
+      "first_anomaly": {
+        "pillar": "sync_and_mapping",
+        "reason": "cfg_epoch_mismatch",
+        "frame_index": 65,
+        "stream_byte_offset": 0,
+        "expected_cfg_epoch": 1,
+        "actual_cfg_epoch": 2,
+        "rf_ch_id": 0,
+        "sample_idx": 8
+      }
+    },
+    {
+      "case": "10_trailing_truncated_frame",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "exit_code_sim": 1,
+      "check_passed": true,
+      "transport_status": "FAIL",
+      "sync_status": "PASS",
+      "content_status": "NOT_CHECKED",
+      "hw_counters_status": "NOT_APPLICABLE",
+      "failure_reasons": [
+        "trailing_truncated_bytes=3000"
+      ],
+      "first_anomaly": {
+        "pillar": "transport",
+        "reason": "trailing_truncated_frame_at_eof",
+        "frame_index": 256,
+        "stream_byte_offset": 2056192,
+        "trailing_bytes": 3000
+      }
+    },
+    {
+      "case": "11_bad_header_format",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "exit_code_sim": 1,
+      "check_passed": true,
+      "transport_status": "FAIL",
+      "sync_status": "FAIL",
+      "content_status": "NOT_CHECKED",
+      "hw_counters_status": "NOT_APPLICABLE",
+      "failure_reasons": [
+        "bad_header_frames=1",
+        "seq_gaps={0: 1, 1: 0}",
+        "timestamp_jump_errors=1",
+        "incomplete_timestamps=1(missing_rf_total=1)"
+      ],
+      "first_anomaly": {
+        "pillar": "transport",
+        "reason": "bad_header_fields",
+        "frame_index": 13,
+        "stream_byte_offset": 0,
+        "byte_offset": 96384,
+        "pkt_type": 2,
+        "n_chans": 1000,
+        "n_time_steps": 1,
+        "sample_fmt": 0,
+        "stream_id": 0,
+        "rf_ch_id": 4
+      }
+    },
+    {
+      "case": "12_mid_packet_fifo_full_resync_no_splice",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "exit_code_sim": 1,
+      "check_passed": true,
+      "transport_status": "FAIL",
+      "sync_status": "FAIL",
+      "content_status": "NOT_CHECKED",
+      "hw_counters_status": "NOT_APPLICABLE",
+      "failure_reasons": [
+        "mid_stream_truncation(events=1,bytes=4096)",
+        "seq_gaps={0: 1, 1: 0}",
+        "timestamp_jump_errors=1",
+        "incomplete_timestamps=1(missing_rf_total=1)"
+      ],
+      "first_anomaly": {
+        "pillar": "transport",
+        "reason": "mid_stream_truncated_frame",
+        "frame_index": 20,
+        "stream_byte_offset": 160640,
+        "byte_offset": 160640,
+        "discarded_bytes": 4096,
+        "resync_byte_offset": 164736
+      }
+    },
+    {
+      "case": "13_seq_jump",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "exit_code_sim": 1,
+      "check_passed": true,
+      "transport_status": "FAIL",
+      "sync_status": "PASS",
+      "content_status": "NOT_CHECKED",
+      "hw_counters_status": "NOT_APPLICABLE",
+      "failure_reasons": [
+        "seq_gaps={0: 1, 1: 0}"
+      ],
+      "first_anomaly": {
+        "pillar": "transport",
+        "reason": "seq_gap_or_reset",
+        "frame_index": 49,
+        "stream_byte_offset": 0,
+        "stream_id": 0,
+        "rf_ch_id": 0,
+        "sample_idx": 6,
+        "expected_seq": 48,
+        "actual_seq": 53
+      }
+    },
+    {
+      "case": "14_mid_stream_reset_restart",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "exit_code_sim": 1,
+      "check_passed": true,
+      "transport_status": "FAIL",
+      "sync_status": "FAIL",
+      "content_status": "NOT_CHECKED",
+      "hw_counters_status": "NOT_APPLICABLE",
+      "failure_reasons": [
+        "seq_gaps={0: 1, 1: 0}",
+        "timestamp_backward_or_reset_errors=8",
+        "timestamp_dup_rf_errors=64"
+      ],
+      "first_anomaly": {
+        "pillar": "transport",
+        "reason": "seq_gap_or_reset",
+        "frame_index": 65,
+        "stream_byte_offset": 0,
+        "stream_id": 0,
+        "rf_ch_id": 0,
+        "sample_idx": 0,
+        "expected_seq": 164,
+        "actual_seq": 0
+      }
+    },
+    {
+      "case": "15_all_zero_payload_content_fail_transport_pass",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "exit_code_sim": 1,
+      "check_passed": true,
+      "transport_status": "PASS",
+      "sync_status": "PASS",
+      "content_status": "FAIL",
+      "hw_counters_status": "NOT_APPLICABLE",
+      "failure_reasons": [
+        "all_zero_frames=128",
+        "frozen_payload_frames=120"
+      ],
+      "first_anomaly": {
+        "pillar": "content",
+        "reason": "all_zero_payload",
+        "frame_index": 1,
+        "stream_byte_offset": 0,
+        "rf_ch_id": 0,
+        "sample_idx": 0
+      }
+    },
+    {
+      "case": "16_frozen_payload_content_fail_transport_pass",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "exit_code_sim": 1,
+      "check_passed": true,
+      "transport_status": "PASS",
+      "sync_status": "PASS",
+      "content_status": "FAIL",
+      "hw_counters_status": "NOT_APPLICABLE",
+      "failure_reasons": [
+        "frozen_payload_frames=120"
+      ],
+      "first_anomaly": {
+        "pillar": "content",
+        "reason": "frozen_payload_identical_consecutive_frames",
+        "frame_index": 9,
+        "stream_byte_offset": 0,
+        "rf_ch_id": 0,
+        "sample_idx": 1
+      }
+    },
+    {
+      "case": "17_swapped_known_tones_content_fail_transport_pass",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "exit_code_sim": 1,
+      "check_passed": true,
+      "transport_status": "PASS",
+      "sync_status": "PASS",
+      "content_status": "FAIL",
+      "hw_counters_status": "NOT_APPLICABLE",
+      "failure_reasons": [
+        "pattern_mismatch_frames=32"
+      ],
+      "first_anomaly": {
+        "pillar": "content",
+        "reason": "pattern_mismatch:expected_peak_bin=100,got=110",
+        "frame_index": 1,
+        "stream_byte_offset": 0,
+        "rf_ch_id": 0,
+        "sample_idx": 0
+      }
+    },
+    {
+      "case": "18_throttled_rate_40kpps",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "exit_code_sim": 1,
+      "check_passed": true,
+      "transport_status": "FAIL",
+      "sync_status": "PASS",
+      "content_status": "NOT_CHECKED",
+      "hw_counters_status": "NOT_APPLICABLE",
+      "failure_reasons": [
+        "rate_out_of_tol(got=40000.0,expected=80000.0,tol=5.0%)"
+      ],
+      "first_anomaly": null
+    },
+    {
+      "case": "19_early_eof_and_short_duration",
+      "expected_status": "FAIL",
+      "actual_status": "FAIL",
+      "exit_code_sim": 1,
+      "check_passed": true,
+      "transport_status": "FAIL",
+      "sync_status": "PASS",
+      "content_status": "NOT_CHECKED",
+      "hw_counters_status": "NOT_APPLICABLE",
+      "failure_reasons": [
+        "early_eof(got=64,expected=256)",
+        "duration_insufficient(got=0.0008,min=1.0)"
+      ],
+      "first_anomaly": null
+    },
+    {
+      "case": "20_unreadable_hw_counter_unverified",
+      "expected_status": "UNVERIFIED",
+      "actual_status": "UNVERIFIED",
+      "exit_code_sim": 1,
+      "check_passed": true,
+      "transport_status": "PASS",
+      "sync_status": "PASS",
+      "content_status": "NOT_CHECKED",
+      "hw_counters_status": "UNVERIFIED",
+      "failure_reasons": [
+        "unreadable_counters=['fpga_fifo_drops']"
+      ],
+      "first_anomaly": null
+    }
+  ],
+  "cli_exit_code_checks": [
+    {
+      "cmd": "host_r5_pcie_tod_rx.py --self-test",
+      "expected_rc": 0,
+      "actual_rc": 0,
+      "check_passed": true
+    },
+    {
+      "cmd": "t510_r4_live_verify.py (no --live-authorized)",
+      "expected_rc": 2,
+      "actual_rc": 2,
+      "check_passed": true
+    },
+    {
+      "cmd": "t510_r4_live_verify.py --offline-self-test",
+      "expected_rc": 0,
+      "actual_rc": 0,
+      "check_passed": true
+    }
+  ]
+}
