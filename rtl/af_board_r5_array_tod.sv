@@ -449,7 +449,7 @@ module af_board_r5_array_tod #(
     wire [63:0] br_in_frames, br_out_frames, br_out_beats;
     wire [31:0] br_drop_frames;
 
-    af_core100g_pcie_bridge #(.FIFO_DEPTH(4096)) u_pcie_bridge (
+    af_core100g_pcie_bridge #(.FIFO_DEPTH(1024), .URAM_DEPTH(32768)) u_pcie_bridge (
         .s_clk            (txusrclk2),
         .s_rst            (dp_reset),
         .cfg_enable       (to_bridge_r),
@@ -593,21 +593,46 @@ module af_board_r5_array_tod #(
         .sbiterr_axis     ()
     );
 
+    // Stage A2.3b: 16-Frame TLAST Batch Coalescer (128,512 B/batch, 1 ms idle flush)
+    // Placed AFTER u_r5_tod_mon so per-frame ICD v1.2 monitoring stays intact.
+    wire         raw_c2h_en = !pcie_h2c_lpbk_axi && !kids_en_axi;
+    wire [255:0] coal_c2h_tdata;
+    wire [31:0]  coal_c2h_tkeep;
+    wire         coal_c2h_tlast, coal_c2h_tvalid, coal_c2h_s_tready;
+
+    af_axis_tlast_coalescer #(
+        .BATCH_FRAMES      (16),
+        .IDLE_FLUSH_CYCLES (250000)
+    ) u_c2h_coalescer (
+        .clk           (axi_aclk),
+        .rst           (bridge_m_rst),
+        .s_axis_tdata  (br_c2h_tdata),
+        .s_axis_tkeep  (br_c2h_tkeep),
+        .s_axis_tlast  (br_c2h_tlast),
+        .s_axis_tvalid (raw_c2h_en && br_c2h_tvalid),
+        .s_axis_tready (coal_c2h_s_tready),
+        .m_axis_tdata  (coal_c2h_tdata),
+        .m_axis_tkeep  (coal_c2h_tkeep),
+        .m_axis_tlast  (coal_c2h_tlast),
+        .m_axis_tvalid (coal_c2h_tvalid),
+        .m_axis_tready (raw_c2h_en && xdma_c2h_tready)
+    );
+
     // 250 MHz Egress Mux (XDMA C2H vs KIDs UDP Return vs H2C Loopback)
     assign kids_ev_tready  = kids_udp_ret_axi ? kids_ret_s_tready :
                              (!pcie_h2c_lpbk_axi && xdma_c2h_tready);
 
     assign br_c2h_tready   = kids_en_axi ? kids_s_tready :
-                             (pcie_h2c_lpbk_axi ? 1'b0 : xdma_c2h_tready);
+                             (pcie_h2c_lpbk_axi ? 1'b0 : coal_c2h_s_tready);
 
     assign xdma_c2h_tdata  = pcie_h2c_lpbk_axi ? xdma_h2c_tdata  :
-                             (kids_en_axi ? kids_ev_tdata  : br_c2h_tdata);
+                             (kids_en_axi ? kids_ev_tdata  : coal_c2h_tdata);
     assign xdma_c2h_tkeep  = pcie_h2c_lpbk_axi ? xdma_h2c_tkeep  :
-                             (kids_en_axi ? kids_ev_tkeep  : br_c2h_tkeep);
+                             (kids_en_axi ? kids_ev_tkeep  : coal_c2h_tkeep);
     assign xdma_c2h_tlast  = pcie_h2c_lpbk_axi ? xdma_h2c_tlast  :
-                             (kids_en_axi ? kids_ev_tlast  : br_c2h_tlast);
+                             (kids_en_axi ? kids_ev_tlast  : coal_c2h_tlast);
     assign xdma_c2h_tvalid = pcie_h2c_lpbk_axi ? xdma_h2c_tvalid :
-                             (kids_en_axi ? (!kids_udp_ret_axi && kids_ev_tvalid) : br_c2h_tvalid);
+                             (kids_en_axi ? (!kids_udp_ret_axi && kids_ev_tvalid) : coal_c2h_tvalid);
     assign xdma_h2c_tready = pcie_h2c_lpbk_axi ? xdma_c2h_tready : 1'b1;
 
     af_xdma_stream u_xdma (

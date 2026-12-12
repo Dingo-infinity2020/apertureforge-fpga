@@ -1,0 +1,111 @@
+{
+  "status": "PASS",
+  "mode": "single_board_a",
+  "failure_reasons": [],
+  "first_anomaly": null,
+  "pillars": {
+    "transport": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "sync_and_mapping": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "content": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "hw_counters": {
+      "status": "PASS",
+      "reasons": [],
+      "values": {
+        "xdma_bad_len": 0,
+        "xdma_ring_overruns": 0
+      }
+    }
+  },
+  "bytes_received": 1204920480,
+  "chunks_received": 288,
+  "frames_total": 150015,
+  "frames_good": 150015,
+  "frames_bad": 0,
+  "frames_b0": 150015,
+  "frames_b1": 0,
+  "seq_gaps_b0": 0,
+  "seq_gaps_b1": 0,
+  "leading_discarded_bytes": 0,
+  "mid_stream_truncated_events": 0,
+  "mid_stream_discarded_bytes": 0,
+  "trailing_truncated_bytes": 0,
+  "resync_events": 0,
+  "expected_rf_mask": "0x0007",
+  "active_rf_mask": "0x0007",
+  "active_rf_channels": 3,
+  "rf_ch_counts": [
+    50005,
+    50005,
+    50005,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "complete_timestamps": 50005,
+  "incomplete_timestamps": 0,
+  "locked_cfg_epoch": 2,
+  "last_pps_sec": 5,
+  "t_start_monotonic": 11206.126677,
+  "t_end_monotonic": 11211.127143,
+  "elapsed_s": 5.000466,
+  "rate_pps": 30000.2,
+  "rate_gbps_payload": 1.928,
+  "track_rf_ch": 0,
+  "tone_metrics": {
+    "0": {
+      "n_samples": 4096,
+      "carrier_mag": 1845.65,
+      "tod_snr_dbc_hz": 64.98
+    },
+    "500": {
+      "n_samples": 4096,
+      "carrier_mag": 889.17,
+      "tod_snr_dbc_hz": 58.35
+    },
+    "999": {
+      "n_samples": 4096,
+      "carrier_mag": 732.12,
+      "tod_snr_dbc_hz": 54.1
+    }
+  },
+  "active_channels_requested": 3,
+  "subset_mode": true,
+  "full_8ch_status": "BLOCKED_BY_T510_CH4_CH5_LINK_AND_CTRL_ANOMALY",
+  "detector_status": "DETECTOR_NOT_VERIFIED",
+  "subset_note": "Stage A2.3b PCIe XDMA subset verification (3/8 RF ch, T510 -> 100GbE -> KU5P [1MB URAM + 16-frame TLAST coalescer] -> PCIe XDMA); NOT equivalent to full 8-ch Stage A pass.",
+  "ku5p_bitstream": "/home/dingjl/apertureforge/build/cx-ku5p-r5-a2-20261212-06/af_board_r5_array_tod.bit",
+  "xdma_reader_stats": {
+    "t_start": 11206.126677,
+    "t_end": 11211.127143,
+    "good": 150015,
+    "reads": 9386,
+    "bad_len": 0,
+    "overruns": 0,
+    "min_b": 16064,
+    "max_b": 128512,
+    "avg_b": 128500.0,
+    "max_gap_ms": 0.89
+  },
+  "ku5p_vio_before": {},
+  "ku5p_vio_after": {},
+  "ku5p_vio_delta": {}
+}

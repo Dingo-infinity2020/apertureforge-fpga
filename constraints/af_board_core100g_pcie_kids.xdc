@@ -74,3 +74,7 @@ set_max_delay -datapath_only 3.000 -from [get_cells {vio_cmd_r_reg[*] snap_req_s
 set_max_delay -datapath_only 5.000 -from [get_cells {snap_ack_tx_reg pcie_snap_ack_axi_reg}] -to [get_cells {snap_ack_m1_reg pcie_snap_ack_m1_reg}]
 set_max_delay -datapath_only 5.000 -from [get_cells {live_tx_reg[*]}] -to [get_cells {live_m1_reg[*]}]
 set_false_path -to [get_cells {pg_m1_reg[*] pcie_stat_m1_reg[*]}]
+
+# Stage A2.3b: 1-bit CDC synchronizers in af_core100g_pcie_bridge (s_clk <-> m_clk)
+set_max_delay -datapath_only 3.000 -from [get_cells {u_pcie_bridge/g_uram.m_drop_tog_reg}] -to [get_cells {u_pcie_bridge/g_uram.s_dtog_m1_reg}]
+set_max_delay -datapath_only 3.000 -from [get_cells {ctrl_sync_reg[14]}] -to [get_cells {u_pcie_bridge/g_uram.drop_m1_reg}]

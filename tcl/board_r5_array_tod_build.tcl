@@ -8,7 +8,7 @@ if {[version -short] ne "2025.1" || ![file exists [file join $build source_snaps
 
 create_project af_r5_array_tod [file join $build project] -part xcku5p-ffvb676-1-i
 
-foreach name {af_refclk_meter af_core100g_udp_rx af_core100g_rx_fifo af_core100g_app_mon af_core100g_arp af_core100g_udp_tx af_core100g_shell af_core100g_udp_bench af_core100g_pcie_bridge af_kids_unpack af_kids_proj af_kids_fir af_kids_trig af_kids_core af_r5_array_tod_mon af_board_r5_array_tod} {
+foreach name {af_refclk_meter af_core100g_udp_rx af_core100g_rx_fifo af_core100g_app_mon af_core100g_arp af_core100g_udp_tx af_core100g_shell af_core100g_udp_bench af_core100g_pcie_bridge af_axis_tlast_coalescer af_kids_unpack af_kids_proj af_kids_fir af_kids_trig af_kids_core af_r5_array_tod_mon af_board_r5_array_tod} {
     add_files [file join $source rtl $name.sv]
 }
 add_files -fileset constrs_1 [file join $source constraints af_board_core100g_pcie_kids.xdc]

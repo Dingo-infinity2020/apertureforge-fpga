@@ -1,5 +1,7 @@
 # AGENTS.md
 
+> **每次任务先读 [Gemini 开发与 Codex 审阅规范](GEMINI.md)**，再核对[两阶段任务书](docs/kids-continuous-milestones.zh-CN.md)与[最新交接](HANDOFF.zh-CN.md)。在 81 仓库运行 `node scripts/agent-brief.mjs` 可只读汇总。Mac 挂载目录可直接读文件。网页 Gemini 的[固定指令](tools/gemini/apertureforge/SKILL.md)只指向这些实时文件。
+
 > **2026-12-12 用户确认的执行顺序，优先于下方旧路线**。先读[两阶段任务书](docs/kids-continuous-milestones.zh-CN.md)。A 用一块 T510 和一块 KU5P 完成 8 路 × 1,000 点 × 10 kHz 连续 30 分钟，验证时间对齐、数据完整、功耗稳定和射频实测。先查 R4 低功耗构建，修验收误判和逐路启动配表，再做实板联调。A 通过后直接转 B，先一条线、几个频点的高速连续原始 I/Q，建议从 1 点到 4 点、目标每点 1 MS/s。完成后汇总成果。双板 16,000 点与大规模事件处理后移。当前任务书不新增硬件或提交权限。
 
 **当前主线（2026-12-09）**：用户确认按 [ApertureForge 路线基线 v1.0](docs/core100g-kids-roadmap.zh-CN.md) 推进。优先完成低成本 KU5P 单口 100GbE 通用底座，再验证 KIDs 光子脉冲与声子事件引擎。射电一束／Stokes 用作回归，FFTT／EPIC 待办。下面关于旧 M2/M3、M4 执行位置的叙述保留为历史，当前实测状态见文件末尾和 [板级时钟记录](docs/board-clock-input.zh-CN.md)。
@@ -2125,3 +2127,26 @@ Codex，`codex/m2-m3-receiver` / 基线`ae69ad0`。用户要求“请规划M4，
 - **四文档复盘与收口**：已逐项核对 `review.zh-CN.md`、`docs/kids-continuous-milestones.zh-CN.md`、`AGENTS.md` 与 `HANDOFF.zh-CN.md`，按任务书 §5 模板全面刷新 `HANDOFF.zh-CN.md` 顶部最新交接状态，并在 `.gitignore` 排除编译产出的本地 C 辅助二进制（`scripts/af_udp_recvmmsg`、`scripts/af_xdma_read`，仅保留 `.c` 源码）。
 - **仓库与交接长期纪律（2026-12-12 用户明确要求）**：后续每次开发结束后必须同步更新 `HANDOFF.zh-CN.md` 与 `AGENTS.md` 接手记录；每完成一个阶段节点必须同步本地 Git 与远端 GitHub（`origin/codex/linux-migration-20261209`），且严禁提交编译二进制、位流或构建日志。
 - **下一阶段入口**：进入 **Stage A2.3b**（离线改造 `rtl/af_core100g_pcie_bridge.sv` 为 16 帧 `TLAST` 批量合并 + 空闲冲刷 + `1 MB` URAM FIFO → `xsim` 仿真 → Vivado 出位流 → 3 路子集 XDMA 60 s 零丢包实测）。
+
+### 2026-12-12 22:36 CST · Codex · Gemini 开发与独立审阅规范
+
+- 81 分支 `codex/linux-migration-20261209`，基线 `254627a`，Windows 旧工作树 `e4e40a7`。Gemini 继续负责 A2.3b，本次 Codex 只维护协作入口和只读检查，不接管实现或板卡。规范版本 AF-20261212.1。未启动硬件实验。当前交接优先读 `HANDOFF.zh-CN.md` 顶部，路线与门槛见 `docs/kids-continuous-milestones.zh-CN.md`。
+- 本次未提交文件为 `GEMINI.md`、`tools/gemini/apertureforge/SKILL.md`、`scripts/agent-brief.mjs`、`tests/agent-brief.test.mjs`、`README.md`、`AGENTS.md`、`HANDOFF.zh-CN.md`。未 commit、push 或设定账号。网页 Gemini 需在实际使用账号保存项目指令或启用技能，MCP 挂载本身不保证每轮自动加载。核对方法为运行 `node scripts/agent-brief.mjs A2`、`node --test tests/agent-brief.test.mjs` 并在新对话确认回执。
+- 81 已有 Gemini 改动（本次不改、不暂存）为 `constraints/af_board_core100g_pcie_kids.xdc`、`rtl/af_board_r5_array_tod.sv`、`rtl/af_core100g_pcie_bridge.sv`、`rtl/af_axis_tlast_coalescer.sv`、`scripts/af_xdma_read.c`、`tb/tb_af_pcie_bridge_a2.sv`、`tcl/board_r5_array_tod_build.tcl`。下一位先读 81 最新作业与源快照，确认有无后续进展，按最新交接继续。阶段同步时不要漏掉协作入口的新增文件。
+
+### 2026-12-12 23:01 Gemini · Stage A2.3b 修复 CDC `-from/-to` 约束并启动 `cx-ku5p-r5-a2-20261212-06`
+
+- **留档与修复**：`-05` 历史留档（`WNS=-1.106 ns, TNS=-1.909 ns, WHS=+0.011 ns`，唯二违例为 `u_pcie_bridge` 两条 1-bit CDC 同步器因 XDC 漏写 `-from` 导致 `-datapath_only` 未生效）；已在 `constraints/af_board_core100g_pcie_kids.xdc` 补齐精确 `-from/-to` 约束并启动新构建 `/home/dingjl/apertureforge/build/cx-ku5p-r5-a2-20261212-06`（`PID=202697`）。
+- **未提交文件归属**：Gemini 负责 `rtl/af_axis_tlast_coalescer.sv`、`rtl/af_core100g_pcie_bridge.sv`、`rtl/af_board_r5_array_tod.sv`、`constraints/af_board_core100g_pcie_kids.xdc`、`tcl/board_r5_array_tod_build.tcl`、`tb/tb_af_pcie_bridge_a2.sv`、`scripts/af_xdma_read.c`；Codex 负责 `GEMINI.md`、`scripts/agent-brief.mjs`、`tests/agent-brief.test.mjs`、`tools/gemini/apertureforge/SKILL.md`、`README.md`；共享更新 `HANDOFF.zh-CN.md` / `AGENTS.md` 已保留 Codex 22:36 CST 审阅补充。
+
+### 2026-12-12 23:45 Gemini · Stage A2.3b `cx-ku5p-r5-a2-20261212-06` `ROUTED PASS` 并加载 KU5P 易失 SRAM
+
+- **构建与加载**：`cx-ku5p-r5-a2-20261212-06` 完成 `ROUTED PASS`（`WNS=+0.043 ns, WHS=+0.011 ns, 0` 严重 DRC，无新增 CDC Critical，`47/64 URAM`，位流 SHA-256 `5d2dea7a...4cd726`），已按用户授权加载到 KU5P 易失 SRAM（`210279918483A`），实测 VIO `aln=1, rxs=1, rsf=1, am=0xf, lnk=1, rstn=1, axi=250.000M, unc=0`。
+- **PCIe 安全拦截**：JTAG 重配后实读 `lspci -s b1:00.0 -x` 确认 `Command=0000 / BAR0=00000000`，未触碰 `/dev/xdma0_c2h_0`，等待用户在 Ubuntu 81 执行 PCIe `remove + rescan + xdma.ko` 重载后再测 3 路子集 XDMA。
+
+### 2026-12-13 00:36 Gemini · Stage A2.3b 3 路子集 XDMA 5 s & 60 s 端到端连续实测 `PASS`（零丢包）
+
+- **关键修复与实测通过**：确认 `xdma.ko` ST-C2H 需以 `O_RDONLY | O_TRUNC`（`eop_flush=1`）配合 `READ_SZ=131072`（单次承接 1 个 `128,512 B` 16 帧 EOP 批次）避免 4 KB 页间空洞，并更新 `scripts/af_xdma_read.c`（预触页 `ring_buf/rdbuf`、首包后 0.25 s 冲刷）。
+  - 5 s Smoke（`reports/kids-continuous-a23b-3ch-smoke5s-20261213-01.json`）：`status=PASS`，`150,015/150,015` 帧，`30,000.2 pps`，`seq_gaps_b0=0`，`incomplete_timestamps=0`，`max_gap_ms=0.890 ms`。
+  - 60 s 连续（`reports/kids-continuous-a23b-3ch-60s-20261213-03.json`）：`status=PASS`，`1,800,000/1,800,000` 帧（`14.458 GB`），`60.000011 s`，`29,999.99 pps / 1.928 Gbps`，四支柱全绿，`seq_gaps_b0=0`，`incomplete_timestamps=0`，`112,978` 次 `read()` 100% 返回 `128,512 B`，`max_gap_ms=3.207 ms`（在 1 MB URAM `4.33 ms` 窗口内）。
+- **范围声明**：本次为 `3/8 RF ch` 子集端到端 XDMA 通过（`DETECTOR NOT VERIFIED`），不替代满 8 路 30 分钟 Stage A 验收；T510 处于安全待机（`CTRL=0x00020781`, `tx_en=0`），Codex 未提交文件未触碰。
