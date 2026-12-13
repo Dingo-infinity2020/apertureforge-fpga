@@ -243,20 +243,18 @@ module t510_board_r4_top #(
                 .O  (rf_clk_ch)
             );
 
-            // 2-stage per-channel relay registers to break die-wide ctrl/reset/cfg flight time,
-            // with a negedge rf_clk half-cycle retime stage (*_n1) between BUFG_GT (rf_clk) and
-            // cascaded per-channel BUFGCE (rf_clk_ch) to absorb the ~1.68 ns clock-tree skew
-            // without forcing 1,024+ artificial hold-fix routing detours.
-            reg         dsp_rst_s1    = 1'b1,   dsp_rst_n1    = 1'b1;
+            // 2-stage per-channel relay registers to break die-wide ctrl/reset/cfg flight time
+            // (bufg_rf is protected by DONT_TOUCH and shares CLOCK_DELAY_GROUP grp_rf_clk with u_bufgce_ch)
+            reg         dsp_rst_s1    = 1'b1;
             (* max_fanout = 32 *) reg dsp_rst_ch = 1'b1;
-            reg         acq_en_s1     = 1'b0,   acq_en_n1     = 1'b0,   acq_en_ch     = 1'b0;
-            reg [127:0] adc_tdata_s1  = 128'd0, adc_tdata_n1  = 128'd0, adc_tdata_ch  = 128'd0;
-            reg         adc_tvalid_s1 = 1'b0,   adc_tvalid_n1 = 1'b0,   adc_tvalid_ch = 1'b0;
-            reg         cfg_we_s1     = 1'b0,   cfg_we_n1     = 1'b0,   cfg_we_ch     = 1'b0;
-            reg [2:0]   cfg_lane_s1   = 3'd0,   cfg_lane_n1   = 3'd0,   cfg_lane_ch   = 3'd0;
-            reg [6:0]   cfg_slot_s1   = 7'd0,   cfg_slot_n1   = 7'd0,   cfg_slot_ch   = 7'd0;
-            reg [9:0]   cfg_bin_s1    = 10'd0,  cfg_bin_n1    = 10'd0,  cfg_bin_ch    = 10'd0;
-            reg [23:0]  cfg_step_s1   = 24'd0,  cfg_step_n1   = 24'd0,  cfg_step_ch   = 24'd0;
+            reg         acq_en_s1     = 1'b0, acq_en_ch     = 1'b0;
+            reg [127:0] adc_tdata_s1  = 128'd0, adc_tdata_ch  = 128'd0;
+            reg         adc_tvalid_s1 = 1'b0,   adc_tvalid_ch = 1'b0;
+            reg         cfg_we_s1     = 1'b0, cfg_we_ch     = 1'b0;
+            reg [2:0]   cfg_lane_s1   = 3'd0, cfg_lane_ch   = 3'd0;
+            reg [6:0]   cfg_slot_s1   = 7'd0, cfg_slot_ch   = 7'd0;
+            reg [9:0]   cfg_bin_s1    = 10'd0, cfg_bin_ch    = 10'd0;
+            reg [23:0]  cfg_step_s1   = 24'd0, cfg_step_ch   = 24'd0;
 
             always @(posedge rf_clk) begin
                 dsp_rst_s1    <= dsp_rst_rf || (!ch_run_q);
@@ -269,27 +267,16 @@ module t510_board_r4_top #(
                 cfg_bin_s1    <= cfg_bin_rf;
                 cfg_step_s1   <= cfg_step_rf;
             end
-            always @(negedge rf_clk) begin
-                dsp_rst_n1    <= dsp_rst_s1;
-                acq_en_n1     <= acq_en_s1;
-                adc_tdata_n1  <= adc_tdata_s1;
-                adc_tvalid_n1 <= adc_tvalid_s1;
-                cfg_we_n1     <= cfg_we_s1;
-                cfg_lane_n1   <= cfg_lane_s1;
-                cfg_slot_n1   <= cfg_slot_s1;
-                cfg_bin_n1    <= cfg_bin_s1;
-                cfg_step_n1   <= cfg_step_s1;
-            end
             always @(posedge rf_clk_ch) begin
-                dsp_rst_ch    <= dsp_rst_n1;
-                acq_en_ch     <= acq_en_n1;
-                adc_tdata_ch  <= adc_tdata_n1;
-                adc_tvalid_ch <= adc_tvalid_n1;
-                cfg_we_ch     <= cfg_we_n1;
-                cfg_lane_ch   <= cfg_lane_n1;
-                cfg_slot_ch   <= cfg_slot_n1;
-                cfg_bin_ch    <= cfg_bin_n1;
-                cfg_step_ch   <= cfg_step_n1;
+                dsp_rst_ch    <= dsp_rst_s1;
+                acq_en_ch     <= acq_en_s1;
+                adc_tdata_ch  <= adc_tdata_s1;
+                adc_tvalid_ch <= adc_tvalid_s1;
+                cfg_we_ch     <= cfg_we_s1;
+                cfg_lane_ch   <= cfg_lane_s1;
+                cfg_slot_ch   <= cfg_slot_s1;
+                cfg_bin_ch    <= cfg_bin_s1;
+                cfg_step_ch   <= cfg_step_s1;
             end
 
             wire               pfb_vld, pfb_fs, pfb_par;

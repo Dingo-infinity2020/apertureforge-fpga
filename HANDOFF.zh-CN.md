@@ -8,7 +8,25 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-13 14:25 · Gemini · Stage B1 单线上板顶层集成与全链路 `xsim E2E PASS` + `-04` 后台推进中）
+## 最新交接（北京时间 2026-12-13 16:38 · Gemini · 定位 `bufg_rf` 被 `opt_design` 误删根因并启动架构级根治构建 `cx-t510-r4-lp-20261213-05`）
+
+- **`cx-t510-r4-lp-20261213-04` 终态留档（`ROUTED FAIL`，未生成 `.bit`）**：
+  - `16:08:42 CST` 退出：`WHS=+0.006 ns / THS=0.000 ns`（`0 / 1,040,550` hold 违例）、`WPWS=+0.454 ns`、`COUNT_18_402=0`、`0` 严重 DRC、`ch_rst_tx` 全 8 路 `CDC-3 Info`、`power.rpt=25.582 W`。
+  - 但因 `negedge rf_clk` 半周期级 `*_n1` 仅留 `1.302 ns` setup 预算，`s1 -> n1`（`-0.006 ns`）拉偏布局导致 `rx3_u_adc -> g_rf_ch[6].adc_tdata_s1_reg` 也差 `-0.006 ns`（`WNS=-0.006 ns / TNS=-0.243 ns`, `59/1,040,818` 端点）。原目录保留。
+- **定位真正底层根因（`-04/project/t510_r4.runs/impl_1/runme.log` 第 170–171 行）**：
+  - `Phase 6 BUFG optimization` 删除了未加 `DONT_TOUCH` 的公共 `bufg_rf`（`removed 1 cells`），仅保留 8 个逐路 `u_bufgce_ch`（`8 netlist objects constrained`），导致 `rf_clk` 退回 1 级缓冲（`BUFG_GT`）而 `rf_clk_ch[0..7]` 仍为 2 级缓冲（`BUFG_GT -> BUFGCE`），破坏了 `CLOCK_DELAY_GROUP grp_rf_clk` 对齐并凭空造成 `+1.686 ns` 时钟偏斜。
+- **经用户确认实施架构级根治并启动 `cx-t510-r4-lp-20261213-05`（`RUNNING`，`PID=1003542 / 1003632`）**：
+  - `constraints/t510_r4_8ch_100g.xdc`：在 `CLOCK_DELAY_GROUP grp_rf_clk` 上方新增 `set_property DONT_TOUCH true [get_cells -hier -filter {NAME =~ "*bufg_rf*/*BUFG*" && IS_PRIMITIVE}]`，保住 `bufg_rf` 使 9 个兄弟 `BUFG`/`BUFGCE` 同层级等延迟对齐。
+  - `rtl/t510_board_r4_top.sv`：撤回 `-04` 的 `negedge rf_clk` 半周期级 `*_n1`，恢复干净的单沿 `posedge rf_clk -> posedge rf_clk_ch` 全周期 `2.604 ns` 预算；`xvlog -sv` 检查通过。
+  - 已冻结外部快照（`baseline_commit=841765f`）并拷贝 `T510_zynqmp_config.tcl`，后台启动 `/home/dingjl/apertureforge/build/cx-t510-r4-lp-20261213-05`（wrapper `PID=1003542` / Vivado `PID=1003632`；早验命令：过 `opt_design` 后查 `grep "BUFG optimization" /home/dingjl/apertureforge/build/cx-t510-r4-lp-20261213-05/project/t510_r4.runs/impl_1/runme.log`）。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，已按用户常设自动提交规则提交并推送本轮根治改动；写者 `Gemini`。
+- **现场**：`2026-12-13 16:38 CST`，硬件安全未动，仅后台运行 `cx-t510-r4-lp-20261213-05`（预计 ~90 分钟）。
+- **下一步**：
+  1. 约 15 分钟过 `opt_design` 后可早验 `Phase 6 BUFG optimization` 是否 `removed 0 cells`；
+  2. 待 `-05` 终态后核查 `WNS >= 0`、`WHS >= 0`、`18-402 == 0`、`0` 严重 DRC 与 `t510_r4.bit` SHA-256；
+  3. 获上板授权后以 **2 路子集**（`ch0/ch1`）加载 `-05` 易失 SRAM 验证 `+96` 偏移实板清零（满 8 路 Stage A 仍维持 `BLOCKED` 等厂家供电答复，`DETECTOR NOT VERIFIED`）。
+
+## 历史交接（北京时间 2026-12-13 14:25 · Gemini · Stage B1 单线上板顶层集成与全链路 `xsim E2E PASS` + `-04` 后台推进中）
 
 - **并行推进 Stage B1 单线上板顶层集成（`SIM PASS`，未动 Stage A 硬件，零污染 `-04`）**：
   - **T510 单线 Stage B1 顶层与工程（`AF51B101`）**：新增 `rtl/t510_rfdc_b1_engine.sv` / `rtl/t510_rfdc_b1_engine_wrap.v`（保留 R3 寄存器偏移，新增 `0x00018 B1_CFG`、`0x00030 B1_STAT_SAT`、`0x00034 B1_STAT_PPS`）、`rtl/t510_board_b1_top.sv`（单线 `ADC0 -> PFB -> FFT -> t510_ddc_fast4 -> t510_fast_iq_packer -> CMAC/100G`）、`constraints/t510_b1_1ch_100g.xdc`（精确 Gray CDC + `desc_mem_reg*/CLK` 防 `18-402`）及离线构建脚本 `tcl/t510_b1_build.tcl`。

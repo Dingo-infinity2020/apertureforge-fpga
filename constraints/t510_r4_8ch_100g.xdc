@@ -84,6 +84,8 @@ set_false_path -from [get_pins -hier -filter {NAME =~ "*u_mux8/g_ch_fifo*ts_mem_
 
 # Per-channel BUFGCE soft-start CDC & phase-matched CLOCK_DELAY_GROUP with bufg_rf
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*ch_mask_rf_m1_reg\[[0-7]\]}]
+# Prevent opt_design Phase 6 BUFG optimization from sweeping bufg_rf (keeps rf_clk and u_bufgce_ch[0..7] at equal 2-buffer depth)
+set_property DONT_TOUCH true [get_cells -hier -filter {NAME =~ "*bufg_rf*/*BUFG*" && IS_PRIMITIVE}]
 set_property CLOCK_DELAY_GROUP grp_rf_clk [get_nets -of [get_pins -hier -filter {NAME =~ "*bufg_rf*/*BUFG*/O" || NAME =~ "*u_bufgce_ch/O"}]]
 
 # Quasi-static software per-channel BUFGCE soft-start enable (CE_TYPE=SYNC is glitch-free; toggled only during bring-up)

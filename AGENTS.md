@@ -2203,3 +2203,7 @@ Codex，`codex/m2-m3-receiver` / 基线`ae69ad0`。用户要求“请规划M4，
 
 - **Stage B1 上板顶层与构建脚本（未提交、未动硬件）**：新增 `rtl/t510_rfdc_b1_engine.sv` / `_wrap.v`、`rtl/t510_board_b1_top.sv`（`AF51B101`）、`constraints/t510_b1_1ch_100g.xdc`、`tcl/t510_b1_build.tcl`；为 `rtl/af_board_r5_array_tod.sv` 与 `tcl/board_r5_array_tod_build.tcl` 增加向后兼容的 `ENABLE_FAST_IQ`（默认 `0`）。
 - **全链路仿真与真实缺陷修复**：新增 `tb/tb_t510_b1_chain_e2e.sv`（`AXI4-Lite -> Engine -> PFB -> FFT -> Fast4 DDC -> FAST_IQ Packer -> Dual-Mode Mon`），抓出并修复 `rtl/t510_ddc_fast4.sv` 在 `dsp_rst=1` 期间忽略 `cfg_we` 的隐患；`xsim` 复测双绿：`STAGE_B1_E2E_SIM_PASS pkts=2 csr_pkts=2 mon_b0=2 bad=0 gap=0 drops=0 sat=0 bytes=2080 flags=0x0004 epoch=7 meta=0x0303 nch=2 nts=128 t0_avg=193633 t1_avg=156499` 与 `STAGE_B1_SIM_PASS`。后台 `cx-t510-r4-lp-20261213-04`（`PID=867657`）正处于 `synth_1`。
+### 2026-12-13 16:38 CST · Gemini · 定位 `bufg_rf` 被 `opt_design` 误删根因并启动 `cx-t510-r4-lp-20261213-05`
+
+- **`cx-t510-r4-lp-20261213-04` 终态（`ROUTED FAIL`）**：`WHS=+0.006 ns`、`18-402=0`、`0` 严重 DRC、`power=25.582 W`，但 `negedge` 半周期级造成 `WNS=-0.006 ns`（59 端点）。复盘 `impl_1/runme.log` 定位真正根因：`Phase 6 BUFG optimization` 删除了未保护的 `bufg_rf`（`removed 1 cells`），破坏了 `grp_rf_clk` 同级对齐，造出 `+1.686 ns` 偏斜。
+- **架构级根治与 `-05` 启动（未动硬件）**：在 `constraints/t510_r4_8ch_100g.xdc` 对 `bufg_rf` 叶级 `BUFG` 加 `DONT_TOUCH true`，并撤回 `rtl/t510_board_r4_top.sv` 的 `negedge *_n1` 级恢复干净全周期单沿时序；已冻结快照并后台启动 `/home/dingjl/apertureforge/build/cx-t510-r4-lp-20261213-05`（wrapper `PID=1003542` / Vivado `PID=1003632`），按用户自动提交规则同步分支。
