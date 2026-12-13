@@ -1,0 +1,282 @@
+{
+  "stage": "STAGE_B0_CAUSAL_FIXED_POINT_MODEL",
+  "provenance": "MODEL_ONLY",
+  "detector_status": "DETECTOR_NOT_VERIFIED",
+  "timestamp_utc": "2026-12-13T02:36:02Z",
+  "fs_in_hz": 3000000.0,
+  "fs_out_hz": 1000000.0,
+  "candidates": [
+    {
+      "name": "legacy_24tap_360khz",
+      "num_taps": 24,
+      "odd_length_exact_integer_gd": false,
+      "cutoff_hz": 360000.0,
+      "kaiser_beta": 7.5,
+      "s16_shift": 16,
+      "group_delay_in_samples": 11.5,
+      "group_delay_us": 3.8333,
+      "response_s16": {
+        "num_taps": 24,
+        "decimation": 3,
+        "fs_out_hz": 1000000.0,
+        "f_pass_hz": 280000.0,
+        "f_3db_hz": 296951.3,
+        "passband_ripple_db": 2.4183,
+        "worst_alias_rejection_db": 77.76,
+        "group_delay_us": 3.833
+      },
+      "key_freq_response_db": {
+        "280_khz_db": -2.42,
+        "300_khz_db": -3.12,
+        "720_khz_db": -79.63,
+        "750_khz_db": -83.78,
+        "1000_khz_db": -86.79,
+        "1500_khz_db": -240.0
+      },
+      "causal_fixed_point_pulses": {
+        "std_2us_25us": {
+          "worst_peak_err_pct": 0.1198,
+          "worst_abs_t_err_us": 0.372,
+          "worst_adj_750khz_rms_rad": 4.6e-05,
+          "phase_scan": [
+            {
+              "phase_offset": 0,
+              "peak_err_pct": 0.0332,
+              "t_peak_err_us": -0.0387,
+              "quant_blank_rms_rad": 0.0,
+              "adj_750khz_blank_rms_rad": 4.6e-05
+            },
+            {
+              "phase_offset": 1,
+              "peak_err_pct": 0.0591,
+              "t_peak_err_us": 0.2946,
+              "quant_blank_rms_rad": 0.0,
+              "adj_750khz_blank_rms_rad": 4.6e-05
+            },
+            {
+              "phase_offset": 2,
+              "peak_err_pct": 0.1198,
+              "t_peak_err_us": -0.372,
+              "quant_blank_rms_rad": 0.0,
+              "adj_750khz_blank_rms_rad": 4.6e-05
+            }
+          ]
+        },
+        "fast_1us_10us": {
+          "worst_peak_err_pct": 0.7834,
+          "worst_abs_t_err_us": 0.4354,
+          "worst_adj_750khz_rms_rad": 4.6e-05,
+          "phase_scan": [
+            {
+              "phase_offset": 0,
+              "peak_err_pct": 0.7338,
+              "t_peak_err_us": -0.2312,
+              "quant_blank_rms_rad": 0.0,
+              "adj_750khz_blank_rms_rad": 4.6e-05
+            },
+            {
+              "phase_offset": 1,
+              "peak_err_pct": 0.7834,
+              "t_peak_err_us": 0.1021,
+              "quant_blank_rms_rad": 0.0,
+              "adj_750khz_blank_rms_rad": 4.6e-05
+            },
+            {
+              "phase_offset": 2,
+              "peak_err_pct": 0.3884,
+              "t_peak_err_us": 0.4354,
+              "quant_blank_rms_rad": 0.0,
+              "adj_750khz_blank_rms_rad": 4.6e-05
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "codex_32tap_490khz_even",
+      "num_taps": 32,
+      "odd_length_exact_integer_gd": false,
+      "cutoff_hz": 490000.0,
+      "kaiser_beta": 7.5,
+      "s16_shift": 16,
+      "group_delay_in_samples": 15.5,
+      "group_delay_us": 5.1667,
+      "response_s16": {
+        "num_taps": 32,
+        "decimation": 3,
+        "fs_out_hz": 1000000.0,
+        "f_pass_hz": 280000.0,
+        "f_3db_hz": 443252.6,
+        "passband_ripple_db": 0.0182,
+        "worst_alias_rejection_db": 74.2,
+        "group_delay_us": 5.167
+      },
+      "key_freq_response_db": {
+        "280_khz_db": -0.02,
+        "300_khz_db": -0.06,
+        "720_khz_db": -76.51,
+        "750_khz_db": -76.42,
+        "1000_khz_db": -86.79,
+        "1500_khz_db": -240.0
+      },
+      "causal_fixed_point_pulses": {
+        "std_2us_25us": {
+          "worst_peak_err_pct": 0.1459,
+          "worst_abs_t_err_us": 0.372,
+          "worst_adj_750khz_rms_rad": 0.000107,
+          "phase_scan": [
+            {
+              "phase_offset": 0,
+              "peak_err_pct": 0.1459,
+              "t_peak_err_us": -0.372,
+              "quant_blank_rms_rad": 0.0,
+              "adj_750khz_blank_rms_rad": 0.000107
+            },
+            {
+              "phase_offset": 1,
+              "peak_err_pct": 0.0113,
+              "t_peak_err_us": -0.0387,
+              "quant_blank_rms_rad": 0.0,
+              "adj_750khz_blank_rms_rad": 0.000107
+            },
+            {
+              "phase_offset": 2,
+              "peak_err_pct": 0.077,
+              "t_peak_err_us": 0.2946,
+              "quant_blank_rms_rad": 0.0,
+              "adj_750khz_blank_rms_rad": 0.000107
+            }
+          ]
+        },
+        "fast_1us_10us": {
+          "worst_peak_err_pct": 0.8748,
+          "worst_abs_t_err_us": 0.5646,
+          "worst_adj_750khz_rms_rad": 0.000107,
+          "phase_scan": [
+            {
+              "phase_offset": 0,
+              "peak_err_pct": 0.8748,
+              "t_peak_err_us": -0.5646,
+              "quant_blank_rms_rad": 0.0,
+              "adj_750khz_blank_rms_rad": 0.000107
+            },
+            {
+              "phase_offset": 1,
+              "peak_err_pct": 0.422,
+              "t_peak_err_us": -0.2312,
+              "quant_blank_rms_rad": 0.0,
+              "adj_750khz_blank_rms_rad": 0.000107
+            },
+            {
+              "phase_offset": 2,
+              "peak_err_pct": 0.7844,
+              "t_peak_err_us": 0.1021,
+              "quant_blank_rms_rad": 0.0,
+              "adj_750khz_blank_rms_rad": 0.000107
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "recommended_31tap_490khz_odd",
+      "num_taps": 31,
+      "odd_length_exact_integer_gd": true,
+      "cutoff_hz": 490000.0,
+      "kaiser_beta": 7.5,
+      "s16_shift": 16,
+      "group_delay_in_samples": 15.0,
+      "group_delay_us": 5.0,
+      "response_s16": {
+        "num_taps": 31,
+        "decimation": 3,
+        "fs_out_hz": 1000000.0,
+        "f_pass_hz": 280000.0,
+        "f_3db_hz": 441741.9,
+        "passband_ripple_db": 0.0279,
+        "worst_alias_rejection_db": 64.27,
+        "group_delay_us": 5.0
+      },
+      "key_freq_response_db": {
+        "280_khz_db": -0.03,
+        "300_khz_db": -0.07,
+        "720_khz_db": -64.27,
+        "750_khz_db": -77.24,
+        "1000_khz_db": -90.3,
+        "1500_khz_db": -82.35
+      },
+      "causal_fixed_point_pulses": {
+        "std_2us_25us": {
+          "worst_peak_err_pct": 0.1914,
+          "worst_abs_t_err_us": 0.4613,
+          "worst_adj_750khz_rms_rad": 9.7e-05,
+          "phase_scan": [
+            {
+              "phase_offset": 0,
+              "peak_err_pct": 0.0245,
+              "t_peak_err_us": -0.2054,
+              "quant_blank_rms_rad": 0.0,
+              "adj_750khz_blank_rms_rad": 9.7e-05
+            },
+            {
+              "phase_offset": 1,
+              "peak_err_pct": 0.0031,
+              "t_peak_err_us": 0.128,
+              "quant_blank_rms_rad": 0.0,
+              "adj_750khz_blank_rms_rad": 9.7e-05
+            },
+            {
+              "phase_offset": 2,
+              "peak_err_pct": 0.1914,
+              "t_peak_err_us": 0.4613,
+              "quant_blank_rms_rad": 0.0,
+              "adj_750khz_blank_rms_rad": 9.7e-05
+            }
+          ]
+        },
+        "fast_1us_10us": {
+          "worst_peak_err_pct": 0.9892,
+          "worst_abs_t_err_us": 0.3979,
+          "worst_adj_750khz_rms_rad": 9.7e-05,
+          "phase_scan": [
+            {
+              "phase_offset": 0,
+              "peak_err_pct": 0.4312,
+              "t_peak_err_us": -0.3979,
+              "quant_blank_rms_rad": 0.0,
+              "adj_750khz_blank_rms_rad": 9.7e-05
+            },
+            {
+              "phase_offset": 1,
+              "peak_err_pct": 0.5126,
+              "t_peak_err_us": -0.0646,
+              "quant_blank_rms_rad": 0.0,
+              "adj_750khz_blank_rms_rad": 9.7e-05
+            },
+            {
+              "phase_offset": 2,
+              "peak_err_pct": 0.9892,
+              "t_peak_err_us": 0.2688,
+              "quant_blank_rms_rad": 0.0,
+              "adj_750khz_blank_rms_rad": 9.7e-05
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "b1_packet_and_compatibility_checklist": {
+    "4tone_1msps_128step_frame_bytes": 4128,
+    "1tone_1msps_128step_frame_bytes": 1056,
+    "4tone_pps": 7812.5,
+    "4tone_rate_mb_s": 32.25,
+    "4tone_600s_total_packets": 4687500,
+    "4tone_600s_total_gb": 19.35,
+    "16frame_coalesced_bytes_4tone": 66048,
+    "required_updates_before_b1_board": [
+      "rtl/af_r5_array_tod_mon.sv: parameterize or parse n_chans/n_time_steps/frame_beats dynamically instead of hardcoding 1000/1/251",
+      "scripts/af_xdma_read.c: add variable frame_len/batch parsing (do not assume fixed 8032 B or full 16-frame EOP batches under 1 ms idle flush)",
+      "scripts/icd_v12_codec.py: support Stage B multi-time-step (n_time_steps=128) framing alongside Stage A regression"
+    ]
+  }
+}

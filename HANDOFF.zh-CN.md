@@ -8,7 +8,25 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-13 10:14 · Codex 独立审阅 · A3 功耗与 B 路径）
+## 最新交接（北京时间 2026-12-13 10:44 · Gemini · 采纳并行路线 + 任务包 1 完成（`af_xdma_read.c` / `a3_rf_loopback_xdma_verify.py` P0 加固、7/7 Mock 回归与 Stage B0 因果定点模型））
+
+- **用户确认路线与约束延续（`2026-12-13` 用户批复「采纳，允许并行」）**：
+  - 保留 Stage A 满 8 路 × 1,000 点 × 10 kHz × 1,800 s 最终门槛（厂家明确电源功率前保持 `BLOCKED`，**不提高电流、不尝试超过 3 路**）；Stage A 调试阶段优先 **2 路子集**（1 路物理环回 + 1 路对照），3 路仅作可选压力回归；任何子集结果均不升级为满 8 路 Stage A PASS（`DETECTOR NOT VERIFIED`）。
+  - 允许与 Stage A 并行推进 **Stage B0 离线模型 + 单线 Stage B（`1 → 4` 频点、`1 MS/s`、`600 s` 全记录回读）**，保留 Stage B 全部电学验收硬指标。
+  - 严禁将 `0x00020781` 视作低功耗待机（3 路计算与 DAC 播放仍开）；真实低活动安全收尾为 `ch_mask=0x00, dac_en=0, tx_en=0, dsp_rst=0`。
+- **任务包 1 完成项（纯离线，未动硬件、未提交）**：
+  1. **`scripts/af_xdma_read.c` P0 加固 + `tests/test_af_xdma_read_mock.py`（`ALL_7_MOCK_TESTS_PASS`）**：`gcc -O3 -Wall -Wextra -pthread` 零警告通过；新增 `stat()/fstat()` `S_ISCHR` 字符设备校验防普通文件被 `O_TRUNC` 截断；新增 `submit_all()` 与 `slot_inflight[]` 处理 `io_submit(2)` 部分提交并上报真实 `active_qdepth` / `partial_submits`；零帧超时（`timed_out=1`）、部分提交失败（`submit_failed=1`）、写端失败（`writer_failed=1`）或未达窗尾均返回非零 `rc=1`；`stderr` 新增 `READY qdepth=<N>` 预挂握手信号、按 `sample_idx` 精确切窗及零热路径 `GAP_EVENT`（`>=3.0 ms`）环形记录。7 项 mock 反例全部通过（含普通文件拒绝 `rc=2`、零数据超时 `rc=1`、部分提交失败 `63/64 -> rc=1`、部分提交恢复 `63/64+1/1 -> rc=0`、正常 2 路满载 `1000` 帧、乱序 AIO 完成严格 FIFO 还原、写端 `EPIPE -> rc=1`）。
+  2. **`scripts/a3_rf_loopback_xdma_verify.py` P0 加固**：全参数化（`--n-ch` 默认 `2`、`--loopback-chs` 预登记环回通道禁止反选、`--t510-build`/`--ku5p-build`/`--epoch`/`--dev`/`--reader-bin` 含 SHA-256）；先预挂 `af_xdma_read` 等 `READY` 再脉冲 `dsp_rst` 与开 TX；`finally` 强制写安全关流（`ch_mask=0x00, dac_en=0, tx_en=0, dsp_rst=0`）并回读校验（不再写 `0x00020781`）；全 4 场景逐音位置/阈值与 `output_int32_clipped_resonators == 0` 强校验（显式区分 `adc_clipping_telemetry: NOT_INSTRUMENTED`），记录 `carrier_phase_rad`，`FAIL` 返回 `rc=1`（已过 `py_compile` 与 `--live-authorized` 门禁 `rc=2`）。
+  3. **Stage B0 因果定点模型（`scripts/stage_b0_causal_eval.py` → `reports/kids-stage-b0-causal-model-20261213-01.json`，`MODEL ONLY`）**：复用 `stage_b0_ref_model.py` 辅助函数且未覆盖旧报告，完成 `int18 × int16 >> shift` 因果定点 FIR 在抽取相位 `0/1/2` 下的脉冲保真对比（`legacy_24tap_360khz` 纹波 `2.4183 dB`；`codex_32tap_490khz_even` 纹波 `0.0182 dB` / 混叠抑制 `74.20 dB` / 群时延 `5.1667 us`；`recommended_31tap_490khz_odd` 纹波 `0.0279 dB` / 混叠抑制 `64.27 dB` / 整数群时延 `5.0000 us`）及 B1 变长包兼容核对（4 音 128-step `4,128 B` / `32.25 MB/s` / 600 s `19.35 GB`）。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，本地 `HEAD = 9388851`（Codex 归档提交，本地未推），远端 `origin = f92ee5d`；写者 `Gemini`。
+  - Gemini 未提交（7 项）：`scripts/af_xdma_read.c`、`scripts/a3_rf_loopback_xdma_verify.py`、`tests/test_af_xdma_read_mock.py`、`scripts/stage_b0_causal_eval.py`、`reports/kids-stage-b0-causal-model-20261213-01.json`、`HANDOFF.zh-CN.md`、`AGENTS.md`（另含未追踪已编译二进制 `scripts/af_xdma_read`）。
+- **现场与后台构建**：`2026-12-13 10:44 CST`，硬件未动（无上板测试，KU5P 驻留 `cx-ku5p-r5-a2-20261212-06`，T510 驻留 `cx-t510-r4-lp-20261212-06` `CTRL=0x00020781`）。后台 Vivado 构建 `/home/dingjl/apertureforge/build/cx-t510-r4-lp-20261213-02`（`PID=560952`，已运行 `~50 min`）仍在 `impl_1`（`Phase 3.6 Fast Optimization`），`reports/` 尚无终态产物。
+- **下一步**：
+  1. 经用户授权后，提交并同步本轮任务包 1 与交接更新（及本地 `9388851`）至 `origin/codex/linux-migration-20261209`；
+  2. 待 `cx-t510-r4-lp-20261213-02` 终态后，只读核查 `build.log`、`reports/` 时序/DRC、`XDC:81` 的 `48` 条 `18-402` 告警及时间戳跨域；
+  3. 新位流核查通过并获用户上板授权后，以 **2 路子集**执行加固版 `a3_rf_loopback_xdma_verify.py` 验证 `+96` 偏移实板清零；同时并行启动单线 Stage B1 RTL（1 路 `1→4` 频点 `1 MS/s` DDC + `int32` 解包，复用 `500 kHz` 因果定点 FIR）。
+
+## 历史交接（北京时间 2026-12-13 10:14 · Codex 独立审阅 · A3 功耗与 B 路径）
 
 - 81 开发分支 codex/linux-migration-20261209，HEAD 与开工时实时远端一致 f92ee5d。实施仍由 Gemini 负责。**用户等待厂家回复前维持供电限制，不提高电流，不尝试更多通道。** 本轮没有上板、开新构建或改动工程源码。旧记录的现场与 PID 需要重查。
 - [完整评审](reports/kids-power-b-review-20261213.zh-CN.md) 位于 81 的 /home/dingjl/apertureforge/build/cx-review-power-b-20261213-01/review.zh-CN.md，同目录 audit.json、detail.json、mock.txt 和复现脚本。Mac 挂载仅限仓库时读 reports/kids-power-b-review-20261213.zh-CN.md。10:13 已核 cx-t510-r4-lp-20261213-02 综合结束，impl_1 功耗优化进行中。旧下一步中的重建和扩 Q64 已执行，勿重复。+96 有 SIM 记录，未见新版 BOARD 通过。检查 XDC:81 的 48 条 18-402 及时间戳跨域。

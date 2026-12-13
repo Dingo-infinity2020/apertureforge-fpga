@@ -2174,3 +2174,11 @@ Codex，`codex/m2-m3-receiver` / 基线`ae69ad0`。用户要求“请规划M4，
 ### 2026-12-13 10:41 CST · Codex · 协作规范和评审归档
 
 81 codex/linux-migration-20261209，提交前基线 f92ee5d。用户授权本次提交 Codex 的协作入口、检查脚本及测试、交接和 A3 功耗评审，未授权推送。未启动新实验，原评审证据和技术状态见上条。Gemini 在改的 scripts/a3_rf_loopback_xdma_verify.py、scripts/af_xdma_read.c、reports/kids-stage-b0-causal-model-20261213-01.json、scripts/stage_b0_causal_eval.py、tests/test_af_xdma_read_mock.py 保留给原写者，后续按最新工作树核对。
+### 2026-12-13 10:44 CST · Gemini · 采纳并行路线与任务包 1 离线完成
+
+- **路线确认**：按用户批复（「采纳，允许并行」）维持满 8 路 Stage A 门槛（供电答复前不增流不扩通道，A 调试优先 2 路子集，`DETECTOR NOT VERIFIED`），并行推进 Stage B0 离线模型与单线 Stage B（`1→4` 频点 `1 MS/s`）。
+- **离线交付（未提交、未动硬件）**：
+  - `scripts/af_xdma_read.c` + `tests/test_af_xdma_read_mock.py`：完成 `S_ISCHR` 防截断、部分提交 `submit_all()` + 真实 `active_qdepth`、超时/部分提交/写端失败强制 `rc=1`、`READY` 预挂握手、精确 `sample_idx` 切窗与 `GAP_EVENT` 环形统计，`gcc -Wall -Wextra` 零警告，7/7 mock 回归 `ALL_7_MOCK_TESTS_PASS`。
+  - `scripts/a3_rf_loopback_xdma_verify.py`：全参数化（默认 2 路）、预登记环回通道、先挂接收后 `dsp_rst`/`tx_en`、`finally` 真实安全关流（`ch_mask=0x00, dac_en=0, tx_en=0, dsp_rst=0` 并回读校验，禁用 `0x00020781`）、逐音与 `output_int32_clipped_resonators==0` 强校验及 `FAIL` 返回 `rc=1`。
+  - `scripts/stage_b0_causal_eval.py` → `reports/kids-stage-b0-causal-model-20261213-01.json`（`MODEL ONLY`）：完成 24/32/31-tap 因果定点 FIR 多相位脉冲保真对比与 B1 变长包兼容核对。
+- **后台构建**：`cx-t510-r4-lp-20261213-02`（`PID=560952`）正处于 `impl_1` `Phase 3.6 Fast Optimization`，待终态后只读核查时序、`XDC:81` `48×18-402` 及时间戳跨域。
