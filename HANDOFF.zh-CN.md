@@ -8,7 +8,45 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-13 00:36 · Gemini · Stage A2.3b 3 路子集 XDMA 5 s & 60 s 端到端连续实测 `PASS`，零丢包）
+## 最新交接（北京时间 2026-12-13 08:38 · Gemini · Stage A2.3b 升级 Linux 内核 AIO `qdepth=16`，3 路子集 300 s 连续流式实测 `PASS`（`9,000,000` 帧 / `72.288 GB` 零丢包））
+
+- **审阅约束延续（保留 Codex 2026-12-12 22:36 CST 审阅补充）**：早前的三路 60 秒 UDP 和三路 5 秒 XDMA 报告总状态均为 `FAIL`，分项通过不能替代端到端验收；T510 第 4 路与第 6 路现象统一如实记为链路异常、复位或寄存器失联（供电与同步复位造成的负载突变均待实测确认，不据此定性为适配器 OCP 或欠压；更换电源后也不直接跳满载，仍逐路渐进验证）。本次通过为 **3/8 RF 通道子集端到端 XDMA 300 s 长测**（`DETECTOR NOT VERIFIED`），**不升级为满 8 路 Stage A 系统通过**。
+- **目标与状态**：解决 300 s 同步 `read()`（队列深度 = 1）在 `5.8 ms` Linux 调度抖动下超限 KU5P `4.33 ms` URAM 的问题；在不重编 FPGA 的前提下，将 `scripts/af_xdma_read.c` 升级为 Linux 原生内核 AIO（`qdepth=16`），复测 3 路子集 300 s 连续零丢包。当前：**`BOARD PASS (3/8 RF ch subset, 300 s / 72.288 GB)`**，四支柱全绿，零丢包、零截断、零缺时间戳、零原始文件落盘。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，`HEAD = 9286dbc`（已同步远端）；写者 `Gemini`。
+  - Gemini 未提交：`scripts/af_xdma_read.c`（升级 Linux 原生内核 AIO `io_setup/io_submit/io_getevents/io_destroy`，`qdepth=16` 预挂 `~2.0 MB` 4 KB 对齐预触页缓冲区，严格 FIFO 序还原与退出前排空）、`reports/kids-continuous-a23b-3ch-300s-20261213-01.json`（同步 `read()` 诊断 `FAIL` 留档）、`reports/kids-continuous-a23b-3ch-300s-20261213-02.json`（AIO `qdepth=16` 正式 `PASS`）、`HANDOFF.zh-CN.md`、`AGENTS.md`。
+  - Codex 未提交（未触碰）：`GEMINI.md`、`scripts/agent-brief.mjs`、`tests/agent-brief.test.mjs`、`tools/gemini/apertureforge/SKILL.md`、`README.md`。
+- **300 s AIO 实测证据（`reports/kids-continuous-a23b-3ch-300s-20261213-02.json`）**：
+  - `status=PASS`，四支柱（`transport / sync_and_mapping / content / hw_counters`）全绿，`failure_reasons=[]`，`first_anomaly=null`。
+  - **`9,000,000 / 9,000,000` 帧（`72,288,000,000 B = 72.288 GB`）**，`300.000079 s`，**`29,999.99 pps / 1.928 Gbps`**；`rf_ch_counts=[3000000, 3000000, 3000000]`，`complete_timestamps=3,000,000`，`incomplete_timestamps=0`，`seq_gaps_b0=0`，`frames_bad=0`，`leading_discarded_bytes=0`，`mid_stream_truncated_events=0`，`bad_len=0`，`overruns=0`。
+  - 全部 `562,978` 次异步 DMA 传输 100% 返回 `128,512 B`（`min_b=max_b=avg_b=128,512.0`）；期间 Linux 调度器仍出现 **`max_gap_ms=5.319 ms`**（高于 KU5P 1 MB URAM 的 `4.33 ms` 窗口），但被 AIO `qdepth=16` 预挂队列 **100% 无损吸收，零丢包**。
+  - 音调 SNR（res0 / 500 / 999）：`60.79` / `60.01` / `56.36 dBc/Hz`。
+- **现场**：`2026-12-13 08:38 CST`，安全待机，无运行中测试进程，`/tmp` 临时脚本/日志已删除，无任何原始数据文件残留。KU5P 易失 SRAM 驻留 `cx-ku5p-r5-a2-20261212-06`，T510 驻留 `cx-t510-r4-lp-20261212-06`（`CTRL=0x00020781`，`tx_en=0`）。
+- **同步与审阅**：待用户确认后，可单独暂存并提交 Gemini 的 `scripts/af_xdma_read.c` + 两份 300 s 报告 + 交接文档并推送至 `origin/codex/linux-migration-20261209`（不混入 Codex 未提交文件）。
+- **下一步**：
+  1. 经用户确认后提交并同步本次 AIO 升级与 300 s `PASS` 报告；
+  2. 新电源到位后，按 `3 → 4 → 5 → 6 → 7 → 8` 路逐级推进满 8 路 × 1,000 点 × 10 kHz 连续 30 分钟 Stage A 整机验收（A 通过后再转 Stage B）。
+
+---
+
+## 历史交接（北京时间 2026-12-13 08:12 · Gemini · Stage A2.3b 3 路子集 300 s 长测诊断落盘，定位 `5.8 ms` 同步 `read()` 调度抖动）
+
+- **审阅约束延续（保留 Codex 2026-12-12 22:36 CST 审阅补充）**：早前的三路 60 秒 UDP 和三路 5 秒 XDMA 报告总状态均为 `FAIL`，分项通过不能替代端到端验收；T510 第 4 路与第 6 路现象统一如实记为链路异常、复位或寄存器失联（供电与同步复位造成的负载突变均待实测确认，不据此定性为适配器 OCP 或欠压；更换电源后也不直接跳满载，仍逐路渐进验证）。本轮所有 3 路测试均为 **3/8 RF 通道子集**（`DETECTOR NOT VERIFIED`），**不升级为满 8 路 Stage A 系统通过**。
+- **目标与状态**：在旧电源 3 路子集（`30,000 pps / 1.928 Gbps`）上拉长至 300 s（5 分钟、`72.29 GB`）验证长时间连续零丢包稳定性。当前：A2.3b 的 **5 s** 与 **60 s** 端到端 XDMA 均 `PASS`（已提交 `9286dbc` 并同步远端）；新增 **300 s 在线流式长测 `FAIL`**（`reports/kids-continuous-a23b-3ch-300s-20261213-01.json`，5 分钟收 `8,999,906 / 9,000,000` 帧 / `99.99896%`，仅 3 次微丢包共 `94` 帧，全程零坏帧、零截断、内核零错）。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，`HEAD = 9286dbc`（已同步至 `origin/codex/linux-migration-20261209`）；写者 `Gemini`。
+  - Gemini 未提交：`reports/kids-continuous-a23b-3ch-300s-20261213-01.json`、`HANDOFF.zh-CN.md`、`AGENTS.md`。
+  - Codex 未提交（未触碰）：`GEMINI.md`、`scripts/agent-brief.mjs`、`tests/agent-brief.test.mjs`、`tools/gemini/apertureforge/SKILL.md`、`README.md`。
+- **300 s 长测实测证据与根因定界**：
+  - 报告 `reports/kids-continuous-a23b-3ch-300s-20261213-01.json`：`status=FAIL`（`transport: FAIL`, `sync_and_mapping: FAIL`, `content: PASS`, `hw_counters: PASS`）；`8,999,906` 帧（`72.287 GB`），`300.000504 s`，`29,999.64 pps / 1.928 Gbps`；`frames_bad=0`，`leading_discarded_bytes=0`，`mid_stream_truncated_events=0`，`bad_len=0`，`overruns=0`；`562,972` 次 `read()` 100% 返回 `128,512 B`；`seq_gaps_b0=3`（共缺 `94` 帧），`complete_timestamps=2,999,968`，`incomplete_timestamps=1`，首例在 `t≈10.06 s`（`frame_index=301,890`，`seq 318,125 -> 318,162` 整帧丢 `37` 帧）；音调 SNR：res0 `53.29` / res500 `62.91` / res999 `59.38 dBc/Hz`；**`max_gap_ms=5.799 ms`**。
+  - **根因**：`af_xdma_read.c` 当前为单线程同步阻塞 `read()`（XDMA 内核队列深度 = 1），5 分钟内 Linux 普通 `SCHED_OTHER` 调度出现 3 次 `~5.5–5.8 ms` 抢占空窗，超出 KU5P 1 MB URAM 在 3 路下的 `4.33 ms` 吸收窗（`5.80 - 4.33 = 1.47 ms ≈ 44` 帧，与首例丢 `37` 帧精确吻合）；KU5P 帧首整帧丢弃与恢复机制、内核与 `xdma.ko` 稳定性均正常。未来满 8 路（`80k pps`）时 1 MB URAM 仅撑 `1.62 ms`，必须由主机侧异步多队列深度（`io_uring` / `aio_read` 预挂 8–16 笔 C2H 描述符）抹平调度抖动。
+- **现场**：`2026-12-13 08:12 CST`，安全待机，无运行中测试进程。KU5P 易失 SRAM 驻留 `cx-ku5p-r5-a2-20261212-06`，PCIe `b1:00.0` `BAR0=0xe6600000`、`/dev/xdma0_c2h_0` `0666`；T510 驻留 `cx-t510-r4-lp-20261212-06`（`CTRL=0x00020781`，`tx_en=0`）。
+- **同步与审阅**：阶段 A2.3b（60 s `PASS`）已提交 `9286dbc` 并同步远端；本轮 300 s 诊断报告待后续优化复测或按用户指示再统一提交。
+- **下一步**：
+  1. 经用户确认后，升级 `scripts/af_xdma_read.c` 为异步预挂多笔 C2H 描述符队列（队列深度 8–16，无需重编 FPGA），在当前旧电源 3 路子集复测 300 s 零丢包；
+  2. 新电源到位后，按 `3 → 4 → 5 → 6 → 7 → 8` 路逐级推进满 8 路 30 分钟 Stage A 验收。
+
+---
+
+## 历史交接（北京时间 2026-12-13 00:36 · Gemini · Stage A2.3b 3 路子集 XDMA 5 s & 60 s 端到端连续实测 `PASS`，零丢包）
 
 - **审阅约束延续（保留 Codex 2026-12-12 22:36 CST 审阅补充）**：早前的三路 60 秒 UDP 和三路 5 秒 XDMA 报告总状态均为 `FAIL`，分项通过不能替代端到端验收；T510 第 4 路与第 6 路现象统一如实记为链路异常、复位或寄存器失联（供电与同步复位造成的负载突变均待实测确认，不据此定性为适配器 OCP 或欠压；更换电源后也不直接跳满载，仍逐路渐进验证）。本次通过为 **3/8 RF 通道子集端到端 XDMA 验证**（`DETECTOR NOT VERIFIED`），**不升级为满 8 路 Stage A 系统通过**。
 - **目标与状态**：解决 Stage A2 单帧 `TLAST`（`~23.2k pps` 硬顶）与 `128 KB` 桥缓冲不足；过关条件为 `SIM PASS` + `ROUTED PASS` + 实板 3 路子集 XDMA 连续 5 s & 60 s 零丢包。当前：**`SIM PASS`**（`cx-ku5p-r5-a2-sim-20261212-04`）、**`ROUTED PASS`**（`cx-ku5p-r5-a2-20261212-06`）、**`BOARD PASS (3/8 RF ch subset)`**（5 s 与 60 s 连续采集全部 4 支柱 `PASS`、零丢包、零截断、零缺时间戳）。

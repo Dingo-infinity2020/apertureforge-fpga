@@ -1,0 +1,127 @@
+{
+  "status": "FAIL",
+  "mode": "single_board_a",
+  "failure_reasons": [
+    "seq_gaps={0: 3, 1: 0}",
+    "timestamp_jump_errors=9",
+    "incomplete_timestamps=1(missing_rf_total=1)"
+  ],
+  "first_anomaly": {
+    "pillar": "transport",
+    "reason": "seq_gap_or_reset",
+    "frame_index": 301890,
+    "stream_byte_offset": 2424306592,
+    "stream_id": 0,
+    "rf_ch_id": 0,
+    "sample_idx": 106050,
+    "expected_seq": 318125,
+    "actual_seq": 318162
+  },
+  "pillars": {
+    "transport": {
+      "status": "FAIL",
+      "reasons": [
+        "seq_gaps={0: 3, 1: 0}"
+      ]
+    },
+    "sync_and_mapping": {
+      "status": "FAIL",
+      "reasons": [
+        "timestamp_jump_errors=9",
+        "incomplete_timestamps=1(missing_rf_total=1)"
+      ]
+    },
+    "content": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "hw_counters": {
+      "status": "PASS",
+      "reasons": [],
+      "values": {
+        "xdma_bad_len": 0,
+        "xdma_ring_overruns": 0
+      }
+    }
+  },
+  "bytes_received": 72287244992,
+  "chunks_received": 34470,
+  "frames_total": 8999906,
+  "frames_good": 8999906,
+  "frames_bad": 0,
+  "frames_b0": 8999906,
+  "frames_b1": 0,
+  "seq_gaps_b0": 3,
+  "seq_gaps_b1": 0,
+  "leading_discarded_bytes": 0,
+  "mid_stream_truncated_events": 0,
+  "mid_stream_discarded_bytes": 0,
+  "trailing_truncated_bytes": 0,
+  "resync_events": 0,
+  "expected_rf_mask": "0x0007",
+  "active_rf_mask": "0x0007",
+  "active_rf_channels": 3,
+  "rf_ch_counts": [
+    2999969,
+    2999969,
+    2999968,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "complete_timestamps": 2999968,
+  "incomplete_timestamps": 1,
+  "locked_cfg_epoch": 2,
+  "last_pps_sec": 300,
+  "t_start_monotonic": 37831.091326,
+  "t_end_monotonic": 38131.09183,
+  "elapsed_s": 300.000504,
+  "rate_pps": 29999.64,
+  "rate_gbps_payload": 1.928,
+  "track_rf_ch": 0,
+  "tone_metrics": {
+    "0": {
+      "n_samples": 4096,
+      "carrier_mag": 656.43,
+      "tod_snr_dbc_hz": 53.29
+    },
+    "500": {
+      "n_samples": 4096,
+      "carrier_mag": 1974.84,
+      "tod_snr_dbc_hz": 62.91
+    },
+    "999": {
+      "n_samples": 4096,
+      "carrier_mag": 1333.95,
+      "tod_snr_dbc_hz": 59.38
+    }
+  },
+  "active_channels_requested": 3,
+  "subset_mode": true,
+  "full_8ch_status": "BLOCKED_BY_T510_CH4_CH5_LINK_AND_CTRL_ANOMALY",
+  "detector_status": "DETECTOR_NOT_VERIFIED",
+  "subset_note": "Stage A2.3b PCIe XDMA 300s (5-min) continuous streaming subset verification (3/8 RF ch, T510 -> 100GbE -> KU5P [1MB URAM + 16-frame TLAST coalescer] -> PCIe XDMA); NOT equivalent to full 8-ch Stage A pass.",
+  "ku5p_bitstream": "/home/dingjl/apertureforge/build/cx-ku5p-r5-a2-20261212-06/af_board_r5_array_tod.bit",
+  "xdma_reader_stats": {
+    "t_start": 37831.091326,
+    "t_end": 38131.09183,
+    "good": 8999906,
+    "reads": 562972,
+    "bad_len": 0,
+    "overruns": 0,
+    "min_b": 128512,
+    "max_b": 128512,
+    "avg_b": 128512.0,
+    "max_gap_ms": 5.799
+  }
+}

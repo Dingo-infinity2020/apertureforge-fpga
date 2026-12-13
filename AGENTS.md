@@ -2150,3 +2150,13 @@ Codex，`codex/m2-m3-receiver` / 基线`ae69ad0`。用户要求“请规划M4，
   - 5 s Smoke（`reports/kids-continuous-a23b-3ch-smoke5s-20261213-01.json`）：`status=PASS`，`150,015/150,015` 帧，`30,000.2 pps`，`seq_gaps_b0=0`，`incomplete_timestamps=0`，`max_gap_ms=0.890 ms`。
   - 60 s 连续（`reports/kids-continuous-a23b-3ch-60s-20261213-03.json`）：`status=PASS`，`1,800,000/1,800,000` 帧（`14.458 GB`），`60.000011 s`，`29,999.99 pps / 1.928 Gbps`，四支柱全绿，`seq_gaps_b0=0`，`incomplete_timestamps=0`，`112,978` 次 `read()` 100% 返回 `128,512 B`，`max_gap_ms=3.207 ms`（在 1 MB URAM `4.33 ms` 窗口内）。
 - **范围声明**：本次为 `3/8 RF ch` 子集端到端 XDMA 通过（`DETECTOR NOT VERIFIED`），不替代满 8 路 30 分钟 Stage A 验收；T510 处于安全待机（`CTRL=0x00020781`, `tx_en=0`），Codex 未提交文件未触碰。
+
+### 2026-12-13 08:12 Gemini · Stage A2.3b 3 路子集 300 s 在线流式长测诊断留档（`FAIL`，定位 `5.8 ms` 同步 `read()` 抖动）
+
+- **实测结果（`reports/kids-continuous-a23b-3ch-300s-20261213-01.json`）**：`status=FAIL`（`transport/sync: FAIL`, `content/hw_counters: PASS`）；`8,999,906/9,000,000` 帧（`72.287 GB`），`300.000504 s`，`29,999.64 pps`，`frames_bad=0`，`mid_stream_truncated_events=0`，`bad_len=0`，`overruns=0`，`562,972` 次 `read()` 100% 返回 `128,512 B`；仅发生 `3` 次整帧微丢包（共 `94` 帧，`seq_gaps_b0=3`, `incomplete_timestamps=1`），`max_gap_ms=5.799 ms`。
+- **根因与对策**：单线程同步 `read()`（队列深度 = 1）在 Linux `SCHED_OTHER` 下 5 分钟出现 3 次 `5.5–5.8 ms` 调度抢占，超过 KU5P 1 MB URAM 在 3 路下的 `4.33 ms` 缓冲窗（满 8 路仅 `1.62 ms`）；后续需在 `scripts/af_xdma_read.c` 引入异步多队列深度（预挂 8–16 笔 C2H 描述符，不改 FPGA）根除主机调度长尾抖动。T510 安全待机（`CTRL=0x00020781`），未触碰 Codex 文件。
+
+### 2026-12-13 08:38 Gemini · Stage A2.3b `af_xdma_read.c` 升级内核 AIO `qdepth=16`，3 路子集 300 s 连续流式 `PASS`
+
+- **升级与实测（`reports/kids-continuous-a23b-3ch-300s-20261213-02.json`）**：利用 `xdma.ko` `.read_iter / cdev_aio_read` 将 `scripts/af_xdma_read.c` 升级为 Linux 原生内核 AIO（`qdepth=16`，预挂 `~2.0 MB` 4 KB 对齐预触页缓冲区，严格 FIFO 序与安全排空退出，不改 FPGA）。3 路子集 300 s 连续流式实测 **`status=PASS`**，四支柱全绿：**`9,000,000 / 9,000,000` 帧（`72.288 GB`）**，`300.000079 s`，`29,999.99 pps / 1.928 Gbps`，`seq_gaps_b0=0`，`complete_timestamps=3,000,000`，`incomplete_timestamps=0`，`562,978` 次 DMA 100% 返回 `128,512 B`；成功无损吸收 `max_gap_ms=5.319 ms` 调度抖动（超 KU5P `4.33 ms` URAM 窗口而零丢包）。
+- **现场与隔离**：全程纯管道校验无原始数据落盘，`/tmp` 临时脚本与日志已清理，T510 安全待机（`CTRL=0x00020781`），未触碰 Codex 文件。仍为 `3/8 RF ch` 子集（`DETECTOR NOT VERIFIED`），不替代满 8 路 30 分钟 Stage A 验收。
