@@ -206,9 +206,16 @@ if {$pre_slk < 0.0 && $pre_slk > -0.25} {
     route_design -tns_cleanup
     set post_slk [get_property SLACK [get_timing_paths -delay_type max -max_paths 1]]
     puts "POST_CLOSURE_WNS = $post_slk"
-    if {$post_slk < 0.0 && $post_slk > -0.10} {
-        phys_opt_design -directive AggressiveFanoutOpt
-        route_design -tns_cleanup
+    if {$post_slk < 0.0 && $post_slk > -0.15} {
+        puts "Running second post-route closure pass (placement_opt + AggressiveExplore route)..."
+        phys_opt_design -placement_opt
+        route_design -directive AggressiveExplore
+        set post_slk2 [get_property SLACK [get_timing_paths -delay_type max -max_paths 1]]
+        puts "POST_CLOSURE2_WNS = $post_slk2"
+        if {$post_slk2 < 0.0 && $post_slk2 > -0.10} {
+            phys_opt_design -directive AggressiveFanoutOpt
+            route_design -tns_cleanup
+        }
     }
     write_checkpoint -force [file join $build t510_r4_closed.dcp]
 }

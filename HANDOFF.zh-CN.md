@@ -8,7 +8,29 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-13 16:38 · Gemini · 定位 `bufg_rf` 被 `opt_design` 误删根因并启动架构级根治构建 `cx-t510-r4-lp-20261213-05`）
+## 最新交接（北京时间 2026-12-13 18:58 · Gemini · 双根因根治 `BUFGCE` 跨区偏斜 + `u_fft` 单拍 DSP 瓶颈并启动 `cx-t510-r4-lp-20261213-06`）
+
+- **`cx-t510-r4-lp-20261213-05` 终态留档（`ROUTED FAIL`，未生成 `.bit`，原目录与 `t510_r4_closed.dcp` 保留）**：
+  - `18:36:15 CST` 退出：`opt_design` `Phase 6 BUFG optimization` 确认 **`removed 0 cells`**（`bufg_rf` 保护成功，9 个对象完整进入 `grp_rf_clk`）；`WHS=+0.006 ns / THS=0.000 ns`（`0/1,038,764` hold 违例）、`WPWS=+0.454 ns`、`COUNT_18_402=0`、`0` 严重 DRC、`ch_rst_tx` 全 8 路 `CDC-3 Info`、`power.rpt=25.640 W`（`Tj=49.7 C`）。
+  - 但 `WNS=-0.051 ns / TNS=-2.090 ns`（`72/1,039,032` 端点），深挖 `timing.rpt` 暴露出**两个相互独立的根因**外加脚本兜底乏力：
+    1. **9 个兄弟 `BUFGCE` 分散在 5 个 Clock Region（`-0.051 ns`）**：`bufg_rf` 落在 `BUFGCE_X0Y6`（`X0Y0`，前段走线 `1.981 ns`），`u_bufgce_ch[4]` 在 `BUFGCE_X0Y79`（`X0Y3`，前段 `1.024 ns`），`CLOCK_DELAY_GROUP` 无法抵消前段跨区差异，造成 `-1.634 ns ~ -1.795 ns` 时钟偏斜；
+    2. **`rtl/t510_fft1024_r2c.sv` Stage R2 单拍 7 级 DSP 硬瓶颈（`-0.047 ns`，偏斜仅 `-0.065 ns`）**：`p_b1r/p_b1i/p_b3r/p_b3i <= (b_re ± b_im) * INV_SQRT2` 未拆预加流水级，纯逻辑延迟就占 `2.177 ns / 2.604 ns`（84.8%），8 路共 32 个 DSP 长期在 `~0.35 ns` 布线刀锋上摇摆（也是 `1212-06` 仅 `+0.031 ns` 擦边的原因）；
+    3. **`tcl/t510_r4_lp_build.tcl` 后布线兜底改善为 `0 ps`**：`-04` 和 `-05` 中 `AggressiveExplore + tns_cleanup` 均无实质位移。
+- **经用户确认实施 3 项同步根治（双 `xsim` 回归全绿，已启动 `cx-t510-r4-lp-20261213-06`）**：
+  - `constraints/t510_r4_8ch_100g.xdc`：新增 `pblock_rf_bufgce` 将 9 个 `BUFGCE`（`bufg_rf` + `u_bufgce_ch[0..7]`）同区约束在 `CLOCKREGION_X0Y3`（24 空位，与 `X2Y3` `CLOCK_ROOT` 同行），将 `1.634 ns` 前段偏斜压到 `<0.1 ns`；
+  - `rtl/t510_fft1024_r2c.sv`：将 Stage R2 拆分为 `Stage R2a`（18-bit 有符号预加寄存 `r2a_s1r/s1i/s3r/s3i` + 控制/旁路信号同步打 1 拍）与 `Stage R2b`（干净 `FF -> DSP48E2` 乘法），将逻辑延迟从 `2.177 ns` 降至 `~1.1 ns`（`+1.0 ns` 余量）；
+  - `tcl/t510_r4_lp_build.tcl`：在首轮后布线仍 `WNS < 0`（`> -0.15 ns`）时追加 `phys_opt_design -placement_opt` + `route_design -directive AggressiveExplore` 兜底；
+  - **Vivado 2025.1 `xsim` 双回归全绿（`/tmp` 临时目录用后自动清理）**：
+    - `tb/tb_t510_r3_dsp.sv`：`SIM_PKTS_DONE total=4 drops=0`；
+    - `tb/tb_t510_b1_chain_e2e.sv`：**bit-exact 一致** `STAGE_B1_E2E_SIM_PASS pkts=2 csr_pkts=2 mon_b0=2 bad=0 gap=0 drops=0 sat=0 bytes=2080 flags=0x0004 epoch=7 meta=0x0303 nch=2 nts=128 t0_avg=193633 t1_avg=156499`。
+  - 已冻结外部快照（`baseline_commit=22a8fcb`，含 `T510_zynqmp_config.tcl`）并后台启动 `/home/dingjl/apertureforge/build/cx-t510-r4-lp-20261213-06`（wrapper `PID=1142507` / Vivado `PID=1142605`）。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，按用户常设自动提交规则提交并推送本轮根治改动；写者 `Gemini`。
+- **现场**：`2026-12-13 18:58 CST`，硬件安全未动，仅后台运行 `cx-t510-r4-lp-20261213-06`（预计 ~90 分钟）。
+- **下一步**：
+  1. 待 `-06` 终态后核查 `WNS >= 0`、`WHS >= 0`、`18-402 == 0`、`0` 严重 DRC、`power.rpt` 与 `t510_r4.bit` SHA-256；
+  2. 获上板授权后以 **2 路子集**（`ch0/ch1`）加载 `-06` 易失 SRAM 验证 `+96` 偏移实板清零（满 8 路 Stage A 仍维持 `BLOCKED` 等厂家供电答复，`DETECTOR NOT VERIFIED`）。
+
+## 历史交接（北京时间 2026-12-13 16:38 · Gemini · 定位 `bufg_rf` 被 `opt_design` 误删根因并启动架构级根治构建 `cx-t510-r4-lp-20261213-05`）
 
 - **`cx-t510-r4-lp-20261213-04` 终态留档（`ROUTED FAIL`，未生成 `.bit`）**：
   - `16:08:42 CST` 退出：`WHS=+0.006 ns / THS=0.000 ns`（`0 / 1,040,550` hold 违例）、`WPWS=+0.454 ns`、`COUNT_18_402=0`、`0` 严重 DRC、`ch_rst_tx` 全 8 路 `CDC-3 Info`、`power.rpt=25.582 W`。

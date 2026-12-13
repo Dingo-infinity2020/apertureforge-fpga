@@ -87,6 +87,10 @@ set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_re
 # Prevent opt_design Phase 6 BUFG optimization from sweeping bufg_rf (keeps rf_clk and u_bufgce_ch[0..7] at equal 2-buffer depth)
 set_property DONT_TOUCH true [get_cells -hier -filter {NAME =~ "*bufg_rf*/*BUFG*" && IS_PRIMITIVE}]
 set_property CLOCK_DELAY_GROUP grp_rf_clk [get_nets -of [get_pins -hier -filter {NAME =~ "*bufg_rf*/*BUFG*/O" || NAME =~ "*u_bufgce_ch/O"}]]
+# Co-locate all 9 sibling BUFGCEs (bufg_rf + u_bufgce_ch[0..7]) in CLOCKREGION_X0Y3 to match pre-BUFGCE insertion delay
+create_pblock pblock_rf_bufgce
+resize_pblock pblock_rf_bufgce -add {CLOCKREGION_X0Y3:CLOCKREGION_X0Y3}
+add_cells_to_pblock pblock_rf_bufgce [get_cells -hier -filter {(NAME =~ "*bufg_rf*/*BUFG*" || NAME =~ "*u_bufgce_ch") && IS_PRIMITIVE}]
 
 # Quasi-static software per-channel BUFGCE soft-start enable (CE_TYPE=SYNC is glitch-free; toggled only during bring-up)
 set_false_path -from [get_cells -hier -regexp {.*ch_ce_q_reg.*}] -to [get_pins -hier -filter {NAME =~ "*u_bufgce_ch/CE"}]

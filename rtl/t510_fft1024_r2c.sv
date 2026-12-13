@@ -45,7 +45,33 @@ module t510_fft1024_r2c #(
         end
     end
 
-    // Stage R2: Apply W_8^i to b_i (b1 *= (1-j)/sqrt(2), b2 *= -j, b3 *= (-1-j)/sqrt(2))
+    // Stage R2a: Pre-add register for W_8^1 / W_8^3 (splits 7-level DSP48E2 pre-add+mult at 384 MHz)
+    reg                r2a_vld;
+    reg [6:0]          r2a_t;
+    reg signed [16:0]  r2a_ar [0:3], r2a_ai [0:3];
+    reg signed [16:0]  r2a_br0, r2a_bi0, r2a_br2, r2a_bi2;
+    reg signed [17:0]  r2a_s1r, r2a_s1i, r2a_s3r, r2a_s3i;
+
+    always_ff @(posedge clk) begin
+        r2a_vld <= rst ? 1'b0 : r1_vld;
+        r2a_t   <= r1_t;
+        for (int i = 0; i < 4; i = i + 1) begin
+            r2a_ar[i] <= a_re[i];
+            r2a_ai[i] <= a_im[i];
+        end
+        r2a_br0 <= b_re[0];
+        r2a_bi0 <= b_im[0];
+        r2a_br2 <=  b_im[2];
+        r2a_bi2 <= -b_re[2];
+        // b1 * (1-j)/sqrt2: re = (br+bi)/sqrt2, im = (bi-br)/sqrt2
+        r2a_s1r <= $signed({b_re[1][16], b_re[1]}) + $signed({b_im[1][16], b_im[1]});
+        r2a_s1i <= $signed({b_im[1][16], b_im[1]}) - $signed({b_re[1][16], b_re[1]});
+        // b3 * (-1-j)/sqrt2: re = (bi-br)/sqrt2, im = (-br-bi)/sqrt2
+        r2a_s3r <= $signed({b_im[3][16], b_im[3]}) - $signed({b_re[3][16], b_re[3]});
+        r2a_s3i <= $signed({b_re[3][16], b_re[3]}) + $signed({b_im[3][16], b_im[3]});
+    end
+
+    // Stage R2b: Apply W_8^i multiply to registered pre-sums (clean FF -> DSP48E2)
     reg                r2_vld;
     reg [6:0]          r2_t;
     reg signed [16:0]  r2_ar [0:3], r2_ai [0:3];
@@ -53,22 +79,20 @@ module t510_fft1024_r2c #(
     reg signed [33:0]  p_b1r, p_b1i, p_b3r, p_b3i;
 
     always_ff @(posedge clk) begin
-        r2_vld <= rst ? 1'b0 : r1_vld;
-        r2_t   <= r1_t;
+        r2_vld <= rst ? 1'b0 : r2a_vld;
+        r2_t   <= r2a_t;
         for (int i = 0; i < 4; i = i + 1) begin
-            r2_ar[i] <= a_re[i];
-            r2_ai[i] <= a_im[i];
+            r2_ar[i] <= r2a_ar[i];
+            r2_ai[i] <= r2a_ai[i];
         end
-        r2_br0 <= b_re[0];
-        r2_bi0 <= b_im[0];
-        r2_br2 <=  b_im[2];
-        r2_bi2 <= -b_re[2];
-        // b1 * (1-j)/sqrt2: re = (br+bi)/sqrt2, im = (bi-br)/sqrt2
-        p_b1r  <= (b_re[1] + b_im[1]) * INV_SQRT2;
-        p_b1i  <= (b_im[1] - b_re[1]) * INV_SQRT2;
-        // b3 * (-1-j)/sqrt2: re = (bi-br)/sqrt2, im = (-br-bi)/sqrt2
-        p_b3r  <= (b_im[3] - b_re[3]) * INV_SQRT2;
-        p_b3i  <= (b_re[3] + b_im[3]) * NEG_INV_SQRT2;
+        r2_br0 <= r2a_br0;
+        r2_bi0 <= r2a_bi0;
+        r2_br2 <= r2a_br2;
+        r2_bi2 <= r2a_bi2;
+        p_b1r  <= r2a_s1r * INV_SQRT2;
+        p_b1i  <= r2a_s1i * INV_SQRT2;
+        p_b3r  <= r2a_s3r * INV_SQRT2;
+        p_b3i  <= r2a_s3i * NEG_INV_SQRT2;
     end
 
     // Stage R3: Second 4-pt butterfly layer
