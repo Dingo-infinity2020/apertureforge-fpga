@@ -8,7 +8,44 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-13 11:44 · Gemini · 修复 `XDC:81` + hold 收敛启动 `cx-t510-r4-lp-20261213-03` + KU5P 双模监视器 `xsim SIM PASS`）
+## 最新交接（北京时间 2026-12-13 14:25 · Gemini · Stage B1 单线上板顶层集成与全链路 `xsim E2E PASS` + `-04` 后台推进中）
+
+- **并行推进 Stage B1 单线上板顶层集成（`SIM PASS`，未动 Stage A 硬件，零污染 `-04`）**：
+  - **T510 单线 Stage B1 顶层与工程（`AF51B101`）**：新增 `rtl/t510_rfdc_b1_engine.sv` / `rtl/t510_rfdc_b1_engine_wrap.v`（保留 R3 寄存器偏移，新增 `0x00018 B1_CFG`、`0x00030 B1_STAT_SAT`、`0x00034 B1_STAT_PPS`）、`rtl/t510_board_b1_top.sv`（单线 `ADC0 -> PFB -> FFT -> t510_ddc_fast4 -> t510_fast_iq_packer -> CMAC/100G`）、`constraints/t510_b1_1ch_100g.xdc`（精确 Gray CDC + `desc_mem_reg*/CLK` 防 `18-402`）及离线构建脚本 `tcl/t510_b1_build.tcl`。
+  - **KU5P 顶层双模开关（默认 Stage A 零变化）**：`rtl/af_board_r5_array_tod.sv` 暴露 `parameter bit ENABLE_FAST_IQ = 1'b0` 透传至 `u_r5_tod_mon`；`tcl/board_r5_array_tod_build.tcl` 支持可选第二参数 `[0|1]`，不传时默认 `0`。
+  - **全链路仿真抓出并修复真实上板隐患**：`rtl/t510_ddc_fast4.sv` 原 `cfg_we` 位于 `if (rst) ... else` 分支内，导致在 `dsp_rst=1` 预配表期间写频点被忽略；已独立为不受 `rst` 门控的 `always_ff` 块，与 Stage A 预配表习惯完全对齐。
+  - **Vivado 2025.1 `xsim` 双回归全绿（`/tmp` 临时目录用后已删）**：
+    - `tb/tb_t510_b1_chain_e2e.sv`（`AXI4-Lite -> t510_rfdc_b1_engine -> PFB -> FFT -> t510_ddc_fast4 -> t510_fast_iq_packer -> af_r5_array_tod_mon(ENABLE_FAST_IQ=1)`，真实 `3,072 MSPS` 双音 RF 激励）：**`STAGE_B1_E2E_SIM_PASS pkts=2 csr_pkts=2 mon_b0=2 bad=0 gap=0 drops=0 sat=0 bytes=2080 flags=0x0004 epoch=7 meta=0x0303 nch=2 nts=128 t0_avg=193633 t1_avg=156499`**；
+    - `tb/tb_t510_fast_iq_b1.sv` 复测：**`STAGE_B1_SIM_PASS pkts=3 drops=0 sat=0 alias_rej_db=76.42 legacy_rejected=3`** + `TEST5_DUAL_MON_ACCEPT_PASS`；
+    - `t510_board_b1_top.sv`、`af_board_r5_array_tod.sv`、`t510_rfdc_b1_engine_wrap.v` `xvlog -sv` 语法检查全绿。
+- **后台构建 `cx-t510-r4-lp-20261213-04`（`RUNNING`，`PID=867566 / 867657`）**：已进入 `synth_1` Technology Mapping 阶段，运行正常。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，`HEAD == origin == 82ab565`；写者 `Gemini`。
+  - Gemini 未提交（11 项）：Stage A 根治 `rtl/t510_board_r4_top.sv`；Stage B1 顶层集成 `rtl/t510_ddc_fast4.sv`、`rtl/t510_rfdc_b1_engine.sv`、`rtl/t510_rfdc_b1_engine_wrap.v`、`rtl/t510_board_b1_top.sv`、`rtl/af_board_r5_array_tod.sv`、`constraints/t510_b1_1ch_100g.xdc`、`tcl/t510_b1_build.tcl`、`tcl/board_r5_array_tod_build.tcl`、`tb/tb_t510_b1_chain_e2e.sv`；交接 `HANDOFF.zh-CN.md`、`AGENTS.md`（共 12 项文件）。
+- **现场**：`2026-12-13 14:25 CST`，硬件安全未动，仅后台运行 `cx-t510-r4-lp-20261213-04`。
+- **下一步**：
+  1. 待 `cx-t510-r4-lp-20261213-04` 终态后核查时序/DRC/位流（目标 `WNS >= 0`、`WHS >= 0`、`18-402 == 0`）；
+  2. 获 Git 授权后统一提交并推送本轮 Stage A 根治 + Stage B1 上板顶层集成（12 项）；
+  3. `-04` 完成后按用户排期决定：先做 Stage A 2 路子集实板验证，或启动 T510 B1 单线 + KU5P 双模离线位流构建。
+
+## 历史交接（北京时间 2026-12-13 14:16 · Gemini · 根治 `BUFG_GT -> BUFGCE` 时钟偏斜并启动 `cx-t510-r4-lp-20261213-04`）
+
+- **`cx-t510-r4-lp-20261213-03` 终态留档（`ROUTED FAIL`，未生成 `.bit`）**：
+  - `13:24:51 CST` 退出：`COUNT_18_402=0`（`XDC:81` 48 条告警已彻底清零）、`0` 严重 DRC、`power.rpt=25.525 W`、`IMPL1_WNS=+0.037 ns`、`IMPL1_WHS=-0.001 ns`。
+  - `phys_opt_design -hold_fix` 将 hold 修至 `POST_CLOSURE_WHS=+0.010 ns`（`0/1,040,446`），但因 `rf_clk`（`BUFG_GT_X1Y109`）到逐路级联 `BUFGCE`（`rf_clk_ch`）存在 `+1.686 ns` 固有正向时钟偏斜，工具在 `g_rf_ch[7].adc_tdata_s1_reg[44] -> adc_tdata_ch_reg[44]` 插入 `LUT1` + `2.18 ns` 绕线，反将 setup 压至 `WNS=-0.346 ns`（`1/1,040,714`）。原目录原样保留。
+- **经用户确认（「我倾向于根治」）已实施永久 RTL 根治并启动 `cx-t510-r4-lp-20261213-04`（`RUNNING`，`PID=867566 / 867657`）**：
+  - `rtl/t510_board_r4_top.sv`：在 `g_rf_ch[0..7]` 的 `*_s1`（`posedge rf_clk`）与 `*_ch`（`posedge rf_clk_ch`）之间插入一级 `negedge rf_clk` 半周期重定时寄存器 `*_n1`（覆盖 `dsp_rst/acq_en/adc_tdata/adc_tvalid/cfg_*`），保持 `dsp_rst_s1_all[ch] = dsp_rst_s1` 不变以确保 `u_mux8.ch_rst_req` 维持 `CDC-3 Info`。
+  - 时序原理（`T=2.604 ns`，半周期 `1.302 ns`）：`posedge rf_clk -> negedge rf_clk` 同树零偏斜且零组合逻辑（余量 `~+0.95 ns`）；`negedge rf_clk -> posedge rf_clk_ch` 将 Slow 角 hold 偏斜从 `+1.686 ns` 降至 `+0.384 ns`（消除了 1,024+ 条人工 hold 绕线），同时 setup 预算约 `2.42 ns`（Slow）/ `1.82 ns`（Fast），全 8 路均具备充足双向余量。
+  - `xvlog -sv rtl/t510_board_r4_top.sv` 语法检查通过（`/tmp` 临时目录用后已删）。
+  - 已用 `phase2-snapshot.mjs` 冻结干净外部快照（`baseline_commit=82ab565`，`t510_board_r4_top.sv` SHA-256 `aa6473ae...`）并拷贝 `T510_zynqmp_config.tcl`，后台启动 `/home/dingjl/apertureforge/build/cx-t510-r4-lp-20261213-04`（wrapper `PID=867566` / Vivado `PID=867657`；只读查询：`ps -p 867566,867657` 与 `tail /home/dingjl/apertureforge/build/cx-t510-r4-lp-20261213-04/build.log`）。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，`HEAD == origin == 82ab565`（已含先前 11 项 B1 + XDC/TCL 提交）；写者 `Gemini`。
+  - Gemini 未提交（3 项）：`rtl/t510_board_r4_top.sv`、`HANDOFF.zh-CN.md`、`AGENTS.md`。
+- **现场**：`2026-12-13 14:16 CST`，硬件安全未动，仅后台运行 `cx-t510-r4-lp-20261213-04`（预计 ~90 分钟）。
+- **下一步**：
+  1. 待 `cx-t510-r4-lp-20261213-04` 终态后，核查 `WNS >= 0`、`WHS >= 0`、`18-402 == 0`、`0` 严重 DRC、`ch_rst_tx` 全 `CDC-3` 及 `t510_r4.bit` SHA-256；
+  2. 获 Git 授权后提交并推送本轮 RTL 根治与交接更新；
+  3. 获上板授权后，以 **2 路子集**（`ch0/ch1`）加载 `-04` 易失 SRAM 并运行加固版 `a3_rf_loopback_xdma_verify.py` 验证 `+96` 偏移实板清零（满 8 路 Stage A 仍维持 `BLOCKED` 等厂家供电答复，`DETECTOR NOT VERIFIED`）。
+
+## 历史交接（北京时间 2026-12-13 11:44 · Gemini · 修复 `XDC:81` + hold 收敛启动 `cx-t510-r4-lp-20261213-03` + KU5P 双模监视器 `xsim SIM PASS`）
 
 - **`cx-t510-r4-lp-20261213-02` 终态留档（`ROUTED FAIL`，未生成 `.bit`）**：
   - `11:31:38 CST` 被 `t510_r4_lp_build.tcl` 时序门禁拦截退出：`WNS=+0.037 ns / TNS=0.000 ns`、`WPWS=+0.454 ns`、`0` 严重 DRC、`ch_rst_tx` 全部 `CDC-3 Info`、`power.rpt=25.525 W`；唯一违例为 `WHS=-0.001 ns`（`1/1,040,446` 端点，`ch[7]` `BUFGCE` hold），及 `XDC:81` `48× Constraints 18-402`。原目录原样保留。

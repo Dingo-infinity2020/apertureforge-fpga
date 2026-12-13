@@ -13,6 +13,10 @@ foreach name {af_refclk_meter af_core100g_udp_rx af_core100g_rx_fifo af_core100g
 }
 add_files -fileset constrs_1 [file join $source constraints af_board_core100g_pcie_kids.xdc]
 set_property top af_board_r5_array_tod [get_filesets sources_1]
+if {[llength $argv] >= 2} {
+    set enable_fast_iq [lindex $argv 1]
+    set_property generic "ENABLE_FAST_IQ=${enable_fast_iq}" [get_filesets sources_1]
+}
 
 # 1. Real CMAC IP: CMACE4_X0Y0, Bank 227 (GT X0Y12~X0Y15, QSFP0), RS-FEC ON, PAUSE OFF
 create_ip -name cmac_usplus -vendor xilinx.com -library ip -version 3.1 -module_name af_cmac_rsfec

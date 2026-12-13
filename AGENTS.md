@@ -2195,3 +2195,11 @@ Codex，`codex/m2-m3-receiver` / 基线`ae69ad0`。用户要求“请规划M4，
 
 - **T510 `-02` 归档与 `-03` 启动**：`-02` 因 `WHS=-0.001 ns`（`ch[7]` `BUFGCE` 单端点）被门禁拦停未写 `.bit`（`0` 严重 DRC、`ch_rst_tx` 全 `CDC-3`）。已修 `constraints/t510_r4_8ch_100g.xdc:81`（改用 `ts_mem_reg*/CLK` 消 `48×18-402`）并在 `tcl/t510_r4_lp_build.tcl` 新增 `WHS < 0` 后布线 `phys_opt_design -hold_fix` 闭环步，冻结快照并后台启动 `/home/dingjl/apertureforge/build/cx-t510-r4-lp-20261213-03`（`PID=707442`）。
 - **KU5P 双模监视器与双回归（未提交）**：`rtl/af_r5_array_tod_mon.sv` 新增 `ENABLE_FAST_IQ=0/1`（默认 `0` 严格拒收 B1，`1` 支持 A `8,032 B` 与 B1 `1,056–4,128 B`），`tb_t510_fast_iq_b1.sv`（`TEST4_LEGACY_MON_REJECT_PASS` + `TEST5_DUAL_MON_ACCEPT_PASS`）与 `tb_af_r5_array_tod.sv`（`R5_MON_SIM PASS`）双双 `xsim PASS`，`/tmp/af_sim_b1_dual` 已删。
+### 2026-12-13 14:16 CST · Gemini · 根治 `BUFG_GT -> BUFGCE` 时钟偏斜并启动 `cx-t510-r4-lp-20261213-04`
+
+- **`cx-t510-r4-lp-20261213-03` 终态（`ROUTED FAIL`）**：`COUNT_18_402=0`、`0` 严重 DRC、`power=25.525 W`，但 `phys_opt_design -hold_fix` 为修 `ch[7]` `BUFGCE` `+1.686 ns` 偏斜导致的 `-1 ps` hold，插入 `LUT1` + `2.18 ns` 绕线将 setup 压至 `WNS=-0.346 ns`（`1/1,040,714`）。原目录保留。
+- **永久 RTL 根治（未提交、未动硬件）**：按用户选择（「我倾向于根治」），在 `rtl/t510_board_r4_top.sv` 的 `g_rf_ch[0..7]` `*_s1`（`posedge rf_clk`）与 `*_ch`（`posedge rf_clk_ch`）间插入 `negedge rf_clk` 半周期重定时级 `*_n1`（`dsp_rst_s1_all[ch]=dsp_rst_s1` 保持不变），通过 `xvlog -sv` 检查；已冻结外部快照并后台启动 `/home/dingjl/apertureforge/build/cx-t510-r4-lp-20261213-04`（wrapper `PID=867566` / Vivado `PID=867657`，`baseline_commit=82ab565`）。
+### 2026-12-13 14:25 CST · Gemini · Stage B1 单线上板顶层集成与全链路 `xsim E2E PASS`
+
+- **Stage B1 上板顶层与构建脚本（未提交、未动硬件）**：新增 `rtl/t510_rfdc_b1_engine.sv` / `_wrap.v`、`rtl/t510_board_b1_top.sv`（`AF51B101`）、`constraints/t510_b1_1ch_100g.xdc`、`tcl/t510_b1_build.tcl`；为 `rtl/af_board_r5_array_tod.sv` 与 `tcl/board_r5_array_tod_build.tcl` 增加向后兼容的 `ENABLE_FAST_IQ`（默认 `0`）。
+- **全链路仿真与真实缺陷修复**：新增 `tb/tb_t510_b1_chain_e2e.sv`（`AXI4-Lite -> Engine -> PFB -> FFT -> Fast4 DDC -> FAST_IQ Packer -> Dual-Mode Mon`），抓出并修复 `rtl/t510_ddc_fast4.sv` 在 `dsp_rst=1` 期间忽略 `cfg_we` 的隐患；`xsim` 复测双绿：`STAGE_B1_E2E_SIM_PASS pkts=2 csr_pkts=2 mon_b0=2 bad=0 gap=0 drops=0 sat=0 bytes=2080 flags=0x0004 epoch=7 meta=0x0303 nch=2 nts=128 t0_avg=193633 t1_avg=156499` 与 `STAGE_B1_SIM_PASS`。后台 `cx-t510-r4-lp-20261213-04`（`PID=867657`）正处于 `synth_1`。

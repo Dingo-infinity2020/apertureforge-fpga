@@ -165,6 +165,14 @@ module t510_ddc_fast4 #(
     // Address into circular history buffer: newest sample is at hist_wr_ptr, tap 0 reads newest
     wire [4:0] fir_rd_ptr = hist_wr_ptr - fir_tap[4:0];
 
+    // Tone table writes remain active even while dsp_rst is held high (pre-start config)
+    always_ff @(posedge clk) begin
+        if (cfg_we) begin
+            tone_bin[cfg_tone_sel]  <= cfg_bin;
+            tone_step[cfg_tone_sel] <= cfg_step;
+        end
+    end
+
     always_ff @(posedge clk) begin
         if (rst) begin
             st                <= ST_IDLE;
@@ -208,11 +216,7 @@ module t510_ddc_fast4 #(
             f1_vld       <= 1'b0;
             f2_vld       <= 1'b0;
 
-            // Runtime config write
-            if (cfg_we) begin
-                tone_bin[cfg_tone_sel]  <= cfg_bin;
-                tone_step[cfg_tone_sel] <= cfg_step;
-            end
+            // Runtime config writes handled in dedicated reset-independent always_ff below
 
             // Sweep-clear history RAM right after reset (32 cycles)
             if (clear_hist) begin

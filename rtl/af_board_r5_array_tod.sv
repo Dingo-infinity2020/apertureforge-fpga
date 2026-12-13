@@ -11,7 +11,8 @@
 //     * vio_cmd[24]=1, vio_cmd[25]=1: 100GbE ICD v1.0 I/Q -> Bridge -> KIDs 0 -> Async Return FIFO -> 100GbE UDP TX (32B events)
 //     * vio_cmd[24]=1, vio_cmd[25]=0: 100GbE ICD v1.0 I/Q -> Bridge -> KIDs 0 -> PCIe XDMA C2H (/dev/xdma0_c2h_0, 32B events)
 module af_board_r5_array_tod #(
-    parameter integer WINDOW_CYCLES = 10000000
+    parameter integer WINDOW_CYCLES  = 10000000,
+    parameter bit     ENABLE_FAST_IQ = 1'b0
 ) (
     input  wire       SYS_CLK,
     // QSFP0 100GbE
@@ -477,7 +478,7 @@ module af_board_r5_array_tod #(
     wire [31:0] r5_bad_frames, r5_last_pps_sec;
     wire [15:0] r5_active_rf_mask;
 
-    af_r5_array_tod_mon u_r5_tod_mon (
+    af_r5_array_tod_mon #(.ENABLE_FAST_IQ(ENABLE_FAST_IQ)) u_r5_tod_mon (
         .clk                (axi_aclk),
         .rst                (bridge_m_rst),
         .s_axis_tdata       (br_c2h_tdata),
