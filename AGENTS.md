@@ -2216,3 +2216,8 @@ Codex，`codex/m2-m3-receiver` / 基线`ae69ad0`。用户要求“请规划M4，
 ### 2026-12-13 20:56 CST · Gemini · `cx-t510-r4-lp-20261213-06` 首轮 `ROUTED PASS` 生成 `.bit/.xsa`
 
 - **`cx-t510-r4-lp-20261213-06` 终态（`ROUTED PASS`，`20:54:30 CST`，`T510_R4_CANDIDATE_READY`）**：`impl_1` 首轮收敛，`WNS=+0.000 ns / TNS=0.000 ns`（`0/1,043,528`）、`WHS=+0.000 ns / THS=0.000 ns`（`0/1,043,260`）、`WPWS=+0.454 ns`、`18-402=0`、`0` 严重 DRC、`write_bitstream` 零告警、`power=25.767 W`（`Tj=49.8 C`）。`t510_r4.bit` SHA-256 `d1b7d28e9d7a7243f9728cd56d3bab8d57292d35c3f1c06af0fd7ae2a9152436`，`t510_r4.xsa` SHA-256 `f2637de93cd62dc4f4df5177e702ca1ecefaa2822212d2afffc884d0cb3d856b`。按用户授权先提交推送，再做 T510 2 路子集（`ch0/ch1`）易失 SRAM 上板复测（不动 KU5P/PCIe）。
+
+### 2026-12-13 21:05 CST · Gemini · `cx-t510-r4-lp-20261213-06` 2 路子集易失 SRAM 上板复测完成（`+96` 偏移清零，零内核异常）
+
+- **T510 `-06` 实板 2 路子集复测（不动 KU5P/PCIe，`b1:00.0` 全程正常）**：仅对 T510 易失 SRAM 加载 `cx-t510-r4-lp-20261213-06/t510_r4.bit`，上电全绿（`AF510004`、全 7 Tile `STATE=15`、`RFCLK=384.004 MHz`、`CMAC=0x17`）。修复 `scripts/a3_rf_loopback_xdma_verify.py` 新位流前先逐路 `BUFGCE` 使能并调用 `program_resonators`（`-03.json` 诊断留档）。
+- **`reports/kids-continuous-a3-rf-xdma-20261213-04.json` 实测结果（`2/8` 子集、`DETECTOR NOT VERIFIED`、总状态如实 `FAIL` 仅因无源环回 1,000 音梳 `758/1000 < 99%`）**：端到端 XDMA 4/4 工况 `120,000` 帧零丢包/零错帧/零溢出、`safe_off=0x00020080`；**`+96` 偏移彻底清零**（单音 `res[250]` `exact=True`、`98.78 dBc/Hz`、邻道 `-40.35 dBc`；稀疏 3 音 `[0, 500, 999]` `exact=True`、`89.66/87.26/80.97 dBc/Hz`；1,000 音梳 `758/1000 > 20 dB`、`0` 削顶）。

@@ -8,7 +8,29 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-13 20:56 · Gemini · `cx-t510-r4-lp-20261213-06` 首轮 `ROUTED PASS` 并生成 `.bit/.xsa`）
+## 最新交接（北京时间 2026-12-13 21:05 · Gemini · `cx-t510-r4-lp-20261213-06` 2 路子集易失 SRAM 上板复测完成，`+96` 偏移实板清零且零内核异常）
+
+- **上板复测严格遵循安全约束**：
+  - 全程未触碰 KU5P JTAG / PCIe（`b1:00.0` `Mem+ BusMaster+`、`BAR0=0xe6600000`、`xdma` 驱动零异常），仅通过 T510 独立 JTAG（`210279736335A`）易失 SRAM 加载 `/home/dingjl/apertureforge/build/cx-t510-r4-lp-20261213-06/t510_r4.bit`（未写 Flash）；
+  - `tcl/t510_r4_bringup.tcl` 上电全绿：`ENG_VERSION=0xAF510004`、`LMK PLL2=1`、全 7 个 RFDC Tile `CURRENT_STATE=15`、`RFCLK=384.004 MHz`、`CMAC_STAT=0x00000017`（`rx_aligned=1 tx_ok=1 rx_ok=1`）；
+  - 仅启用 **2 路子集（`ch0/ch1`，`ch_mask=0x03`，预登记物理环回 `ch0`）**，收尾自动回写并回读确认真实低活动安全关流 **`CTRL=0x00020080`**（`ch_mask=0x00, dac_en=0, tx_en=0, dsp_rst=0`）。
+- **脚本自洽性修复与双报告留档**：
+  - `reports/kids-continuous-a3-rf-xdma-20261213-03.json`（`FAIL` 留档）：抓出 `scripts/a3_rf_loopback_xdma_verify.py` 在刚烧完新位流时未先调用 `program_resonators` 配表（LUT 全 0）；
+  - 已修补 `scripts/a3_rf_loopback_xdma_verify.py` 在 `[0/4]` 增加逐路 `BUFGCE` 软启动 + `program_resonators` 配表，使脚本对全新位流完全自洽；
+  - `reports/kids-continuous-a3-rf-xdma-20261213-04.json`（**2 路子集实测**，总状态如实记 `FAIL`，仅因无源 SMA 环回 1,000 音梳高频滚降 `758/1000 < 99%`）：
+    - **端到端传输 4/4 `PASS`**：4 个工况合计 **`120,000` 帧**（`30,000 × 4`），**`seq_gaps_b0 = 0`、`bad_len = 0`、`overruns = 0`、`incomplete_timestamps = 0`**，速率 `20,000.20–20,001.95 pps`，`safe_off_ok = true`；
+    - **`+96` 谐振器索引偏移实板彻底清零**：
+      - 单音 `res[250] @ 1930.5 MHz`：**`peak_res_idx = 250`（`exact = True`）**、`peak_over_off = 47.65 dB`、raw TOD SNR **`98.78 dBc/Hz`**、邻道串扰 **`-40.35 dBc`**、`0` 削顶；
+      - 稀疏 3 音 `res[0, 500, 999]`：**`top3 = [0, 500, 999]`（`exact = True`）**、`all_gt20 = True`、`0` 削顶，raw TOD SNR **`89.66 / 87.26 / 80.97 dBc/Hz`**；
+      - 1,000 音梳状（Newman 相位）：`valid_gt20 = 758/1000`（较 `1212-06` 的 `705/1000` 提升）、`snr_p50 = 63.04 dBc/Hz`、`over_dark_p50 = 23.28 dB`、`0` 削顶。
+- **审阅约束延续**：本轮为 **2/8 RF 通道子集**（`DETECTOR NOT VERIFIED`），**不升级为满 8 路 Stage A 系统通过**；满 8 路 Stage A 仍维持 `BLOCKED` 等厂家供电答复。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，已按用户自动提交规则提交并尝试推送；写者 `Gemini`。
+- **现场**：`2026-12-13 21:05 CST`，安全低功耗待机（T510 驻留 `cx-t510-r4-lp-20261213-06`、`CTRL=0x00020080`；KU5P 驻留 `cx-ku5p-r5-a2-20261212-06`、`b1:00.0` 正常），无后台任务。
+- **下一步**：
+  1. 在等厂家供电答复解锁满 8 路 Stage A 期间，可直接并行推进 **Stage B1（单线 1→4 频点、`1 MS/s`）的 Vivado 离线综合构建**（T510 `tcl/t510_b1_build.tcl` 与 KU5P `ENABLE_FAST_IQ=1`）；
+  2. 待厂家确认供电并到货新电源后，直接基于已验证的 `cx-t510-r4-lp-20261213-06` 逐路扩展至满 8 路 Stage A 30 分钟正式验收。
+
+## 历史交接（北京时间 2026-12-13 20:56 · Gemini · `cx-t510-r4-lp-20261213-06` 首轮 `ROUTED PASS` 并生成 `.bit/.xsa`）
 
 - **`cx-t510-r4-lp-20261213-06` 终态验收全绿（`ROUTED PASS`，`20:54:30 CST` 退出，`T510_R4_CANDIDATE_READY`）**：
   - `impl_1` 首轮即收敛（未触发后布线兜底循环）：

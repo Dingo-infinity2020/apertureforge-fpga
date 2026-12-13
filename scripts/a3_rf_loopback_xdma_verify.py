@@ -32,6 +32,7 @@ from t510_r4_live_verify import (
     build_1000_grid,
     run_xsdb,
     synth_comb,
+    program_resonators,
     write_dac_bram,
 )
 
@@ -286,8 +287,17 @@ def main() -> int:
     ch_mask = (1 << args.n_ch) - 1
     ctrl_dac_prog = build_ctrl(args.epoch, ch_mask, dst_ku5p=1, dsp_rst=0, tx_en=0, dac_en=0)
 
-    ks0, f_rf0, _, _, _, _ = build_1000_grid(k_shift=0)
-    ks1, f_rf1, _, _, _, _ = build_1000_grid(k_shift=1)
+    ks0, f_rf0, _, bins0, _, steps0 = build_1000_grid(k_shift=0)
+    ks1, f_rf1, _, bins1, _, steps1 = build_1000_grid(k_shift=1)
+
+    # Staggered per-channel BUFGCE enable + resonator LUT programming (required after fresh FPGA load)
+    print(f"[0/4] Programming 1,000-resonator LUTs for {args.n_ch} active channels...", flush=True)
+    prog_mask = 0
+    for c in range(args.n_ch):
+        prog_mask |= (1 << c)
+        set_ctrl_seq([(build_ctrl(args.epoch, prog_mask, dst_ku5p=1, dsp_rst=0, tx_en=0, dac_en=0), 50)])
+        _, _, _, bc, _, sc = build_1000_grid(k_shift=c)
+        program_resonators(bc, sc, c)
 
     report = {
         "stage": "A3_RF_LOOPBACK_XDMA_SUBSET",
