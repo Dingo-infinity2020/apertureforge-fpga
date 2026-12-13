@@ -8,7 +8,20 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-13 21:05 · Gemini · `cx-t510-r4-lp-20261213-06` 2 路子集易失 SRAM 上板复测完成，`+96` 偏移实板清零且零内核异常）
+## 最新交接（北京时间 2026-12-13 21:22 · Gemini · 静态复盘 Stage B1 构建链路并离线并行启动 T510 B1 与 KU5P 双模构建）
+
+- **构建前静态复盘（吸收 `-01..-06` 经验，零硬件触碰）**：
+  - `rtl/t510_fft1024_r2c.sv` 已含 Stage R2a/R2b 流水拆分；`rtl/t510_ddc_fast4.sv` 全乘加均为单拍 `FF -> DSP48E2`；`constraints/t510_b1_1ch_100g.xdc` 的 Gray CDC、2-FF 控制/状态 CDC 及 `desc_mem_reg*/CLK` 均已精确覆盖（防 `18-402`）；
+  - `tcl/t510_b1_build.tcl` 补齐零开销后布线尾差兜底（仅在首轮 `WNS < 0` 或 `WHS < 0` 时触发 `placement_opt + AggressiveExplore` / `hold_fix`），并已向外部快照预置 `T510_zynqmp_config.tcl`；
+  - `tcl/board_r5_array_tod_build.tcl` 通过 `argv[1]=1` 启用 `ENABLE_FAST_IQ=1`（默认 `0` 仍保持 Stage A 零变化），64 核 / 241 GiB 可用内存充裕。
+- **后台离线构建（均已冻结外部快照，`baseline_commit=abc19b0`，硬件与历史目录未动）**：
+  - **T510 Stage B1（`AF51B101`，单线 1→4 频点、`1 MS/s`）**：`/home/dingjl/apertureforge/build/cx-t510-b1-20261213-01`（wrapper `PID=1290024` / Vivado `PID=1290219`）；
+  - **KU5P Stage B1 双模接收（`ENABLE_FAST_IQ=1`）**：`/home/dingjl/apertureforge/build/cx-ku5p-r5-b1-20261213-01`（wrapper `PID=1290025` / Vivado `PID=1290220`）。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，已按用户自动提交规则提交并推送；写者 `Gemini`。
+- **现场**：`2026-12-13 21:22 CST`，T510 安全待机（`cx-t510-r4-lp-20261213-06`、`CTRL=0x00020080`），KU5P `b1:00.0` 未动（`cx-ku5p-r5-a2-20261212-06`）；后台并行运行上述 2 个离线构建（预计 25–40 分钟）。满 8 路 Stage A 仍维持 `BLOCKED` 等厂家供电答复，`DETECTOR NOT VERIFIED`。
+- **下一步**：待两个 Stage B1 离线构建终态后核查 `WNS/WHS`、`18-402`、DRC、功耗与 `.bit` SHA-256；注意 **KU5P 上板涉及 PCIe 重枚举，后续上板必须另行确认窗口与步骤，绝不贸然重烧 KU5P**。
+
+## 历史交接（北京时间 2026-12-13 21:05 · Gemini · `cx-t510-r4-lp-20261213-06` 2 路子集易失 SRAM 上板复测完成，`+96` 偏移实板清零且零内核异常）
 
 - **上板复测严格遵循安全约束**：
   - 全程未触碰 KU5P JTAG / PCIe（`b1:00.0` `Mem+ BusMaster+`、`BAR0=0xe6600000`、`xdma` 驱动零异常），仅通过 T510 独立 JTAG（`210279736335A`）易失 SRAM 加载 `/home/dingjl/apertureforge/build/cx-t510-r4-lp-20261213-06/t510_r4.bit`（未写 Flash）；

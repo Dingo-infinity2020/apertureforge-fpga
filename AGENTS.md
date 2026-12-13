@@ -2221,3 +2221,8 @@ Codex，`codex/m2-m3-receiver` / 基线`ae69ad0`。用户要求“请规划M4，
 
 - **T510 `-06` 实板 2 路子集复测（不动 KU5P/PCIe，`b1:00.0` 全程正常）**：仅对 T510 易失 SRAM 加载 `cx-t510-r4-lp-20261213-06/t510_r4.bit`，上电全绿（`AF510004`、全 7 Tile `STATE=15`、`RFCLK=384.004 MHz`、`CMAC=0x17`）。修复 `scripts/a3_rf_loopback_xdma_verify.py` 新位流前先逐路 `BUFGCE` 使能并调用 `program_resonators`（`-03.json` 诊断留档）。
 - **`reports/kids-continuous-a3-rf-xdma-20261213-04.json` 实测结果（`2/8` 子集、`DETECTOR NOT VERIFIED`、总状态如实 `FAIL` 仅因无源环回 1,000 音梳 `758/1000 < 99%`）**：端到端 XDMA 4/4 工况 `120,000` 帧零丢包/零错帧/零溢出、`safe_off=0x00020080`；**`+96` 偏移彻底清零**（单音 `res[250]` `exact=True`、`98.78 dBc/Hz`、邻道 `-40.35 dBc`；稀疏 3 音 `[0, 500, 999]` `exact=True`、`89.66/87.26/80.97 dBc/Hz`；1,000 音梳 `758/1000 > 20 dB`、`0` 削顶）。
+
+### 2026-12-13 21:22 CST · Gemini · 静态复盘并离线并行启动 Stage B1 双板构建（T510 `AF51B101` + KU5P `ENABLE_FAST_IQ=1`）
+
+- **构建前复盘与补强**：复核 `t510_ddc_fast4.sv`、`t510_fast_iq_packer.sv`、`t510_b1_1ch_100g.xdc` 与 `board_r5_array_tod_build.tcl` 均无 `18-402`/单拍 DSP 隐患；为 `tcl/t510_b1_build.tcl` 补齐零开销后布线尾差兜底。
+- **离线并行启动（未动硬件，`baseline_commit=abc19b0`）**：`/home/dingjl/apertureforge/build/cx-t510-b1-20261213-01`（`PID=1290024/1290219`，已预置 `T510_zynqmp_config.tcl`）与 `/home/dingjl/apertureforge/build/cx-ku5p-r5-b1-20261213-01`（`PID=1290025/1290220`，`ENABLE_FAST_IQ=1`），同步更新交接并推送。

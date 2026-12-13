@@ -155,6 +155,23 @@ if {![string match *Complete* $impl_status]} {
 }
 
 open_run impl_1
+set pre_slk [get_property SLACK [get_timing_paths -delay_type max -max_paths 1]]
+puts "IMPL1_WNS = $pre_slk"
+if {$pre_slk < 0.0 && $pre_slk > -0.25} {
+    puts "Running post-route closure pass (placement_opt + AggressiveExplore)..."
+    phys_opt_design -placement_opt
+    route_design -directive AggressiveExplore
+    phys_opt_design -directive AggressiveExplore
+    set post_slk [get_property SLACK [get_timing_paths -delay_type max -max_paths 1]]
+    puts "POST_CLOSURE_WNS = $post_slk"
+}
+set pre_min_slk [get_property SLACK [get_timing_paths -delay_type min -max_paths 1]]
+puts "IMPL1_WHS = $pre_min_slk"
+if {$pre_min_slk < 0.0} {
+    puts "Running post-route hold closure pass (WHS=$pre_min_slk)..."
+    phys_opt_design -hold_fix
+    route_design -tns_cleanup
+}
 file mkdir [file join $build reports]
 report_utilization -file [file join $build reports utilization.rpt]
 report_timing_summary -report_unconstrained -file [file join $build reports timing.rpt]
