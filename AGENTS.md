@@ -2212,3 +2212,7 @@ Codex，`codex/m2-m3-receiver` / 基线`ae69ad0`。用户要求“请规划M4，
 
 - **`cx-t510-r4-lp-20261213-05` 终态（`ROUTED FAIL`）**：`bufg_rf` 保护生效（`removed 0 cells`），`WHS=+0.006 ns`、`18-402=0`、`0` 严重 DRC、`power=25.640 W`，但 `WNS=-0.051 ns`（72 端点）暴露双独立根因：① 9 个 `BUFGCE` 跨 5 个 Clock Region 致 `-1.634 ns` 前段偏斜；② `rtl/t510_fft1024_r2c.sv` Stage R2 单拍 7 级 DSP 预加+乘法逻辑占 `2.177 ns / 2.604 ns`（`-0.047 ns`）。原目录保留。
 - **3 项根治 + 双 `xsim` 回归全绿 + `-06` 启动（未动硬件）**：`constraints/t510_r4_8ch_100g.xdc` 新增 `pblock_rf_bufgce` 锁 9 个 `BUFGCE` 入 `CLOCKREGION_X0Y3`；`rtl/t510_fft1024_r2c.sv` 拆分 Stage R2a 预加寄存与 Stage R2b 乘法（`tb_t510_r3_dsp` `SIM_PKTS_DONE total=4 drops=0`、`tb_t510_b1_chain_e2e` bit-exact `STAGE_B1_E2E_SIM_PASS t0_avg=193633 t1_avg=156499`）；`tcl/t510_r4_lp_build.tcl` 补强 `placement_opt + AggressiveExplore` 尾差兜底。已冻结外部快照并后台启动 `/home/dingjl/apertureforge/build/cx-t510-r4-lp-20261213-06`（wrapper `PID=1142507` / Vivado `PID=1142605`），按自动提交规则同步分支。
+
+### 2026-12-13 20:56 CST · Gemini · `cx-t510-r4-lp-20261213-06` 首轮 `ROUTED PASS` 生成 `.bit/.xsa`
+
+- **`cx-t510-r4-lp-20261213-06` 终态（`ROUTED PASS`，`20:54:30 CST`，`T510_R4_CANDIDATE_READY`）**：`impl_1` 首轮收敛，`WNS=+0.000 ns / TNS=0.000 ns`（`0/1,043,528`）、`WHS=+0.000 ns / THS=0.000 ns`（`0/1,043,260`）、`WPWS=+0.454 ns`、`18-402=0`、`0` 严重 DRC、`write_bitstream` 零告警、`power=25.767 W`（`Tj=49.8 C`）。`t510_r4.bit` SHA-256 `d1b7d28e9d7a7243f9728cd56d3bab8d57292d35c3f1c06af0fd7ae2a9152436`，`t510_r4.xsa` SHA-256 `f2637de93cd62dc4f4df5177e702ca1ecefaa2822212d2afffc884d0cb3d856b`。按用户授权先提交推送，再做 T510 2 路子集（`ch0/ch1`）易失 SRAM 上板复测（不动 KU5P/PCIe）。

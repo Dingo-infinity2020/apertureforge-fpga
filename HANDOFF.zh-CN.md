@@ -8,7 +8,23 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-13 18:58 · Gemini · 双根因根治 `BUFGCE` 跨区偏斜 + `u_fft` 单拍 DSP 瓶颈并启动 `cx-t510-r4-lp-20261213-06`）
+## 最新交接（北京时间 2026-12-13 20:56 · Gemini · `cx-t510-r4-lp-20261213-06` 首轮 `ROUTED PASS` 并生成 `.bit/.xsa`）
+
+- **`cx-t510-r4-lp-20261213-06` 终态验收全绿（`ROUTED PASS`，`20:54:30 CST` 退出，`T510_R4_CANDIDATE_READY`）**：
+  - `impl_1` 首轮即收敛（未触发后布线兜底循环）：
+    - `WNS = +0.000 ns / TNS = 0.000 ns`（`0 / 1,043,528` 违例）；
+    - `WHS = +0.000 ns / THS = 0.000 ns`（`0 / 1,043,260` 违例）；
+    - `WPWS = +0.454 ns / TPWS = 0.000 ns`（`0 / 236,246` 违例）；
+  - `opt_design` `Phase 6 / Phase 4 BUFG optimization` 确认 `removed 0 cells`（9 个 `BUFG`/`BUFGCE` 受 `DONT_TOUCH` + `pblock_rf_bufgce` 同区保护）；
+  - `COUNT_18_402 = 0`、严重 DRC（Error / Critical Warning）= `0`、`write_bitstream` 全程 `0 Warnings / 0 Critical Warnings / 0 Errors`；
+  - `reports/power.rpt`：`Total On-Chip Power = 25.767 W`（`Dynamic = 24.162 W`，`Static = 1.605 W`，`Tj = 49.8 C`）。
+- **产物 SHA-256（`/home/dingjl/apertureforge/build/cx-t510-r4-lp-20261213-06/`）**：
+  - `t510_r4.bit`（`28M`）：`d1b7d28e9d7a7243f9728cd56d3bab8d57292d35c3f1c06af0fd7ae2a9152436`
+  - `t510_r4.xsa`（`776K`）：`f2637de93cd62dc4f4df5177e702ca1ecefaa2822212d2afffc884d0cb3d856b`
+- **版本与改动**：分支 `codex/linux-migration-20261209`，按用户授权先提交 `-06` `ROUTED PASS` 进度并核验远端，随后在不触碰 KU5P/PCIe 的前提下，仅对 T510 加载 `-06` 易失 SRAM 做 **2 路子集（`ch0/ch1`）** 上板复测；写者 `Gemini`。
+- **现场**：`2026-12-13 20:56 CST`，历史构建目录与板卡均未动；满 8 路 Stage A 仍维持 `BLOCKED` 等厂家供电答复，`DETECTOR NOT VERIFIED`。
+
+## 历史交接（北京时间 2026-12-13 18:58 · Gemini · 双根因根治 `BUFGCE` 跨区偏斜 + `u_fft` 单拍 DSP 瓶颈并启动 `cx-t510-r4-lp-20261213-06`）
 
 - **`cx-t510-r4-lp-20261213-05` 终态留档（`ROUTED FAIL`，未生成 `.bit`，原目录与 `t510_r4_closed.dcp` 保留）**：
   - `18:36:15 CST` 退出：`opt_design` `Phase 6 BUFG optimization` 确认 **`removed 0 cells`**（`bufg_rf` 保护成功，9 个对象完整进入 `grp_rf_clk`）；`WHS=+0.006 ns / THS=0.000 ns`（`0/1,038,764` hold 违例）、`WPWS=+0.454 ns`、`COUNT_18_402=0`、`0` 严重 DRC、`ch_rst_tx` 全 8 路 `CDC-3 Info`、`power.rpt=25.640 W`（`Tj=49.7 C`）。
