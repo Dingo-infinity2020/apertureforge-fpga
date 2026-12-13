@@ -15,7 +15,9 @@
 //       [207:192] sample_fmt    (2 = int32 I+Q)
 //       [223:208] rf_ch_id      (0..15)
 //       [255:224] pps_sec
-module af_r5_array_tod_mon (
+module af_r5_array_tod_mon #(
+    parameter bit ENABLE_FAST_IQ = 1'b0  // 0 = strict Stage A only; 1 = dual-mode Stage A + Stage B1 FAST_IQ
+) (
     input  wire         clk,
     input  wire         rst,
 
@@ -43,6 +45,7 @@ module af_r5_array_tod_mon (
     reg [3:0]  hdr_rfch_r = 4'd0;
     reg [31:0] hdr_seq_r  = 32'd0;
     reg [31:0] hdr_pps_r  = 32'd0;
+    reg [8:0]  exp_last_r = 9'd250;
 
     reg        seen_b0    = 1'b0;
     reg        seen_b1    = 1'b0;
@@ -58,12 +61,23 @@ module af_r5_array_tod_mon (
     wire [15:0] h_rf_ch     = s_axis_tdata[223:208];
     wire [31:0] h_pps_sec   = s_axis_tdata[255:224];
 
-    wire h_valid_tod = (h_flags[1:0] == 2'b11)
+    wire h_valid_tod = (h_flags[3:0] == 4'h3)
                     && (h_n_chans == 16'd1000)
                     && (h_n_tsteps == 16'd1)
                     && (h_fmt == 16'd2)
                     && (h_stream_id <= 16'd1)
                     && (h_rf_ch < 16'd16);
+
+    wire h_valid_fast = ENABLE_FAST_IQ
+                     && (h_flags[3:0] == 4'h4)
+                     && (h_n_chans >= 16'd1) && (h_n_chans <= 16'd4)
+                     && (h_n_tsteps == 16'd128)
+                     && (h_fmt == 16'd2)
+                     && (h_stream_id <= 16'd1)
+                     && (h_rf_ch < 16'd16);
+
+    wire h_valid_any = h_valid_tod || h_valid_fast;
+    wire [8:0] h_exp_last_beat = h_valid_fast ? {1'b0, h_n_chans[2:0], 5'd0} : 9'd250;
 
     always_ff @(posedge clk) begin
         if (rst) begin
@@ -74,6 +88,7 @@ module af_r5_array_tod_mon (
             hdr_rfch_r          <= 4'd0;
             hdr_seq_r           <= 32'd0;
             hdr_pps_r           <= 32'd0;
+            exp_last_r          <= 9'd250;
             seen_b0             <= 1'b0;
             seen_b1             <= 1'b0;
             exp_seq_b0          <= 32'd0;
@@ -96,7 +111,8 @@ module af_r5_array_tod_mon (
                 end else begin
                     in_frame   <= 1'b1;
                     beat_cnt   <= 9'd1;
-                    hdr_ok_r   <= h_valid_tod && (s_axis_tkeep == 32'hFFFF_FFFF);
+                    hdr_ok_r   <= h_valid_any && (s_axis_tkeep == 32'hFFFF_FFFF);
+                    exp_last_r <= h_exp_last_beat;
                     hdr_b1_r   <= h_stream_id[0];
                     hdr_rfch_r <= h_rf_ch[3:0];
                     hdr_seq_r  <= h_seq_num;
@@ -105,7 +121,7 @@ module af_r5_array_tod_mon (
             end else begin
                 if (s_axis_tlast) begin
                     // 8,032 B = 251 beats -> beat_cnt == 250 on tlast with full 32B tkeep
-                    if (hdr_ok_r && (beat_cnt == 9'd250) && (s_axis_tkeep == 32'hFFFF_FFFF)) begin
+                    if (hdr_ok_r && (beat_cnt == exp_last_r) && (s_axis_tkeep == 32'hFFFF_FFFF)) begin
                         stat_active_rf_mask[hdr_rfch_r] <= 1'b1;
                         stat_last_pps_sec               <= hdr_pps_r;
                         if (!hdr_b1_r) begin

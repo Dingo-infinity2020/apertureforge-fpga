@@ -8,7 +8,61 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-13 10:44 · Gemini · 采纳并行路线 + 任务包 1 完成（`af_xdma_read.c` / `a3_rf_loopback_xdma_verify.py` P0 加固、7/7 Mock 回归与 Stage B0 因果定点模型））
+## 最新交接（北京时间 2026-12-13 11:44 · Gemini · 修复 `XDC:81` + hold 收敛启动 `cx-t510-r4-lp-20261213-03` + KU5P 双模监视器 `xsim SIM PASS`）
+
+- **`cx-t510-r4-lp-20261213-02` 终态留档（`ROUTED FAIL`，未生成 `.bit`）**：
+  - `11:31:38 CST` 被 `t510_r4_lp_build.tcl` 时序门禁拦截退出：`WNS=+0.037 ns / TNS=0.000 ns`、`WPWS=+0.454 ns`、`0` 严重 DRC、`ch_rst_tx` 全部 `CDC-3 Info`、`power.rpt=25.525 W`；唯一违例为 `WHS=-0.001 ns`（`1/1,040,446` 端点，`ch[7]` `BUFGCE` hold），及 `XDC:81` `48× Constraints 18-402`。原目录原样保留。
+- **已修复并启动干净重编 `cx-t510-r4-lp-20261213-03`（`RUNNING`，`PID=707442`）**：
+  - `constraints/t510_r4_8ch_100g.xdc:81`：改为 `-from [get_pins -hier -filter {NAME =~ "*u_mux8/g_ch_fifo*ts_mem_reg*/CLK"}]` 消除 48 条 `18-402` 告警。
+  - `tcl/t510_r4_lp_build.tcl`：新增 `IMPL1_WHS < 0.0` 时的 `phys_opt_design -hold_fix` + `route_design -tns_cleanup` 闭环步。
+  - 已用 `phase2-snapshot.mjs` 冻结快照并启动 `/home/dingjl/apertureforge/build/cx-t510-r4-lp-20261213-03`（`PID=707442`，已过 `generate_target`，进入 `synth_1`；查询：`ps -p 707442` 与 `tail /home/dingjl/apertureforge/build/cx-t510-r4-lp-20261213-03/build.log`）。
+- **并行推进 Stage B1 — KU5P 双模监视器升级与双回归（`SIM PASS`，未动硬件）**：
+  - `rtl/af_r5_array_tod_mon.sv`：新增参数 `ENABLE_FAST_IQ = 1'b0`（默认 `0` 严格仅收 Stage A `8,032 B` 并拒收 B1；设 `1` 时双模支持 Stage A `251` 拍与 Stage B1 `flags[3:0]==4'h4`、`n_chans=1..4`、`128` 拍对应 `33/65/97/129` 拍精确长度校验）。
+  - Vivado 2025.1 `xsim` 双回归全绿（`/tmp/af_sim_b1_dual` 用后已删）：
+    - `tb/tb_t510_fast_iq_b1.sv`：**`STAGE_B1_SIM_PASS pkts=3 drops=0 sat=0 alias_rej_db=76.42 legacy_rejected=3`** + **`TEST5_DUAL_MON_ACCEPT_PASS frames_b0=3 bad_frames=0 gap=0`**；
+    - `tb/tb_af_r5_array_tod.sv`：**`R5_MON_SIM PASS`**（`b0=8 b1=8 gap0=0 gap1=1 bad=1 mask=0xffff pps=42`）。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，`HEAD = 2689513`（与远端一致）；写者 `Gemini`。
+  - Gemini 未提交（11 项）：`constraints/t510_r4_8ch_100g.xdc`、`tcl/t510_r4_lp_build.tcl`、`rtl/af_r5_array_tod_mon.sv`、`rtl/r3_rom/ddc_fast32_490khz.mem`、`rtl/t510_ddc_fast4.sv`、`rtl/t510_fast_iq_packer.sv`、`tb/tb_t510_fast_iq_b1.sv`、`scripts/af_dual_mode_decode.py`、`tests/test_stage_b1_dual_mode.py`、`HANDOFF.zh-CN.md`、`AGENTS.md`。
+- **现场**：`2026-12-13 11:44 CST`，硬件安全未动，仅后台运行 `cx-t510-r4-lp-20261213-03`（`PID=707442`）。
+- **下一步**：
+  1. 待 `cx-t510-r4-lp-20261213-03` 终态后，核查 `WNS >= 0`、`WHS >= 0`、`18-402 == 0`、`0` 严重 DRC 与 `t510_r4.bit` SHA-256；
+  2. 获用户上板授权后，以 **2 路子集**（`ch0/ch1`）加载 `-03` 易失 SRAM 并运行加固版 `a3_rf_loopback_xdma_verify.py` 验证 `+96` 偏移实板清零；
+  3. 获 Git 授权后，统一提交并推送上述 11 项（XDC/TCL 修复 + Stage B1 RTL/仿真/双模监视器/解码/脉冲重建）。
+
+## 历史交接（北京时间 2026-12-13 11:28 · Gemini · Stage B1 双模解码/脉冲重建 5/5 PASS + `cx-t510-r4-lp-20261213-02` `impl_1` 终态核查）
+
+- **`cx-t510-r4-lp-20261213-02` `impl_1` 终态只读核查（`ROUTED FAIL` — 仅 1 个 `-1 ps` hold 违例）**：
+  - 时序报告（`t510_board_r4_top_timing_summary_postroute_physopted.rpt`）：**`WNS = +0.037 ns / TNS = 0.000 ns`**（`0 / 1,040,714` setup 违例），**`WPWS = +0.454 ns`**（`0 / 234,123` 违例），**`WHS = -0.001 ns / THS = -0.001 ns`**（仅 **`1 / 1,040,446`** 端点违例：`g_rf_ch[7].adc_tdata_s1_reg[44]/C -> g_rf_ch[7].adc_tdata_ch_reg[44]/D`，通道 7 `BUFGCE` 时钟偏斜 `1.686 ns` 引起的 `-1 ps` hold；`+96` 偏移修复逻辑 `ch_rst_req -> ch_rst_tx` 与 0..6 通道全部时序收敛）。
+  - 功耗估算（`power_routed.rpt`）：`Total On-Chip Power = 25.525 W`（`Dynamic 23.925 W`, `Static 1.599 W`, `Tj = 49.6 C`）。
+  - Codex 重点核查项 `XDC:81` `48× Constraints 18-402` 已定位根因：`constraints/t510_r4_8ch_100g.xdc:81` 的 `-from [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[[0-7]\]\.ts_mem_reg.*}]` 匹配到了分布式 RAM 宏单元/非时序引脚，后续改为 `-from [get_pins -hier -filter {NAME =~ *u_mux8/g_ch_fifo*ts_mem_reg*/CLK}]` 可彻底清零。
+  - 进程 `PID=560952` 已完成 `impl_1`（`11:27:37 CST`），正执行 `open_run impl_1` 导出 `reports/` 与 `write_bitstream`。
+- **并行工作包 2B — Stage B1 双模解码与离线脉冲重建（`OFFLINE PASS`，未动硬件）**：
+  - `scripts/af_dual_mode_decode.py`：增量块无关解码器，同时支持 Stage A（`flags[3:0]==0x3`, `8,032 B`）与 Stage B1（`flags[3:0]==0x4`, `1..4` 频点 `1,056 / 2,080 / 3,104 / 4,128 B`），覆盖任意 DMA 分段、多包聚包、跨秒 `pps_sec` 与 `cfg_epoch` 边界校验，`--strict-stage-a` 与非法格式明确拒绝；内置因果群时延（`5.1667 us`）补偿与抛物线亚样本峰值细化的 `reconstruct_pulses()`。
+  - `tests/test_stage_b1_dual_mode.py`：**`ALL_5_STAGE_B1_DECODE_TESTS_PASS`**（Stage A 黄金包、B1 变长 1–4 频点 + `17 B / 1024 B / 66048 B` 分段 + 跨秒/切代次、严格协议拒绝、缺口检测、含 `750 kHz` 满幅邻音干扰的 16 包脉冲重建：`pk_err=0.158%`, `t_err=0.027 us`, `snr=1103.47`）。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，`HEAD = 2689513`（与远端一致）；写者 `Gemini`。
+  - Gemini 未提交（8 项）：`rtl/r3_rom/ddc_fast32_490khz.mem`、`rtl/t510_ddc_fast4.sv`、`rtl/t510_fast_iq_packer.sv`、`tb/tb_t510_fast_iq_b1.sv`、`scripts/af_dual_mode_decode.py`、`tests/test_stage_b1_dual_mode.py`、`HANDOFF.zh-CN.md`、`AGENTS.md`。
+- **现场**：`2026-12-13 11:28 CST`，硬件安全未动（未加载新位流、未上板）。
+- **下一步**：
+  1. 待 `cx-t510-r4-lp-20261213-02` 导完 `output/*.bit` 后，由用户决定：(a) 仅作 2 路（`ch0/ch1`，时序全正）实板验证 `+96` 偏移修复，或 (b) 先修 `XDC:81` `ts_mem` 约束与 `ch[7]` `-1 ps` hold 并重编 `ROUTED PASS` 位流后再上板；
+  2. 提交并推送 Stage B1 全部 8 项离线 RTL/仿真/解码/脉冲重建成果（获 Git 授权后），并继续对接单线 Stage B1 上板顶层。
+
+## 历史交接（北京时间 2026-12-13 10:52 · Gemini · 任务包 1 已推送 `2689513` + 并行完成 Stage B1 单线快速 DDC 与版本化打包 RTL（`xsim SIM PASS`））
+
+- **GitHub 同步已完成并核实**：经用户授权，已将 Gemini 任务包 1（7 项文件）提交为 `2689513`（`268951334f40cd007f40c0c1e9f2fe0fd1374fad`），并连同 Codex 本地归档提交 `9388851` 一并推送至 `origin/codex/linux-migration-20261209`，实测 `LOCAL_SHA == REMOTE_SHA == 268951334f40cd007f40c0c1e9f2fe0fd1374fad`。
+- **并行工作包 2A — Stage B1 单线快速 DDC 与版本化 `FAST_IQ` 打包 RTL（`SIM PASS`，未动 Stage A RTL、未动硬件）**：
+  - `rtl/r3_rom/ddc_fast32_490khz.mem`：从 Stage B0 因果定点模型导出 `codex_32tap_490khz_even` 32 阶 `int16` 系数（`shift=16`，`sum=65538`，零漂移）。
+  - `rtl/t510_ddc_fast4.sv`：单条 RF 线 `1..4` 频点独立 DDC（`384 MHz`，复用 1,024-bin `3.000 MSPS` PFB 与 `nco_lut1024.mem`，`cfg_dec_factor=3` 对应 `1.000 MS/s`，4 路并行 32 阶因果定点 FIR 仅耗时 `46/128` 拍，带对称舍入、`int32` 饱和与 `stat_sat_cnt` 计数）。
+  - `rtl/t510_fast_iq_packer.sv`：版本化 `FAST_IQ` 打包器（`rf_clk -> tx_clk` 异步 FIFO + 8 槽包描述符环，`N_TIME_STEPS=128`，`flags[3:0]=4'h4`，仅装有效频点零空槽零填充：`n_tones=1..4` 分别精确对应 `1,056 / 2,080 / 3,104 / 4,128 B`）。
+  - `tb/tb_t510_fast_iq_b1.sv`（Vivado 2025.1 `xsim`，`/tmp/af_sim_b1` 用后已删）：**`STAGE_B1_SIM_PASS pkts=3 drops=0 sat=0 alias_rej_db=76.42 legacy_rejected=3`**——32 阶冲激响应逐拍零误差（`TEST1_IMPULSE_EXACT_PASS`）、`1 MS/s` 下 `750 kHz` 带外混叠抑制 **`76.42 dB`**（`TEST2_ALIAS_REJ_750KHZ`）、随机背压下 `n_tones=4`（`4,128 B`）与 `n_tones=1`（`1,056 B`）精确长度/`seq_num`/`sample_idx`（`+128`）全绿，且旧版 Stage A `af_r5_array_tod_mon` **100% 明确拒绝**全部 3 个 Stage B 包（`frames_b0=0, bad_frames=3`）。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，`HEAD = 2689513`（与远端一致）；写者 `Gemini`。
+  - Gemini 未提交（6 项）：`rtl/r3_rom/ddc_fast32_490khz.mem`、`rtl/t510_ddc_fast4.sv`、`rtl/t510_fast_iq_packer.sv`、`tb/tb_t510_fast_iq_b1.sv`、`HANDOFF.zh-CN.md`、`AGENTS.md`。
+- **现场与后台构建**：`2026-12-13 10:52 CST`，硬件安全未动。后台 Vivado 构建 `/home/dingjl/apertureforge/build/cx-t510-r4-lp-20261213-02`（`PID=560952`，已运行 `~58 min`）已通过 `place_design`（`0` DRC 错误），正在 `phys_opt_design`（`Phase 8 Fanout Optimization`），即将进入 `route_design`。
+- **下一步**：
+  1. 待 `cx-t510-r4-lp-20261213-02` 终态后，只读核查 `build.log`、`reports/` 时序/DRC、`XDC:81` `48×18-402` 及时间戳跨域；
+  2. 新位流核查通过并获用户上板授权后，以 **2 路子集**执行加固版 `a3_rf_loopback_xdma_verify.py` 验证 `+96` 偏移实板清零；
+  3. 同步推进 Stage B1 主机/KU5P 侧双模解码与离线脉冲重建脚本（兼容 Stage A `8,032 B` 与 Stage B `1,056–4,128 B`），准备单线 Stage B 上板构建。
+
+## 历史交接（北京时间 2026-12-13 10:44 · Gemini · 采纳并行路线 + 任务包 1 完成（`af_xdma_read.c` / `a3_rf_loopback_xdma_verify.py` P0 加固、7/7 Mock 回归与 Stage B0 因果定点模型））
 
 - **用户确认路线与约束延续（`2026-12-13` 用户批复「采纳，允许并行」）**：
   - 保留 Stage A 满 8 路 × 1,000 点 × 10 kHz × 1,800 s 最终门槛（厂家明确电源功率前保持 `BLOCKED`，**不提高电流、不尝试超过 3 路**）；Stage A 调试阶段优先 **2 路子集**（1 路物理环回 + 1 路对照），3 路仅作可选压力回归；任何子集结果均不升级为满 8 路 Stage A PASS（`DETECTOR NOT VERIFIED`）。

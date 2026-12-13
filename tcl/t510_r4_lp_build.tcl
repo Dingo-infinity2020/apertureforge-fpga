@@ -212,6 +212,16 @@ if {$pre_slk < 0.0 && $pre_slk > -0.25} {
     }
     write_checkpoint -force [file join $build t510_r4_closed.dcp]
 }
+set pre_min_slk [get_property SLACK [get_timing_paths -delay_type min -max_paths 1]]
+puts "IMPL1_WHS = $pre_min_slk"
+if {$pre_min_slk < 0.0} {
+    puts "Running post-route hold closure pass (WHS=$pre_min_slk)..."
+    phys_opt_design -hold_fix
+    route_design -tns_cleanup
+    set post_min_slk [get_property SLACK [get_timing_paths -delay_type min -max_paths 1]]
+    puts "POST_CLOSURE_WHS = $post_min_slk"
+    write_checkpoint -force [file join $build t510_r4_hold_closed.dcp]
+}
 file mkdir [file join $build reports]
 report_utilization -file [file join $build reports utilization.rpt]
 report_timing_summary -report_unconstrained -file [file join $build reports timing.rpt]
