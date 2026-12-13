@@ -2166,3 +2166,11 @@ Codex，`codex/m2-m3-receiver` / 基线`ae69ad0`。用户要求“请规划M4，
 - **3 路 30 分钟（`1,800 s`）长测（`reports/kids-continuous-a3-3ch-1800s-20261213-01.json`）**：`status=FAIL`（`transport/sync: FAIL`, `content/hw_counters: PASS`），实收 `53,999,456/54,000,000` 帧（`433.724 GB`、`99.99899%`），`29,999.69 pps`，`frames_bad=0`，`t510_fifo_drops_delta=0`，`3,375,444` 次 AIO DMA 100% 返回 `128,512 B`；唯一缺口为 `t≈947 s` 单次 `max_gap_ms=22.484 ms` OS 调度停顿超出 `qdepth=16`+URAM `~12.8 ms` 缓冲窗（`529` 帧缺口，`seq_gaps_b0=1`）。后续 `QDEPTH` 扩至 `64`（`~38.3 ms`）可吸收。
 - **Stage A3 射频环回与 `+96` 偏移根因/修复**：完成暗噪声/单音（`98.28 dBc/Hz`）/稀疏 3 音/1,000 音梳状端到端 XDMA 实测（`reports/kids-continuous-a3-rf-xdma-20261213-01/02.json`），并在 `xsim` 中 100% 复现并定位 `dsp_rst` 后 `+96`（`+12 beats`）索引偏移根因：`BUFGCE` 门控冻结旧非零 `wr_gray`，`tx_clk` 侧早释放触发预取 `rd_bin=1` 后 9-bit `fifo_used=0-1=511>=124` 误发 4 个幽灵包停在 `rd_bin=501`（`512 mod 125 = 12`）。已在 `rtl/t510_board_r4_top.sv`、`rtl/t510_r4_icd_mux8.sv`、`rtl/t510_ddc1000_tdm.sv`、`constraints/t510_r4_8ch_100g.xdc` 完成每通道连续复位同步 `ch_rst_req -> ch_rst_tx` + `fifo_used<=256` 防护 + `acq_en` 突发补完；`tb/tb_t510_r4_mux8.sv`（`R4_MUX8_SIM_PASS ... align_checks=103`）与 `tb/tb_t510_r3_dsp.sv`（`SIM_PKTS_DONE total=4 drops=0`）均 `xsim SIM PASS`。临时文件已清理，T510 安全待机（`CTRL=0x00020781`），未触碰 Codex 文件。
 - **后续动作已启动（`2026-12-13 09:56 CST`）**：`scripts/af_xdma_read.c` AIO `QDEPTH` 已扩至 `64` 并通过 3 路 5 s Smoke（`150,015` 帧，`30,000.02 pps`，`0` 缺口）；T510 新低功耗构建 `/home/dingjl/apertureforge/build/cx-t510-r4-lp-20261213-02`（`PID=560952`）已进入 `synth_1`（`-01` 缺预设退出已保留）。
+
+### 2026-12-13 10:14 CST · Codex 独立审阅 · A3 功耗及 B 建议
+
+81 codex/linux-migration-20261209 / f92ee5d。证据 /home/dingjl/apertureforge/build/cx-review-power-b-20261213-01。离线模型、DMA 超时反例及 Node 31 项，未上板、未改源码、未接管 Vivado。新 T510 见 HANDOFF，先核 impl_1 再修验收。厂家回复前不加电流、不扩通道。A 仍受阻，建议两路子集及单线 B，保留原门槛。未提交或推送。Codex 本轮 HANDOFF.zh-CN.md、AGENTS.md、reports/kids-power-b-review-20261213.zh-CN.md，原有 Codex README.md、GEMINI.md、scripts/agent-brief.mjs、tests/agent-brief.test.mjs、tools/gemini/apertureforge/SKILL.md。
+
+### 2026-12-13 10:41 CST · Codex · 协作规范和评审归档
+
+81 codex/linux-migration-20261209，提交前基线 f92ee5d。用户授权本次提交 Codex 的协作入口、检查脚本及测试、交接和 A3 功耗评审，未授权推送。未启动新实验，原评审证据和技术状态见上条。Gemini 在改的 scripts/a3_rf_loopback_xdma_verify.py、scripts/af_xdma_read.c、reports/kids-stage-b0-causal-model-20261213-01.json、scripts/stage_b0_causal_eval.py、tests/test_af_xdma_read_mock.py 保留给原写者，后续按最新工作树核对。

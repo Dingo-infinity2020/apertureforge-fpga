@@ -1,5 +1,7 @@
 # ApertureForge
 
+> **每次任务先读 [Gemini 开发与 Codex 审阅规范](GEMINI.md)**，再核对[两阶段任务书](docs/kids-continuous-milestones.zh-CN.md)与[最新交接](HANDOFF.zh-CN.md)。在 81 仓库运行 `node scripts/agent-brief.mjs` 可只读汇总。Mac 挂载目录可直接读文件。网页 Gemini 的[固定指令](tools/gemini/apertureforge/SKILL.md)只指向这些实时文件。
+
 **接手项目**请先读[项目接手指南](HANDOFF.zh-CN.md)，其中有 Ubuntu 81 的路径、最新板卡状态和下一关。
 
 **板卡参考资料**：新下载的微相 Demo 已补齐板载 25 MHz 到 161.1328125 MHz 的时钟配置及 QSFP28 IBERT 参考工程，见[资料索引](docs/fnic-ku5p-demo-reference.zh-CN.md)。
