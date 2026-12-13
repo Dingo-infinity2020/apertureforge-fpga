@@ -1,0 +1,465 @@
+{
+  "stage": "A3_RF_LOOPBACK_XDMA_SUBSET",
+  "timestamp_utc": "2026-12-13T00:52:19Z",
+  "detector_status": "DETECTOR_NOT_VERIFIED",
+  "subset_mode": true,
+  "active_digital_channels": 3,
+  "full_8ch_status": "BLOCKED_BY_T510_CH4_CH5_LINK_AND_CTRL_ANOMALY",
+  "path": "T510 (cx-t510-r4-lp-20261212-06) -> 100GbE -> KU5P (cx-ku5p-r5-a2-20261212-06) -> PCIe Gen3 x8 XDMA (AIO qdepth=16) -> Ubuntu 81",
+  "psd_method": "8192-sample Hann-windowed two-sided FFT PSD on AC component (mean removed), median across clean noise bins [32..N/2-32] U [N/2+32..N-32], fs_tod=10000 Hz",
+  "pre_registered_thresholds": {
+    "single_and_sparse_tone_peak_over_off_med_db_min": 20.0,
+    "comb_1000_valid_tone_carrier_over_dark_nf_db_min": 20.0,
+    "comb_1000_valid_tone_ratio_min": 0.99,
+    "clipping_threshold_int32": 1073741824
+  },
+  "regimes": {
+    "dark_noise_floor": {
+      "transport": {
+        "verifier_status": "PASS",
+        "frames_total": 60000,
+        "seq_gaps_b0": 0,
+        "incomplete_timestamps": 0,
+        "rate_pps": 30000.0,
+        "xdma_stats": {
+          "t_start": 41447.574417,
+          "t_end": 41449.574417,
+          "good": 60000,
+          "reads": 4228,
+          "bad_len": 0,
+          "overruns": 0,
+          "min_b": 128512,
+          "max_b": 128512,
+          "avg_b": 128512.0,
+          "max_gap_ms": 2.434,
+          "qdepth": 16
+        }
+      },
+      "channels": {
+        "ch0": {
+          "n_samples": 20000,
+          "n_fft": 8192,
+          "noise_psd_db_counts2_hz": {
+            "p10": -1.04,
+            "p50": 0.55,
+            "p90": 1.64,
+            "min": -2.92,
+            "max": 6.54
+          },
+          "noise_rms_counts": {
+            "p10": 88.71,
+            "p50": 106.56,
+            "p90": 120.82,
+            "min": 71.44,
+            "max": 212.21
+          },
+          "carrier_dc_residual_counts": {
+            "p10": 508.24,
+            "p50": 583.79,
+            "p90": 646.47,
+            "min": 483.27,
+            "max": 5262.43
+          },
+          "clipped_resonators": 0
+        },
+        "ch1": {
+          "n_samples": 20000,
+          "n_fft": 8192,
+          "noise_psd_db_counts2_hz": {
+            "p10": -1.31,
+            "p50": 1.99,
+            "p90": 3.14,
+            "min": -1.93,
+            "max": 4.78
+          },
+          "noise_rms_counts": {
+            "p10": 86.03,
+            "p50": 125.75,
+            "p90": 143.6,
+            "min": 80.04,
+            "max": 173.43
+          },
+          "carrier_dc_residual_counts": {
+            "p10": 519.99,
+            "p50": 600.08,
+            "p90": 648.6,
+            "min": 503.57,
+            "max": 1902.58
+          },
+          "clipped_resonators": 0
+        },
+        "ch2": {
+          "n_samples": 20000,
+          "n_fft": 8192,
+          "noise_psd_db_counts2_hz": {
+            "p10": -0.39,
+            "p50": 3.96,
+            "p90": 12.97,
+            "min": -3.94,
+            "max": 34.78
+          },
+          "noise_rms_counts": {
+            "p10": 95.59,
+            "p50": 157.84,
+            "p90": 445.27,
+            "min": 63.53,
+            "max": 5485.71
+          },
+          "carrier_dc_residual_counts": {
+            "p10": 526.81,
+            "p50": 608.19,
+            "p90": 676.47,
+            "min": 488.91,
+            "max": 6695.77
+          },
+          "clipped_resonators": 0
+        }
+      }
+    },
+    "single_tone": {
+      "transport": {
+        "verifier_status": "PASS",
+        "frames_total": 60018,
+        "seq_gaps_b0": 0,
+        "incomplete_timestamps": 0,
+        "rate_pps": 30000.07,
+        "xdma_stats": {
+          "t_start": 41465.556193,
+          "t_end": 41467.556788,
+          "good": 60018,
+          "reads": 4229,
+          "bad_len": 0,
+          "overruns": 0,
+          "min_b": 128512,
+          "max_b": 128512,
+          "avg_b": 128512.0,
+          "max_gap_ms": 0.745,
+          "qdepth": 16
+        }
+      },
+      "target_res_idx": 250,
+      "target_freq_mhz_ch0": 1930.5,
+      "channels": {
+        "ch0": {
+          "analog_loopback_detected": true,
+          "peak_res_idx": 250,
+          "target_mag": 148046.1,
+          "off_tone_med_mag": 587.56,
+          "off_tone_max_mag": 4332.81,
+          "off_tone_max_idx": 756,
+          "peak_over_off_med_db": 48.03,
+          "adj_bin_crosstalk_dbc": -39.35,
+          "max_off_tone_crosstalk_dbc": -30.67,
+          "target_raw_tod_snr_dbc_hz": 98.28,
+          "clipped_resonators": 0
+        },
+        "ch1": {
+          "analog_loopback_detected": false,
+          "peak_res_idx": 346,
+          "target_mag": 592.51,
+          "off_tone_med_mag": 600.76,
+          "off_tone_max_mag": 157587.77,
+          "off_tone_max_idx": 346,
+          "peak_over_off_med_db": -0.12,
+          "adj_bin_crosstalk_dbc": 0.05,
+          "max_off_tone_crosstalk_dbc": 48.5,
+          "target_raw_tod_snr_dbc_hz": 53.91,
+          "clipped_resonators": 0
+        },
+        "ch2": {
+          "analog_loopback_detected": false,
+          "peak_res_idx": 749,
+          "target_mag": 5284.97,
+          "off_tone_med_mag": 607.93,
+          "off_tone_max_mag": 10308.25,
+          "off_tone_max_idx": 749,
+          "peak_over_off_med_db": 18.78,
+          "adj_bin_crosstalk_dbc": -13.0,
+          "max_off_tone_crosstalk_dbc": 5.8,
+          "target_raw_tod_snr_dbc_hz": 72.88,
+          "clipped_resonators": 0
+        }
+      }
+    },
+    "sparse_3_tone": {
+      "transport": {
+        "verifier_status": "PASS",
+        "frames_total": 60018,
+        "seq_gaps_b0": 0,
+        "incomplete_timestamps": 0,
+        "rate_pps": 30000.06,
+        "xdma_stats": {
+          "t_start": 41483.514739,
+          "t_end": 41485.515335,
+          "good": 60018,
+          "reads": 4229,
+          "bad_len": 0,
+          "overruns": 0,
+          "min_b": 128512,
+          "max_b": 128512,
+          "avg_b": 128512.0,
+          "max_gap_ms": 0.97,
+          "qdepth": 16
+        }
+      },
+      "target_res_indices": [
+        0,
+        500,
+        999
+      ],
+      "channels": {
+        "ch0": {
+          "top3_detected_indices": [
+            95,
+            96,
+            596
+          ],
+          "exact_top3_match": false,
+          "off_tone_med_mag": 586.96,
+          "off_tone_max_mag": 40066.27,
+          "tones": {
+            "0": {
+              "freq_mhz": 1556.25,
+              "carrier_mag": 598.89,
+              "peak_over_off_med_db": 0.17,
+              "raw_tod_snr_dbc_hz": 54.22
+            },
+            "500": {
+              "freq_mhz": 2304.75,
+              "carrier_mag": 545.69,
+              "peak_over_off_med_db": -0.63,
+              "raw_tod_snr_dbc_hz": 53.98
+            },
+            "999": {
+              "freq_mhz": 3051.75,
+              "carrier_mag": 600.09,
+              "peak_over_off_med_db": 0.19,
+              "raw_tod_snr_dbc_hz": 54.23
+            }
+          },
+          "clipped_resonators": 0
+        },
+        "ch1": {
+          "top3_detected_indices": [
+            95,
+            96,
+            596
+          ],
+          "exact_top3_match": false,
+          "off_tone_med_mag": 599.44,
+          "off_tone_max_mag": 46935.95,
+          "tones": {
+            "0": {
+              "freq_mhz": 1556.4375,
+              "carrier_mag": 648.76,
+              "peak_over_off_med_db": 0.69,
+              "raw_tod_snr_dbc_hz": 52.99
+            },
+            "500": {
+              "freq_mhz": 2304.9375,
+              "carrier_mag": 611.28,
+              "peak_over_off_med_db": 0.17,
+              "raw_tod_snr_dbc_hz": 52.84
+            },
+            "999": {
+              "freq_mhz": 3051.9375,
+              "carrier_mag": 645.06,
+              "peak_over_off_med_db": 0.64,
+              "raw_tod_snr_dbc_hz": 52.89
+            }
+          },
+          "clipped_resonators": 0
+        },
+        "ch2": {
+          "top3_detected_indices": [
+            95,
+            339,
+            852
+          ],
+          "exact_top3_match": false,
+          "off_tone_med_mag": 607.13,
+          "off_tone_max_mag": 7290.3,
+          "tones": {
+            "0": {
+              "freq_mhz": 1556.4375,
+              "carrier_mag": 609.3,
+              "peak_over_off_med_db": 0.03,
+              "raw_tod_snr_dbc_hz": 50.08
+            },
+            "500": {
+              "freq_mhz": 2304.9375,
+              "carrier_mag": 571.54,
+              "peak_over_off_med_db": -0.52,
+              "raw_tod_snr_dbc_hz": 52.54
+            },
+            "999": {
+              "freq_mhz": 3051.9375,
+              "carrier_mag": 607.87,
+              "peak_over_off_med_db": 0.01,
+              "raw_tod_snr_dbc_hz": 50.44
+            }
+          },
+          "clipped_resonators": 0
+        }
+      }
+    },
+    "comb_1000_tone": {
+      "transport": {
+        "verifier_status": "PASS",
+        "frames_total": 60018,
+        "seq_gaps_b0": 0,
+        "incomplete_timestamps": 0,
+        "rate_pps": 30000.06,
+        "xdma_stats": {
+          "t_start": 41501.578158,
+          "t_end": 41503.578754,
+          "good": 60018,
+          "reads": 4229,
+          "bad_len": 0,
+          "overruns": 0,
+          "min_b": 128512,
+          "max_b": 128512,
+          "avg_b": 128512.0,
+          "max_gap_ms": 2.003,
+          "qdepth": 16
+        }
+      },
+      "comb_papr_db": {
+        "dac0": 5.71,
+        "dac1": 5.72
+      },
+      "channels": {
+        "ch0": {
+          "analog_loopback_channel": true,
+          "carrier_mag": {
+            "p10": 550.15,
+            "p50": 1480.69,
+            "p90": 2704.98,
+            "min": 22.07,
+            "max": 6376.86
+          },
+          "carrier_over_dark_nf_db": {
+            "p10": 14.11,
+            "p50": 22.84,
+            "p90": 28.12,
+            "min": -13.53,
+            "max": 34.89
+          },
+          "raw_tod_snr_dbc_hz": {
+            "p10": 53.74,
+            "p50": 62.22,
+            "p90": 67.29,
+            "min": 29.0,
+            "max": 71.1
+          },
+          "valid_resonators_gt_20db": 705,
+          "valid_ratio": 0.705,
+          "failed_resonator_count": 295,
+          "failed_resonator_sample": [
+            0,
+            4,
+            7,
+            10,
+            12,
+            15,
+            18,
+            21,
+            23,
+            26
+          ],
+          "clipped_resonators": 0,
+          "note": "Raw measured electronic loopback values only; no unmeasured attenuation de-embedding claimed as measured."
+        },
+        "ch1": {
+          "analog_loopback_channel": false,
+          "carrier_mag": {
+            "p10": 669.12,
+            "p50": 1576.54,
+            "p90": 2770.79,
+            "min": 109.33,
+            "max": 3740.1
+          },
+          "carrier_over_dark_nf_db": {
+            "p10": 14.42,
+            "p50": 22.2,
+            "p90": 27.16,
+            "min": -1.91,
+            "max": 30.05
+          },
+          "raw_tod_snr_dbc_hz": {
+            "p10": 54.43,
+            "p50": 61.82,
+            "p90": 66.65,
+            "min": 37.95,
+            "max": 68.7
+          },
+          "valid_resonators_gt_20db": 682,
+          "valid_ratio": 0.682,
+          "failed_resonator_count": 318,
+          "failed_resonator_sample": [
+            0,
+            2,
+            3,
+            4,
+            6,
+            7,
+            9,
+            10,
+            12,
+            13
+          ],
+          "clipped_resonators": 0,
+          "note": "Raw measured electronic loopback values only; no unmeasured attenuation de-embedding claimed as measured."
+        },
+        "ch2": {
+          "analog_loopback_channel": false,
+          "carrier_mag": {
+            "p10": 486.13,
+            "p50": 610.94,
+            "p90": 821.41,
+            "min": 294.31,
+            "max": 6437.01
+          },
+          "carrier_over_dark_nf_db": {
+            "p10": 3.11,
+            "p50": 11.99,
+            "p90": 16.71,
+            "min": -17.47,
+            "max": 29.27
+          },
+          "raw_tod_snr_dbc_hz": {
+            "p10": 43.09,
+            "p50": 52.08,
+            "p90": 56.74,
+            "min": 22.82,
+            "max": 69.84
+          },
+          "valid_resonators_gt_20db": 34,
+          "valid_ratio": 0.034,
+          "failed_resonator_count": 966,
+          "failed_resonator_sample": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "clipped_resonators": 0,
+          "note": "Raw measured electronic loopback values only; no unmeasured attenuation de-embedding claimed as measured."
+        }
+      }
+    }
+  },
+  "active_analog_loopback_channels": [
+    0
+  ],
+  "active_analog_loopback_count": 1,
+  "status": "FAIL",
+  "transport_all_pass": true,
+  "rf_loopback_pass": false
+}

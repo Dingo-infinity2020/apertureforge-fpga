@@ -14,7 +14,7 @@
 
 #define FRAME_LEN  8032
 #define READ_SZ    131072 /* 32 x 4 KB page-aligned; fits exactly ONE 16-frame 128,512 B EOP batch */
-#define QDEPTH     16     /* 16 pre-queued C2H DMA descriptors (~2.0 MB host-side kernel queue) */
+#define QDEPTH     64     /* 64 pre-queued C2H DMA descriptors (~8.0 MB host-side kernel queue, ~34 ms @ 3-ch) */
 #define RING_SLOTS 16384  /* ~131 MB userspace ring buffer */
 
 static inline int sys_io_setup(unsigned nr, aio_context_t *ctxp) {

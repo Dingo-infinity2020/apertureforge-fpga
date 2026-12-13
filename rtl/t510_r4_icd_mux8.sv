@@ -13,6 +13,7 @@ module t510_r4_icd_mux8 #(
     // Per-channel RF clock/reset domain (384 MHz, matches each channel's BUFGCE)
     input  wire [N_CH-1:0]      ch_rf_clk,
     input  wire [N_CH-1:0]      ch_rf_rst,
+    input  wire [N_CH-1:0]      ch_rst_req,     // always-on rf_clk per-ch reset (held high through BUFGCE wake-up)
     input  wire                 rf_rst,         // global DSP reset for tx_clk domain reset sync
     input  wire [N_CH-1:0]      s_tod_tvalid,
     input  wire [N_CH-1:0]      s_tod_tlast,
@@ -176,10 +177,25 @@ module t510_r4_icd_mux8 #(
                 end
             end
 
+            // Sync per-channel continuous reset request (always-on rf_clk) -> tx_clk.
+            // Keeps read-side FIFO in reset until AFTER BUFGCE restarts ch_rf_clk[ci] and
+            // ch_rf_rst[ci] clears wr_bin/wr_gray to 0, preventing stale-wr_gray prefetch & +96 shift.
+            (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg ch_rst_tx_m1 = 1'b1, ch_rst_tx = 1'b1;
+            always_ff @(posedge tx_clk) begin
+                if (tx_all_rst) begin
+                    ch_rst_tx_m1 <= 1'b1;
+                    ch_rst_tx    <= 1'b1;
+                end else begin
+                    ch_rst_tx_m1 <= ch_rst_req[ci];
+                    ch_rst_tx    <= ch_rst_tx_m1;
+                end
+            end
+            wire ch_rd_rst = tx_all_rst || ch_rst_tx;
+
             // Sync drop toggle ch_rf_clk[ci] -> tx_clk
             (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg drop_tog_m1 = 1'b0, drop_tog_m2 = 1'b0, drop_tog_d = 1'b0;
             always_ff @(posedge tx_clk) begin
-                if (tx_all_rst) begin
+                if (ch_rd_rst) begin
                     drop_tog_m1 <= 1'b0;
                     drop_tog_m2 <= 1'b0;
                     drop_tog_d  <= 1'b0;
@@ -195,7 +211,7 @@ module t510_r4_icd_mux8 #(
             reg [512:0] rd_word_r;
             reg         rd_vld_r = 1'b0;
             always_ff @(posedge tx_clk) begin
-                if (tx_all_rst) begin
+                if (ch_rd_rst) begin
                     rd_bin     <= '0;
                     rd_gray    <= '0;
                     wr_gray_s1 <= '0;
@@ -225,8 +241,8 @@ module t510_r4_icd_mux8 #(
             wire [AW:0] fifo_used   = wr_bin_sync - rd_bin;
             reg         frame_rdy_r = 1'b0;
             always_ff @(posedge tx_clk) begin
-                if (tx_all_rst) frame_rdy_r <= 1'b0;
-                else            frame_rdy_r <= ch_enable_mask[ci] && rd_vld_r && !ch_rd_pop[ci] && (fifo_used >= 9'd124);
+                if (ch_rd_rst) frame_rdy_r <= 1'b0;
+                else           frame_rdy_r <= ch_enable_mask[ci] && rd_vld_r && !ch_rd_pop[ci] && (fifo_used >= 9'd124) && (fifo_used <= 9'd256);
             end
             assign ch_rd_vld[ci]      = rd_vld_r;
             assign ch_rd_word[ci]     = rd_word_r;

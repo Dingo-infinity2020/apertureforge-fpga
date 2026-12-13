@@ -195,6 +195,7 @@ module t510_board_r4_top #(
 
     wire [7:0]       rf_clk_ch_all;
     wire [7:0]       dsp_rst_ch_all;
+    wire [7:0]       dsp_rst_s1_all;
     wire [7:0]       tod_tvalid_all;
     wire [7:0]       tod_tlast_all;
     wire [8*512-1:0] tod_tdata_all;
@@ -338,6 +339,7 @@ module t510_board_r4_top #(
 
             assign rf_clk_ch_all[ch]            = rf_clk_ch;
             assign dsp_rst_ch_all[ch]           = dsp_rst_ch;
+            assign dsp_rst_s1_all[ch]           = dsp_rst_s1;
             assign tod_tdata_all[ch*512 +: 512] = tod_tdata_c;
             assign tod_tvalid_all[ch]           = tod_tvalid_c;
             assign tod_tlast_all[ch]            = tod_tlast_c;
@@ -468,6 +470,7 @@ module t510_board_r4_top #(
     ) u_mux8 (
         .ch_rf_clk       (rf_clk_ch_all),
         .ch_rf_rst       (dsp_rst_ch_all),
+        .ch_rst_req      (dsp_rst_s1_all),
         .rf_rst          (dsp_rst_rf),
         .s_tod_tvalid    (tod_tvalid_all),
         .s_tod_tlast     (tod_tlast_all),

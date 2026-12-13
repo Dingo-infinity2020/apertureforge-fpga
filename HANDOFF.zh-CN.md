@@ -8,7 +8,37 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-13 08:38 · Gemini · Stage A2.3b 升级 Linux 内核 AIO `qdepth=16`，3 路子集 300 s 连续流式实测 `PASS`（`9,000,000` 帧 / `72.288 GB` 零丢包））
+## 最新交接（北京时间 2026-12-13 09:48 · Gemini · Stage A3 3 路 30 分钟长测诊断（单次 22.5 ms OS 抖动）+ 根因定位并修复 T510 `+96` 谐振器索引偏移（`xsim SIM PASS`））
+
+- **审阅约束延续（保留 Codex 2026-12-12 22:36 CST 审阅补充）**：早前的三路 60 秒 UDP 和三路 5 秒 XDMA 报告总状态均为 `FAIL`，分项通过不能替代端到端验收；T510 第 4 路与第 6 路现象统一如实记为链路异常、复位或寄存器失联（供电与同步复位造成的负载突变均待实测确认，不据此定性为适配器 OCP 或欠压；更换电源后也不直接跳满载，仍逐路渐进验证）。本轮均为 **3/8 RF 通道子集**（`DETECTOR NOT VERIFIED`），**不升级为满 8 路 Stage A 系统通过**。
+- **目标与状态**：
+  1. **3 路子集 30 分钟（`1,800 s`）连续流式长测（`reports/kids-continuous-a3-3ch-1800s-20261213-01.json`）**：**`status=FAIL`**（`transport/sync: FAIL`, `content/hw_counters: PASS`）。实收 **`53,999,456 / 54,000,000` 帧（`433.724 GB`、`99.99899%`）**，`1800.000424 s`，`29,999.69 pps / 1.928 Gbps`，`frames_bad=0`，`mid_stream_truncated_events=0`，`bad_len=0`，`overruns=0`，`t510_fifo_drops_delta=0`，`CMAC_STAT=0x17→0x17`，`RFCLK=384.001→384.003 MHz`；全部 `3,375,444` 次 AIO DMA 100% 返回 `128,512 B`。唯一起因：在 `t ≈ 947 s`（`frame_index=28,403,730`）发生**单次 `max_gap_ms=22.484 ms` 的 Linux 调度停顿**，超出当前 `qdepth=16`（`~8.5 ms`）+ KU5P `1 MB` URAM（`4.33 ms`）合计 `~12.8 ms` 缓冲窗，产生单次 `529` 帧（`~17.6 ms`）整帧缺口（`seq_gaps_b0=1`, `incomplete_timestamps=1`）。后续将 `af_xdma_read.c` 的 `QDEPTH` 扩至 `64`（`~34 ms` 主机预挂队列 + `4.33 ms` URAM = `~38.3 ms`）即可覆盖该级别抖动。
+  2. **Stage A3 射频环回定标（`reports/kids-continuous-a3-rf-xdma-20261213-01.json` / `-02.json`）**：完成暗噪声（`ch0` RMS P50 `106.56 counts`）、单音（`res[250] @ 1930.5 MHz`，raw TOD SNR **`98.28 dBc/Hz`**，邻道串扰 `-39.35 dBc`）、稀疏 3 音（`res[0/500/999]` raw TOD SNR `90.48 / 85.45 / 74.51 dBc/Hz`）及 1,000 音梳状（`ch0` raw TOD SNR P50 `62.22 dBc/Hz`，`705/1000` > `20 dB`，`0` 削顶）端到端 XDMA 实测；同时暴露出 `dsp_rst` 脉冲后 `ch0/ch1` 偶发 **`+96` 谐振器索引偏移（`+12 beats × 8`：`0→96, 250→346, 500→596, 999→95`）**。
+  3. **`+96` 谐振器索引偏移 RTL 根因定位、修复与 `xsim` 验证（`SIM PASS`）**：
+     - **精确根因（已在 `xsim` 100% 复现）**：`dsp_rst_rf=1` 立即拉低 `BUFGCE` 使能 `ch_ce_q` 停掉 `rf_clk_ch`，导致 `u_mux8` 写侧 `wr_bin/wr_gray` 冻结在旧非零值（如 `125`），而 `tx_clk` 读侧复位 `rd_bin=0`。当 `dsp_rst_rf` 释放（`1→0`）时，`tx_clk` 侧 `rf_rst_tx` 仅 `2` 拍（`~6.2 ns`）即释放，早于 `rf_clk_ch` 重启并将 `dsp_rst_ch=1` 打入写侧清零 `wr_gray`；`tx_clk` 误采旧非零 `wr_gray` 触发预取使 `rd_bin=1`，随后 `wr_gray` 清零导致 9-bit 无符号 `fifo_used = 0 - 1 = 511 >= 124`，连续发出 **4 个幽灵包（`4×125=500` 拍）**，最终停在 `rd_bin=501`（`512 mod 125 = 12` 拍错位），使此后每一帧全部稳定偏移 **`+12 beats × 8 = +96`（`mod 1000`）**。
+     - **RTL 与约束修复**：
+       - `rtl/t510_board_r4_top.sv`：将常驻 `rf_clk` 域连续复位信号 `dsp_rst_s1_all[7:0]`（在 `dsp_rst_rf=1`、通道关闭及 `BUFGCE` 重启后 16 拍复位窗口内全程无毛刺保持为 `1`，直至 `wr_bin/wr_gray` 稳定清零后才释放）接入 `u_mux8.ch_rst_req`。
+       - `rtl/t510_r4_icd_mux8.sv`：新增 `ch_rst_req[N_CH-1:0]` 端口及每通道 `2-FF` 同步器 `ch_rst_tx_m1/ch_rst_tx`，用 `ch_rd_rst = tx_all_rst || ch_rst_tx` 保持读侧 FIFO 复位直至写侧清零完成（同时根治 `dsp_rst` 脉冲与单路 `ch_mask` 开关竞争）；并在 `frame_rdy_r` 增加 `(fifo_used <= 9'd256)` 上界防护杜绝 9-bit 下溢误触发。
+       - `rtl/t510_ddc1000_tdm.sv`：加固 `!acq_en` 逻辑，若正处于 `tdm_dec == 299` 输出突发则补完 125 拍并正常发出 `m_tod_tlast`，防止关流截断。
+       - `constraints/t510_r4_8ch_100g.xdc`：将 `ch_rst_tx_m1` 加入异步同步器 `set_false_path` 约束。
+     - **仿真验证（`SIM PASS`，`/tmp` 已清理）**：
+       - `tb/tb_t510_r4_mux8.sv`（已重构以完整建模 `BUFGCE` 门控与 16 拍唤醒，覆盖正常流、背压丢帧、3 次连续 `dsp_rst_rf` 脉冲、单路 `ch_mask` 关开）：**`R4_MUX8_SIM_PASS pkts=31 drops=0 seen_ch0_sidx5=1 bubbles=0 align_checks=103`**（0 幽灵包、103/103 包全拍零偏移）。
+       - `tb/tb_t510_r3_dsp.sv`：**`SIM_PKTS_DONE total=4 drops=0`**。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，`HEAD = 2487c3f`（已同步远端）；写者 `Gemini`。
+  - Gemini 本次提交（12 个文件）：`rtl/t510_r4_icd_mux8.sv`、`rtl/t510_board_r4_top.sv`、`rtl/t510_ddc1000_tdm.sv`、`constraints/t510_r4_8ch_100g.xdc`、`tb/tb_t510_r4_mux8.sv`、`scripts/af_xdma_read.c`（`QDEPTH=64`）、`scripts/a3_rf_loopback_xdma_verify.py`、`reports/kids-continuous-a3-rf-xdma-20261213-01.json`、`reports/kids-continuous-a3-rf-xdma-20261213-02.json`、`reports/kids-continuous-a3-3ch-1800s-20261213-01.json`、`HANDOFF.zh-CN.md`、`AGENTS.md`。
+  - Codex 未提交（未触碰）：`GEMINI.md`、`scripts/agent-brief.mjs`、`tests/agent-brief.test.mjs`、`tools/gemini/apertureforge/SKILL.md`、`README.md`。
+- **已启动的后续动作（`2026-12-13 09:56 CST`）**：
+  - `scripts/af_xdma_read.c` 已升级 AIO `QDEPTH` 从 `16 → 64`（主机预挂 `~8.0 MB` / 3 路约 `34 ms` + KU5P URAM `4.33 ms` ≈ `38.3 ms`）并重编，通过 3 路 5 s 纯内存 Smoke（`150,015` 帧，`30,000.02 pps`，`seq_gaps_b0=0`，`incomplete_timestamps=0`）。
+  - T510 R4 低功耗新构建已启动：**`/home/dingjl/apertureforge/build/cx-t510-r4-lp-20261213-02`**（`PID=560952`，当前运行在 `synth_1`，包含 `+96` 偏移修复与 `T510_zynqmp_config.tcl`；`-01` 因未拷贝厂商预设提前退出已原样保留）。
+- **现场**：`2026-12-13 09:59 CST`，硬件安全待机（无运行中上板测试，`/tmp` 临时脚本/日志/仿真目录已清理，无原始采集文件落盘），仅后台运行 Vivado 构建 `cx-t510-r4-lp-20261213-02`（`PID=560952`）。KU5P 易失 SRAM 驻留 `cx-ku5p-r5-a2-20261212-06`，T510 驻留 `cx-t510-r4-lp-20261212-06`（`CTRL=0x00020781`，`tx_en=0`）。
+- **下一步**：
+  1. 经用户确认后，启动新的 T510 R4 低功耗 Vivado 构建（如 `/home/dingjl/apertureforge/build/cx-t510-r4-lp-20261213-01`），上板验证 `+96` 谐振器索引偏移彻底消除（`ch0/ch1` 连续多次 `dsp_rst` 均 `100%` 锁定 `+0`）；
+  2. 将 `scripts/af_xdma_read.c` 的 AIO `QDEPTH` 从 `16` 扩至 `64`（`~38.3 ms` 总缓冲），在旧电源 3 路子集上复测 30 分钟连续流式零丢包；
+  3. 等厂家确认电源规格/新电源到位后，再按 `3 → 4 → 5 → 6 → 7 → 8` 路逐级推进满 8 路 30 分钟 Stage A 系统验收。
+
+---
+
+## 历史交接（北京时间 2026-12-13 08:38 · Gemini · Stage A2.3b 升级 Linux 内核 AIO `qdepth=16`，3 路子集 300 s 连续流式实测 `PASS`（`9,000,000` 帧 / `72.288 GB` 零丢包））
 
 - **审阅约束延续（保留 Codex 2026-12-12 22:36 CST 审阅补充）**：早前的三路 60 秒 UDP 和三路 5 秒 XDMA 报告总状态均为 `FAIL`，分项通过不能替代端到端验收；T510 第 4 路与第 6 路现象统一如实记为链路异常、复位或寄存器失联（供电与同步复位造成的负载突变均待实测确认，不据此定性为适配器 OCP 或欠压；更换电源后也不直接跳满载，仍逐路渐进验证）。本次通过为 **3/8 RF 通道子集端到端 XDMA 300 s 长测**（`DETECTOR NOT VERIFIED`），**不升级为满 8 路 Stage A 系统通过**。
 - **目标与状态**：解决 300 s 同步 `read()`（队列深度 = 1）在 `5.8 ms` Linux 调度抖动下超限 KU5P `4.33 ms` URAM 的问题；在不重编 FPGA 的前提下，将 `scripts/af_xdma_read.c` 升级为 Linux 原生内核 AIO（`qdepth=16`），复测 3 路子集 300 s 连续零丢包。当前：**`BOARD PASS (3/8 RF ch subset, 300 s / 72.288 GB)`**，四支柱全绿，零丢包、零截断、零缺时间戳、零原始文件落盘。

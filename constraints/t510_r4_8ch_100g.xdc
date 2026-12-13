@@ -76,7 +76,7 @@ set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*(reg_cfg_ad
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*cap_(busy|done)_rf_reg}] -to [get_cells -hier -regexp {.*st_m1_reg\[[0-1]\]}]
 set_false_path -to [get_cells -hier -regexp {.*s_(pkts|drps|csta|cudp|pps)_m1_reg\[[0-9]+\]}]
 
-set_false_path -to [get_cells -hier -regexp {.*(en_ch_m1|drop_tog_m1|rf_rst_m1)_reg}]
+set_false_path -to [get_cells -hier -regexp {.*(en_ch_m1|drop_tog_m1|rf_rst_m1|ch_rst_tx_m1)_reg}]
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[3\]}] -to [get_cells -hier -regexp {.*tx_en_rf_m1_reg}]
 set_false_path -from [get_cells -hier -regexp {.*u_mux8/g_ch_fifo\[[0-7]\]\.ts_mem_reg.*}] -to [get_clocks -of [get_nets txusrclk2]]
 

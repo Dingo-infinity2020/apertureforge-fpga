@@ -94,13 +94,23 @@ module t510_ddc1000_tdm #(
                 endcase
             end
 
-            if (!acq_en) begin
+            if (!acq_en && !(tdm_act && (tdm_dec == 9'd299))) begin
                 pfb_wr_pp <= 1'b0;
                 tdm_act   <= 1'b0;
                 tdm_pp    <= 1'b0;
                 tdm_slot  <= 7'd0;
                 dec_cnt   <= 9'd0;
                 tdm_dec   <= 9'd0;
+            end else if (!acq_en) begin
+                // Finish in-progress final decimation burst so m_tod_tlast is always emitted cleanly
+                if (tdm_slot == 7'd124) begin
+                    tdm_act  <= 1'b0;
+                    tdm_slot <= 7'd0;
+                    dec_cnt  <= 9'd0;
+                    tdm_dec  <= 9'd0;
+                end else begin
+                    tdm_slot <= tdm_slot + 7'd1;
+                end
             end else begin
                 if (tdm_act) begin
                     if (tdm_slot == 7'd124)
