@@ -8,7 +8,21 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-14 11:10 · Gemini · Stage B1 `1 MS/s` `1→4` 频点全链路硬件实测 `PASS`）
+## 最新交接（北京时间 2026-12-14 13:25 · Gemini · T510 电源对照试验 P0–P3 完成并停在 3 路复核点）
+
+- **目标与状态**：按 `docs/t510-power-trial-20261214.zh-CN.md` 完成 P0 建档、P1（36 W 原电源基线）、P2（断电换装 `Shenzhen Junchen J652-1206000DI` `12.0 V / 6.0 A / 72.0 W` 适配器，待机 60 s）与 P3（72 W 电源下 `R4 -06` 1/2/3 路低负载对照，停在 3 路等待中间复核）。外部电流/电压波形未接示波器或直流功率计，记为 `unknown`；片内 SYSMON（`PL_TEMP`/`VCCINT`/`VCCAUX`）与 XDMA 传输均已实测记录。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，工作树干净；写者 `Gemini`。实测原始记录存于外部目录 `/home/dingjl/apertureforge/build/t510-power-trial-20261214-01/`（含 `power_trial_log.csv`、`p0_hashes.txt`、`p1_36w_standby_sysmon.csv`、`p1_36w_2ch_xdma.json`、`p2_72w_standby_sysmon.csv`、`p3_72w_1ch_xdma.json`、`p3_72w_2ch_xdma.json`、`p3_72w_3ch_xdma.json`）。
+- **P1–P3 对照结果（同位流 `cx-t510-r4-lp-20261213-06` + KU5P `cx-ku5p-r5-b1-20261213-01`）**：
+  - **P1（36 W 原电源）**：待机 30 s `PL_TEMP=30.44–31.41°C`、`VCCINT=0.8467–0.8486 V`、`RFCLK=384.002 MHz`、`CMAC=0x07`；2 路 `ch0/ch1`（3 s × 4 工况）`240,000` 帧 `rc=0`、`safe_off=0x00020080`。
+  - **P2（72 W 新电源上电）**：待机 60 s `PL_TEMP=27.65–30.34°C`、`VCCINT=0.8469–0.8485 V`、`VCCAUX=1.7856–1.7884 V`、`RFCLK=384.001 MHz`、`CMAC=0x07`，零掉电/零复位。
+  - **P3（72 W 新电源 1/2/3 路，每级 3 s × 4 工况）**：
+    - 1 路：`120,000` 帧（4/4 `30,000`），`rc=0`，`safe_off=True`；
+    - 2 路：`240,000` 帧（4/4 `60,000`），`rc=0`，`safe_off=True`；
+    - 3 路：`359,993` 帧（`90,000 / 89,998 / 89,999 / 89,996`），`rc=0`，`safe_off=True`；运行中 `PL_TEMP=40.8°C`、`VCCINT=0.841 V`（仅跌落 `7 mV`），停机后恢复 `VCCINT=0.848 V`、`PL_TEMP=36.7°C`。
+- **现场**：`2026-12-14 13:25 CST`，T510 处于安全待机（`CTRL=0x00020080`、`RFCLK=384.002 MHz`、`CMAC=0x07`），KU5P `b1:00.0` 与 `xdma 2025.2.0` 在线，无运行中实验进程。
+- **下一步**：按 `docs/t510-power-trial-20261214.zh-CN.md` 在 3 路停下复核；待 Codex/用户确认是否补跑 P3 长时（300 s / 600 s）或进入 P4（4→8 路阶梯）与真 `8T8R` 方案，暂不擅自扩路。
+
+## 历史交接（北京时间 2026-12-14 11:10 · Gemini · Stage B1 `1 MS/s` `1→4` 频点全链路硬件实测 `PASS`）
 
 - **Stage B1 端到端硬件联调（`T510 cx-t510-b1-20261214-01 (AF51B101) -> 100GbE -> KU5P cx-ku5p-r5-b1-20261213-01 (ENABLE_FAST_IQ=1) -> PCIe Gen3 x8 XDMA -> Ubuntu 81`）— `5/5 PASS`**：
   - 实测报告：`reports/kids-stage-b1-1msps-20261214-01.json`（脚本：`scripts/b1_fast_iq_xdma_verify.py`、读取器：`scripts/af_xdma_read.c` 新增 `-l <frame_len>` 支持可变包长，默认 `8032` 不变）。
