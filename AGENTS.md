@@ -2226,3 +2226,8 @@ Codex，`codex/m2-m3-receiver` / 基线`ae69ad0`。用户要求“请规划M4，
 
 - **构建前复盘与补强**：复核 `t510_ddc_fast4.sv`、`t510_fast_iq_packer.sv`、`t510_b1_1ch_100g.xdc` 与 `board_r5_array_tod_build.tcl` 均无 `18-402`/单拍 DSP 隐患；为 `tcl/t510_b1_build.tcl` 补齐零开销后布线尾差兜底。
 - **离线并行启动（未动硬件，`baseline_commit=abc19b0`）**：`/home/dingjl/apertureforge/build/cx-t510-b1-20261213-01`（`PID=1290024/1290219`，已预置 `T510_zynqmp_config.tcl`）与 `/home/dingjl/apertureforge/build/cx-ku5p-r5-b1-20261213-01`（`PID=1290025/1290220`，`ENABLE_FAST_IQ=1`），同步更新交接并推送。
+
+### 2026-12-14 09:56 CST · Gemini · KU5P Stage B1 `ROUTED PASS`；修复 T510 B1 `m1_sc -> DSP` 瓶颈并启动 `cx-t510-b1-20261214-01`
+
+- **KU5P Stage B1（`cx-ku5p-r5-b1-20261213-01`，`ENABLE_FAST_IQ=1`）`ROUTED PASS`**：`WNS=+0.072 ns`、`WHS=+0.010 ns`、`18-402=0`、`0` 严重 DRC、`power=7.258 W`；`af_board_r5_array_tod.bit` SHA-256 `024a7ef0d2ddcd2e0745ac223714b7bd048d61fd041da8b361f39b5bea442aab`。
+- **T510 B1（`cx-t510-b1-20261213-01`）复盘与根治**：唯一违例为 `u_ddc_fast4/m1_sc_reg`（`RAMB36E2`）直连 `DSP48E2`（`WNS=-0.243 ns`, 2,373 端点）。在 `rtl/t510_ddc_fast4.sv` 插入 `Stage 1a`（`m1a_*`）与 `ST_MIX_D3`，`tb_t510_fast_iq_b1` 与 `tb_t510_b1_chain_e2e` 双 `xsim` bit-exact PASS；已冻结快照并后台启动 `/home/dingjl/apertureforge/build/cx-t510-b1-20261214-01`（`PID=1662165/1662263`），未动硬件。

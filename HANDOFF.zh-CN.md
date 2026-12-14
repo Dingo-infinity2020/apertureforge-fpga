@@ -8,7 +8,30 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-13 21:22 · Gemini · 静态复盘 Stage B1 构建链路并离线并行启动 T510 B1 与 KU5P 双模构建）
+## 最新交接（北京时间 2026-12-14 09:56 · Gemini · KU5P Stage B1 `ROUTED PASS`；定位并根治 T510 B1 `m1_sc -> DSP` 瓶颈，启动 `cx-t510-b1-20261214-01`）
+
+- **KU5P Stage B1 双模接收（`cx-ku5p-r5-b1-20261213-01`，`ENABLE_FAST_IQ=1`）— `ROUTED PASS`**：
+  - `2026-12-13 21:48:43 CST` 通过全部门禁并生成 `.bit/.ltx`（`AF_R5_ARRAY_TOD_CANDIDATE_READY`）：
+    - `WNS = +0.072 ns / TNS = 0.000 ns`（`0 / 201,526`）、`WHS = +0.010 ns / THS = 0.000 ns`（`0 / 200,439`）、`WPWS = +0.000 ns`；
+    - `COUNT_18_402 = 0`、严重 DRC = `0`、`write_bitstream` 零告警、`power.rpt = 7.258 W`（`Tj = 37.6 C`）；
+  - 产物 SHA-256：
+    - `af_board_r5_array_tod.bit`（`15M`）：`024a7ef0d2ddcd2e0745ac223714b7bd048d61fd041da8b361f39b5bea442aab`
+    - `af_board_r5_array_tod.ltx`（`226K`）：`628086ae6b9b956f3834c292bda546717d0dc9b36902afeb24750283d655c950`
+- **`cx-t510-b1-20261213-01` 终态与深度复盘（`ROUTED FAIL`，未生成 `.bit`）**：
+  - `2026-12-13 21:55:04 CST` 退出：`WHS=+0.010 ns`、`WPWS=+0.454 ns`、`18-402=0`、`0` 严重 DRC、`power=11.167 W`（`Tj=35.8 C`）。
+  - 全片**唯一**违例时钟域为 `RFDAC0_CLK`（`384 MHz`，其余时钟域全部 `MET`）；对 `reports/timing.rpt` 全量路径聚类确认只有 **1 类**违例根因：
+    - `u_ddc_fast4/m1_sc_reg/CLKARDCLK`（NCO LUT `RAMB36E2` 未开 `DOA_REG`）直连 `u_ddc_fast4/p_rr/p_ii/p_ri/p_ir`（`DSP48E2`），纯逻辑延迟吃掉 `2.326 ns / 2.604 ns`（`WNS = -0.243 ns / TNS = -204.578 ns`，`2,373` 端点）。原目录保留。
+- **RTL 根治 + 双 `xsim` 回归全绿 + 启动 `cx-t510-b1-20261214-01`（未动硬件）**：
+  - `rtl/t510_ddc_fast4.sv`：在 `m1` 与乘法 `m2` 之间插入 `Stage 1a`（`m1a_vld/m1a_k/m1a_yr/m1a_yi/m1a_sc` 触发器级，激活 BRAM `DOA_REG=1` 并将 `RAMB36E2 -> DSP48E2` 拆为干净的 `FF -> DSP48E2`），状态机同步新增 `ST_MIX_D3` 等待 4 音写完再启动 `ST_FIR`（总占用 `45 < 128` 拍，零吞吐损失）；
+  - **Vivado 2025.1 `xsim` 双回归 bit-exact 全绿（`/tmp` 临时目录已清理）**：
+    - `tb_t510_fast_iq_b1.sv`：`STAGE_B1_SIM_PASS pkts=3 drops=0 sat=0 alias_rej_db=76.42 legacy_rejected=3`；
+    - `tb_t510_b1_chain_e2e.sv`：`STAGE_B1_E2E_SIM_PASS pkts=2 csr_pkts=2 mon_b0=2 bad=0 gap=0 drops=0 sat=0 bytes=2080 flags=0x0004 epoch=7 meta=0x0303 nch=2 nts=128 t0_avg=193633 t1_avg=156499`；
+  - 已冻结外部快照（`baseline_commit=f8aedf7`，含 `T510_zynqmp_config.tcl`）并后台启动 `/home/dingjl/apertureforge/build/cx-t510-b1-20261214-01`（wrapper `PID=1662165` / Vivado `PID=1662263`）。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，按用户自动提交规则提交并推送；写者 `Gemini`。
+- **现场**：`2026-12-14 09:56 CST`，T510/KU5P 硬件未动，后台仅运行 `cx-t510-b1-20261214-01`（预计 ~30–35 分钟）。满 8 路 Stage A 仍维持 `BLOCKED` 等厂家供电答复，`DETECTOR NOT VERIFIED`。
+- **下一步**：待 `cx-t510-b1-20261214-01` 终态后核查 `WNS/WHS`、`18-402`、DRC 与 `t510_b1.bit` SHA-256 并归档推送。
+
+## 历史交接（北京时间 2026-12-13 21:22 · Gemini · 静态复盘 Stage B1 构建链路并离线并行启动 T510 B1 与 KU5P 双模构建）
 
 - **构建前静态复盘（吸收 `-01..-06` 经验，零硬件触碰）**：
   - `rtl/t510_fft1024_r2c.sv` 已含 Stage R2a/R2b 流水拆分；`rtl/t510_ddc_fast4.sv` 全乘加均为单拍 `FF -> DSP48E2`；`constraints/t510_b1_1ch_100g.xdc` 的 Gray CDC、2-FF 控制/状态 CDC 及 `desc_mem_reg*/CLK` 均已精确覆盖（防 `18-402`）；

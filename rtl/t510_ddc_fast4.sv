@@ -96,9 +96,10 @@ module t510_ddc_fast4 #(
     localparam [2:0] ST_MIX    = 3'd1;
     localparam [2:0] ST_MIX_D1 = 3'd2;
     localparam [2:0] ST_MIX_D2 = 3'd3;
-    localparam [2:0] ST_FIR    = 3'd4;
-    localparam [2:0] ST_FIR_D1 = 3'd5;
-    localparam [2:0] ST_EMIT   = 3'd6;
+    localparam [2:0] ST_MIX_D3 = 3'd4;
+    localparam [2:0] ST_FIR    = 3'd5;
+    localparam [2:0] ST_FIR_D1 = 3'd6;
+    localparam [2:0] ST_EMIT   = 3'd7;
 
     reg [2:0]  st          = ST_IDLE;
     reg [1:0]  mix_k       = 2'd0;
@@ -114,11 +115,11 @@ module t510_ddc_fast4 #(
     reg        clear_hist  = 1'b0;
     reg [4:0]  clear_ptr   = 5'd0;
 
-    // NCO mixer pipeline (time-shared across 4 tones: 1 complex multiplier = 4 DSPs)
-    reg        m1_vld, m2_vld;
-    reg [1:0]  m1_k,   m2_k;
-    reg signed [17:0] m1_yr, m1_yi;
-    reg [31:0]        m1_sc;
+    // NCO mixer pipeline (time-shared across 4 tones: BRAM -> DOA_REG (m1a) -> DSP48E2 (m2))
+    reg        m1_vld, m1a_vld, m2_vld;
+    reg [1:0]  m1_k,   m1a_k,   m2_k;
+    reg signed [17:0] m1_yr, m1_yi, m1a_yr, m1a_yi;
+    reg [31:0]        m1_sc, m1a_sc;
     (* use_dsp = "yes" *) reg signed [34:0] p_rr, p_ii, p_ri, p_ir;
 
     // 4-lane parallel FIR MAC registers
@@ -185,6 +186,7 @@ module t510_ddc_fast4 #(
             emit_k            <= 2'd0;
             sample_idx        <= 64'd0;
             m1_vld            <= 1'b0;
+            m1a_vld           <= 1'b0;
             m2_vld            <= 1'b0;
             f1_vld            <= 1'b0;
             f2_vld            <= 1'b0;
@@ -212,6 +214,7 @@ module t510_ddc_fast4 #(
             m_fast_valid <= 1'b0;
             m_fast_last  <= 1'b0;
             m1_vld       <= 1'b0;
+            m1a_vld      <= 1'b0;
             m2_vld       <= 1'b0;
             f1_vld       <= 1'b0;
             f2_vld       <= 1'b0;
@@ -241,14 +244,23 @@ module t510_ddc_fast4 #(
                 end
             end
 
-            // NCO mixer pipeline stage 2: complex products
+            // NCO mixer pipeline stage 1a: BRAM DOA_REG / operand align (breaks RAMB36E2 -> DSP48E2 path at 384 MHz)
             if (m1_vld) begin
+                m1a_vld <= 1'b1;
+                m1a_k   <= m1_k;
+                m1a_yr  <= m1_yr;
+                m1a_yi  <= m1_yi;
+                m1a_sc  <= m1_sc;
+            end
+
+            // NCO mixer pipeline stage 2: complex products (clean FF -> DSP48E2)
+            if (m1a_vld) begin
                 m2_vld <= 1'b1;
-                m2_k   <= m1_k;
-                p_rr   <= m1_yr * $signed(m1_sc[15:0]);
-                p_ii   <= m1_yi * $signed(m1_sc[31:16]);
-                p_ri   <= m1_yr * $signed(m1_sc[31:16]);
-                p_ir   <= m1_yi * $signed(m1_sc[15:0]);
+                m2_k   <= m1a_k;
+                p_rr   <= m1a_yr * $signed(m1a_sc[15:0]);
+                p_ii   <= m1a_yi * $signed(m1a_sc[31:16]);
+                p_ri   <= m1a_yr * $signed(m1a_sc[31:16]);
+                p_ir   <= m1a_yi * $signed(m1a_sc[15:0]);
             end
 
             // NCO mixer pipeline stage 3: combine & write to circular history buffer
@@ -339,6 +351,10 @@ module t510_ddc_fast4 #(
                 end
 
                 ST_MIX_D2: begin
+                    st <= ST_MIX_D3;
+                end
+
+                ST_MIX_D3: begin
                     if (do_fir_r) begin
                         fir_tap <= 6'd0;
                         st      <= ST_FIR;
