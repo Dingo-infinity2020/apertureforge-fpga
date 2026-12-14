@@ -136,7 +136,7 @@ static int submit_all(aio_context_t ctx, struct iocb **ptrs, int count,
 int main(int argc, char **argv) {
     signal(SIGPIPE, SIG_IGN);
     int argi = 1;
-    while (argi < argc && argv[argi][0] == '''-''') {
+    while (argi < argc && argv[argi][0] == '-') {
         if ((strcmp(argv[argi], "-l") == 0 || strcmp(argv[argi], "--frame-len") == 0) && argi + 1 < argc) {
             long fl = atol(argv[++argi]);
             if (fl < 64 || fl > READ_SZ) {
@@ -403,7 +403,24 @@ int main(int argc, char **argv) {
     atomic_store_explicit(&rx_done, 1, memory_order_release);
     pthread_join(wth, NULL);
 
-    sys_io_destroy(ctx);
+    /* Drain all in-flight AIO requests while upstream is still streaming so
+       sys_io_destroy() sees reqs_active==0 and never hits xdma kiocb_cancel hang. */
+    double t_drain_deadline = mono_s() + 2.0;
+    while (inflight > 0 && mono_s() < t_drain_deadline) {
+        struct timespec dts = { .tv_sec = 0, .tv_nsec = 50000000 }; /* 50 ms */
+        int dnes = sys_io_getevents(ctx, 1, QDEPTH, events, &dts);
+        if (dnes <= 0) {
+            if (dnes < 0 && errno == EINTR) continue;
+            break;
+        }
+        inflight -= dnes;
+    }
+
+    if (inflight == 0) {
+        sys_io_destroy(ctx);
+    } else {
+        fprintf(stderr, "WARN: skipping sys_io_destroy with inflight=%d to avoid xdma cancel hang\n", inflight);
+    }
     close(fd);
     for (int i = 0; i < QDEPTH; i++) free(slot_buf[i]);
     free(ring_buf);

@@ -8,7 +8,29 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-14 13:25 · Gemini · T510 电源对照试验 P0–P3 完成并停在 3 路复核点）
+## 最新交接（北京时间 2026-12-14 14:55 · Gemini · 72W 电源 P3 全通、P4 4 路通过，5 路按规程暂停并定位新 100G 线材严重误码）
+
+- **目标与状态**：获用户授权后推进 `docs/t510-power-trial-20261214.zh-CN.md` 的 **P3 长稳与 P4（4→8 路）阶梯试验**。**P3 全部通过（含 3 路 600 s + 停机观察 60 s），P4 通过 4 路（60 s + 300 s）；在 5 路 300 s 时因 XDMA 侧出现 4.525 s 无包超时（`timed_out=1`）自动安全停机并暂停升级**。经 KU5P VIO 只读复核，实锤 **72W 电源与 T510 供电/热稳完全过关，但新换 100G QSFP28 线材存在严重 RS-FEC 不可纠错误码（`unc=15,933,579`、`bfcs=65,535` 饱和、`uerr=57,836`）**。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，写者 `Gemini`。
+  - 修复并重编 `scripts/af_xdma_read.c`：退出调用 `sys_io_destroy(ctx)` 前增加 2 s `sys_io_getevents` 在途 AIO 排空循环，彻底解决首轮 `p3_72w_3ch_600s` 收尾触发 `xdma` 驱动 `__x64_sys_io_destroy -> wait_for_completion` 内核 `D` 状态挂死问题（顺手修正第 139 行 `'-'` 字符常量）。
+  - 外部实测证据目录：`/home/dingjl/apertureforge/build/t510-power-trial-20261214-01/`（已更新 `power_trial_log.csv`、`p3_p4_resume_summary.json`、`p3_p4_hashes.txt` 及各阶段 `*_sysmon.csv`）。
+- **P3 长稳与 P4（4→5 路）实测结果（`Junchen J652-1206000DI 12V/6A/72W`，位流 `cx-t510-r4-lp-20261213-06` + `cx-ku5p-r5-b1-20261213-01`）**：
+  - `p3_72w_1ch_60s`：**PASS**｜`599,998` 帧｜`Tmax=37.41°C`｜`VCCINT=0.8421–0.8428 V`（停机 `0.8462 V`）；
+  - `p3_72w_1ch_300s`：**PASS**｜`2,999,983` 帧｜`Tmax=38.95°C`｜`VCCINT=0.8419–0.8435 V`（停机 `0.8462 V`）；
+  - `p3_72w_2ch_300s`：**PASS**｜`5,999,830` 帧｜`Tmax=42.86°C`｜`VCCINT=0.8388–0.8409 V`（停机 `0.8475 V`）；
+  - `p3_72w_3ch_600s`：**PASS**｜`17,993,763` 帧（`144.5 GB`、`bad_len=0`、`overruns=0`、`max_gap=4.463 ms`）｜`Tmax=46.70°C`｜`VCCINT=0.8367–0.8391 V`（停机 `0.8475 V`）；
+  - `p3_72w_post_60s`：**PASS**｜停机回冷 `40.65 → 35.41°C`、`VCCINT=0.8468–0.8476 V`；
+  - `p4_72w_4ch_60s`：**PASS**｜`2,399,518` 帧（`max_gap=4.508 ms`）｜`Tmax=46.64°C`｜`VCCINT=0.8353–0.8367 V`（停机 `0.8475 V`）；
+  - `p4_72w_4ch_300s`：**PASS**｜`11,878,122` 帧（`95.4 GB`、`max_gap=4.544 ms`）｜`Tmax=50.45°C`｜`VCCINT=0.8345–0.8369 V`（停机 `0.8469 V`）；
+  - `p4_72w_5ch_300s`：**FAIL（自动安全停机，暂停扩载）**：T510 侧 300 s 全程供电/热稳完全正常（`CTRL=0x00021f89`、`RFCLK=384.003 MHz`、`CMAC=0x07` 零失锁、`Tmax=55.48°C`、`VCCINT=0.8301–0.8328 V`，停机即回 `0.8474 V`）；主机 XDMA 侧 `overruns=0, bad_len=0`，但运行至 `224.5 s` 时出现 `max_gap_ms=4525.433` 超时（`timed_out=1`，实收 `2,723,261` 帧）。
+- **KU5P VIO 只读定位证据（`USR_ACCESS=0xaf000014`）**：
+  - `aln=1 rxs=1 rsf=1 am=0xf lnk=1 rstn=1`、`r5_bad=0`、`r5_mask=0x001f`（5 路格式均合法）；
+  - **新 100G 线材严重误码**：`corr=3,453,482,889`、`unc=15,933,579`、`bfcs=65,535`（16 位饱和）、`uerr=57,836`、`r5_gap0=28,475`、`br_drop=29,093,648`（对比原旧线 9 分钟仅 `unc=3, bfcs=0`）。
+- **边界声明**：本轮为 72W 电源与 `R4 -06`（仅 `ch0/ch1` 物理 DAC）子集压力验证，**不替代 Stage A 满 8 路物理 `8T8R` 验收**；外部输入 `V(t)/I(t)` 仍为 `unknown`；`DETECTOR NOT VERIFIED`。
+- **现场**：`2026-12-14 14:55 CST`，T510 处于安全空闲（`CTRL=0x00020080`、`CMAC=0x07`），KU5P `b1:00.0` 与 `xdma 2025.2.0` 在线，无运行中实验进程。
+- **下一步**：按 `docs/t510-power-trial-20261214.zh-CN.md` 暂停升路；**先换回原稳定 100G QSFP28 线缆**并确认空闲态 `unc`/`bfcs` 归零后，再复测 `p4_72w_5ch_300s` 并逐级完成 P4（5→8 路）验证；随后按任务书 A1 补齐真 `8T8R` 发射方案。
+
+## 历史交接（北京时间 2026-12-14 13:25 · Gemini · T510 电源对照试验 P0–P3 完成并停在 3 路复核点）
 
 - **目标与状态**：按 `docs/t510-power-trial-20261214.zh-CN.md` 完成 P0 建档、P1（36 W 原电源基线）、P2（断电换装 `Shenzhen Junchen J652-1206000DI` `12.0 V / 6.0 A / 72.0 W` 适配器，待机 60 s）与 P3（72 W 电源下 `R4 -06` 1/2/3 路低负载对照，停在 3 路等待中间复核）。外部电流/电压波形未接示波器或直流功率计，记为 `unknown`；片内 SYSMON（`PL_TEMP`/`VCCINT`/`VCCAUX`）与 XDMA 传输均已实测记录。
 - **版本与改动**：分支 `codex/linux-migration-20261209`，工作树干净；写者 `Gemini`。实测原始记录存于外部目录 `/home/dingjl/apertureforge/build/t510-power-trial-20261214-01/`（含 `power_trial_log.csv`、`p0_hashes.txt`、`p1_36w_standby_sysmon.csv`、`p1_36w_2ch_xdma.json`、`p2_72w_standby_sysmon.csv`、`p3_72w_1ch_xdma.json`、`p3_72w_2ch_xdma.json`、`p3_72w_3ch_xdma.json`）。

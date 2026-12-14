@@ -2239,3 +2239,9 @@ Codex，`codex/m2-m3-receiver` / 基线`ae69ad0`。用户要求“请规划M4，
 
 - **T510 Stage B1（`cx-t510-b1-20261214-01`，`AF51B101`）`ROUTED PASS`**：`2026-12-14 10:30:43 CST` 首轮 `impl_1` 收敛，`WNS=+0.002 ns`、`WHS=+0.005 ns`、`WPWS=+0.454 ns`、`18-402=0`、`0` 严重 DRC、`write_bitstream` 零告警、`power=11.032 W`（`Tj=35.6 C`）；`t510_b1.bit` SHA-256 `358ba24e1ff932281386ef84c7ac4360138405a28589d89807f8a24057633082`，`t510_b1.xsa` SHA-256 `17d8721406d20d6b0d4a29d36e256f35d7c9e0f2afc8ba17525d125e65c50998`。
 - **同步采纳 Codex 审阅约束**：① `m1a_sc_reg` 虽入 DSP 输入级但实测时序已全绿、`BD 41-967` 不影响连接；② 第一版 Stage B1 验收严格仅测 **`1 MS/s`（`dec_factor = 3`）**，`100 kS/s`（`dec_factor = 30`）因无独立抗混叠二级滤波标为 `NOT_ANTI_ALIASED_DO_NOT_USE_FOR_SCIENCE`。硬件未动，按授权提交并推送。
+
+### 2026-12-14 11:10–14:55 CST · Gemini · Stage B1 `1 MS/s` 实板 `5/5 PASS`、72W 电源 P0–P4（至 4 路 PASS / 5 路暂停定位）与 `af_xdma_read.c` 排空修复
+
+- **Stage B1 `1 MS/s` 实板验收（`ccc0728`, `a111489`）**：加载 `xdma 2025.2.0` 后，完成 `1/2/3/4` 音居中及 `+100 kHz` NCO 频偏共 5 组实测全部 `PASS`（`reports/kids-stage-b1-1msps-20261214-01.json`，`87.66–94.14 dBc/Hz`、`0` 错帧/溢出）；`100 kS/s` 维持 `NOT_ANTI_ALIASED_DO_NOT_USE_FOR_SCIENCE`。
+- **T510 72W 电源对照试验 P0–P4（`67bcd97` 及本轮）**：断电换装 `Shenzhen Junchen J652-1206000DI`（`12.0 V / 6.0 A / 72.0 W`）后，同位流 `R4 -06` 完成 P1–P3 全部项目（含 `1ch 60s/300s`、`2ch 300s`、`3ch 600s` `17,993,763` 帧 `Tmax=46.70°C`、`post 60s`）及 P4 `4ch 60s/300s`（`11,878,122` 帧 `Tmax=50.45°C`、`VCCINT=0.8345–0.8369 V`）全部 `PASS`。
+- **修复 `scripts/af_xdma_read.c` 并定位 5 路异常**：为 `af_xdma_read.c` 补齐退出前 `sys_io_getevents` 在途 AIO 排空逻辑，解决 `sys_io_destroy` 触发 `xdma` 驱动 `D` 状态挂死；`p4_72w_5ch_300s` 期间 T510 供电/热稳完全正常（`Tmax=55.48°C`、`VCCINT=0.8301–0.8328 V`、`CMAC=0x07` 零复位），但 XDMA 侧于 `224.5 s` 出现 `4.525 s` 无包超时。KU5P VIO 只读复核实锤新换 100G 线材严重误码（`unc=15,933,579`、`bfcs=65,535` 饱和、`uerr=57,836`）。按 `docs/t510-power-trial-20261214.zh-CN.md` 暂停扩载，待换回原稳定 100G 线材后再复测 5→8 路。
