@@ -8,7 +8,31 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-14 10:13 · Codex · A 必须同时 8T8R）
+## 最新交接（北京时间 2026-12-14 10:38 · Gemini · T510 Stage B1 `cx-t510-b1-20261214-01` `ROUTED PASS` 出 `.bit/.xsa`，双板 B1 位流齐备）
+
+- **T510 Stage B1（`cx-t510-b1-20261214-01`，`AF51B101`）— `ROUTED PASS`**：
+  - `2026-12-14 10:30:43 CST` 首轮 `impl_1` 通过全部门禁并生成 `.bit/.xsa`（`T510_B1_CANDIDATE_READY`）：
+    - `WNS = +0.002 ns / TNS = 0.000 ns`（`0 / 154,665` 违例）；
+    - `WHS = +0.005 ns / THS = 0.000 ns`（`0 / 154,536` 违例）；
+    - `WPWS = +0.454 ns / TPWS = 0.000 ns`（`0 / 45,038` 违例）；
+    - `COUNT_18_402 = 0`、严重 DRC = `0`、`write_bitstream` 全程 `0 Warnings / 0 Critical Warnings / 0 Errors`；
+    - `reports/power.rpt`：`Total On-Chip Power = 11.032 W`（`Tj = 35.6 C`）；
+  - 产物 SHA-256（`/home/dingjl/apertureforge/build/cx-t510-b1-20261214-01/`）：
+    - `t510_b1.bit`（`16M`）：`358ba24e1ff932281386ef84c7ac4360138405a28589d89807f8a24057633082`
+    - `t510_b1.xsa`（`775K`）：`17d8721406d20d6b0d4a29d36e256f35d7c9e0f2afc8ba17525d125e65c50998`
+- **核实并吸收 Codex 审阅意见（重要验收边界）**：
+  1. **综合流水与 `BD 41-967` 核实**：本轮 `m1a_sc_reg` 被综合吸收进 `DSP48E2` 输入级（BRAM 端仍提示未合并可选输出寄存器），但最终布局布线已在首轮实测全线收敛（`WNS=+0.002 ns`、全芯片 `0` 违例）；`BD 41-967` 仅属 `t510_rfdc_b1_engine_wrap.v` 旁路引脚接口属性提示，不影响硬件连接；
+  2. **`100 kS/s`（`dec_factor = 30`）抗混叠禁区**：`rtl/t510_ddc_fast4.sv` 当前仅配有一套 `490 kHz` 截止的 32 抽头 FIR（针对 `1 MS/s`、`dec_factor = 3` 设计，`750 kHz` 抑制 `76.42 dB`），`100 kS/s` 下 `50–490 kHz` 带外信号会以 `~0 dB` 混叠进观测带。**第一版 Stage B1 验收严格只测 `1 MS/s`（`dec_factor = 3`），`dec_factor = 30`（`100 kS/s`）标为 `NOT_ANTI_ALIASED_DO_NOT_USE_FOR_SCIENCE`**，待后续在 `1 MS/s` 输出后补齐独立 10 倍抗混叠滤波再开放。
+- **Stage B1 双板位流齐备（均仅离线出 bit，硬件未动）**：
+  - T510：`cx-t510-b1-20261214-01/t510_b1.bit`（`AF51B101`）；
+  - KU5P：`cx-ku5p-r5-b1-20261213-01/af_board_r5_array_tod.bit`（`ENABLE_FAST_IQ=1`）。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，按用户指令在出 bit 后自动提交并推送核验远端；写者 `Gemini`。
+- **现场**：`2026-12-14 10:38 CST`，无运行中 Vivado 进程，T510/KU5P 硬件维持安全待机（T510 `cx-t510-r4-lp-20261213-06` `CTRL=0x00020080`；KU5P `cx-ku5p-r5-a2-20261212-06` `b1:00.0` 正常）。满 8 路 Stage A 仍维持 `BLOCKED` 等厂家供电答复，`DETECTOR NOT VERIFIED`。
+- **下一步**：
+  1. 如需进行 Stage B1（`1 MS/s`，`1→4` 频点）实板上联调，**需先单独确认 KU5P 重烧 + 主机 PCIe `remove/rescan` + `xdma.ko` 重载窗口**（切勿在未准备重枚举时直接重烧 KU5P）；
+  2. 厂家确认供电并到货新电源后，直接基于 `cx-t510-r4-lp-20261213-06` 逐路扩展至满 8 路 Stage A 30 分钟验收。
+
+## 历史交接（北京时间 2026-12-14 10:13 · Codex · A 必须同时 8T8R）
 
 - 用户明确 A 要求单台 T510 八发八收同时工作，见任务书 v1.1 的 A1/A3。两路只作诊断。B1 可保留独立进展，不能替代 A。厂家已回复建议使用原装适配器，旧记录中等待换电源再扩路的计划作废。
 - 81 基线 4e81917。R4 -06 仅两路可编程 DAC 波形，另两路接零，八路 RX 已设计，8T8R 未实现。不要用 25.767 W 或 B1 的 11.167 W 估算完整 8T8R 输入功率。先按 A1 核对八路发射映射、存储和同步，再设计同负载低功耗对照，不加电流、不新增实板操作。

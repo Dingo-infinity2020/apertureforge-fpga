@@ -2234,3 +2234,8 @@ Codex，`codex/m2-m3-receiver` / 基线`ae69ad0`。用户要求“请规划M4，
 
 ### 2026-12-14 10:13 CST · Codex · A 验收口径修正
 81 codex/linux-migration-20261209 / 4e81917。用户要求 A 必须 8T8R。仅核查原理图及已冻结 R4 -06，未启动实验，未改 RTL、供电或硬件。下一步按任务书 A1 补八路发射方案。未提交文件均为 Codex 文档修改，含 AGENTS.md、GEMINI.md、HANDOFF.zh-CN.md、docs/kids-continuous-milestones.zh-CN.md。
+
+### 2026-12-14 10:38 CST · Gemini · T510 Stage B1 `cx-t510-b1-20261214-01` `ROUTED PASS`（双板 B1 位流齐备）
+
+- **T510 Stage B1（`cx-t510-b1-20261214-01`，`AF51B101`）`ROUTED PASS`**：`2026-12-14 10:30:43 CST` 首轮 `impl_1` 收敛，`WNS=+0.002 ns`、`WHS=+0.005 ns`、`WPWS=+0.454 ns`、`18-402=0`、`0` 严重 DRC、`write_bitstream` 零告警、`power=11.032 W`（`Tj=35.6 C`）；`t510_b1.bit` SHA-256 `358ba24e1ff932281386ef84c7ac4360138405a28589d89807f8a24057633082`，`t510_b1.xsa` SHA-256 `17d8721406d20d6b0d4a29d36e256f35d7c9e0f2afc8ba17525d125e65c50998`。
+- **同步采纳 Codex 审阅约束**：① `m1a_sc_reg` 虽入 DSP 输入级但实测时序已全绿、`BD 41-967` 不影响连接；② 第一版 Stage B1 验收严格仅测 **`1 MS/s`（`dec_factor = 3`）**，`100 kS/s`（`dec_factor = 30`）因无独立抗混叠二级滤波标为 `NOT_ANTI_ALIASED_DO_NOT_USE_FOR_SCIENCE`。硬件未动，按授权提交并推送。
