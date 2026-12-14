@@ -174,7 +174,6 @@ module t510_gty_tune_top (
         .rx_otn_vlmarker                        (),
         .rx_preambleout                         (),
         .usr_rx_reset                           (usr_rx_reset),
-        .user_rx_reset                          (),
         .core_rx_reset                          (1'b0),
         .core_tx_reset                          (1'b0),
         .tx_axis_tready                         (),

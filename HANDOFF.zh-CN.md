@@ -8,6 +8,28 @@
 
 ---
 
+## 最新交接（北京时间 2026-12-14 16:16 · Gemini · T510 100GbE 光模块 GTY TX 均衡在线扫参完成：30 s 双向 0 误码）
+
+- **目标与状态**：经四向 A/B 交叉实测（网卡自环、KU5P↔网卡、T510↔网卡及光模块对调），确认两只光模块、短光纤、81 ConnectX-5 网卡与 KU5P 均 0 误码，问题 100% 定位在 **T510 GTY 发射端（`X0Y4~X0Y7`，Bank 128 QSFP0）** 使用 Vivado 默认均衡参数驱动光模块。获用户授权后完成极简 T510 GTY 调参位流离线构建（`cx-t510-gty-tune-20261214-01`，`USR_ACCESS=0xAF516701`，`WNS=+0.906 ns / WHS=+0.008 ns`，0 Errors / 0 Critical Warnings），仅加载至 T510 易失性 SRAM（未动 KU5P/PCIe/XDMA）并在 `T510 ↔ 81 ens9f0np0` 链路在线扫参，**实测找到宽窗口零误码黄金参数并完成连续 30 s 双向 0 误码长稳复核**。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，写者 `Gemini`。
+  - 新增独立调参源码（未动既有 R4/B1 工程）：`rtl/t510_gty_tune_top.sv`（修正删除多余 `.user_rx_reset` 端口）、`constraints/t510_gty_tune.xdc`、`tcl/t510_gty_tune_build.tcl`。
+  - 外部构建与扫参证据目录：`/home/dingjl/apertureforge/build/cx-t510-gty-tune-20261214-01/`（含 `t510_gty_tune.bit/.ltx`、`reports/{timing_summary,utilization,drc}.rpt`、`sweep3.log`、`soak2.log`）。
+- **核心实测结果（`T510 ↔ 81 ens9f0np0`，光模块 + 短光纤，`100000Mb/s Full`，`RS-FEC`）**：
+  - **Vivado 默认参数（`diff=24, pre=0, post=0`）**：2 s 内网卡侧 `rx_corrected_bits_phy = 11,179,411`（`L0=105, L1=1,771,049, L2=574,039, L3=8,834,189`）；降低摆幅（`diff=8`）仍 `70,979`，升高摆幅（`diff=28`）恶化至 `39,474,357`、`dSym=503`（典型无去加重导致光模块输入端 ISI/过驱）。
+  - **开启 TX Post-Cursor 去加重（`gt_txpostcursor`）立竿见影**：
+    - `diff=24, pre=0, post=4`：`37,207`（2 s）；
+    - `diff=24, pre=0, post=8`：`13`（2 s，仅 L2）；
+    - **`diff=24, pre=0, post=12..24`** 与 **`diff=16, pre=0, post=12..16`**：全部 **0 纠错比特 / 0 符号错误**。
+  - **连续 30 s 零误码长稳复核（`soak2.log`，`UP=1/1`，T510 `st=0x000ffff3`）**：
+    - `10 s @ diff=20, pre=0, post=12`：NIC `dCorr=0, dSym=0, L0..L3=0/0/0/0`｜T510 `dC=0, dU=0`；
+    - `10 s @ diff=20, pre=0, post=16`：NIC `dCorr=0, dSym=0, L0..L3=0/0/0/0`｜T510 `dC=0, dU=0`；
+    - `10 s @ diff=24, pre=0, post=16`：NIC `dCorr=0, dSym=0, L0..L3=0/0/0/0`｜T510 `dC=0, dU=0`。
+  - **推荐固化黄金参数（4 条 Lane 统一，位于零误码宽窗口中心）**：`gt_txdiffctrl = 5'd20`（`20'hA5294`）、`gt_txprecursor = 5'd0`（`20'h00000`）、`gt_txpostcursor = 5'd16`（`20'h84210`）。
+- **边界声明**：本轮仅完成 T510 100GbE 物理层 GTY TX 均衡定位与零误码验证；**不替代 Stage A 满 8 路物理 `8T8R` 验收**；`DETECTOR NOT VERIFIED`；Stage B1 `100 kS/s` 仍为 `NOT_ANTI_ALIASED_DO_NOT_USE_FOR_SCIENCE`。
+- **现场与下一步**：`2026-12-14 16:16 CST`，T510 SRAM 当前运行 `cx-t510-gty-tune-20261214-01`（`diff=24, pre=0, post=16`，零误码空闲），光纤仍接 `T510 ↔ 81 ens9f0np0`；KU5P `b1:00.0` 与 `xdma 2025.2.0` 全程未动、保持在线。下一步待用户确认后：将黄金 GTY 参数固化进 T510 `R4`（及后续真 `8T8R` / `B1`）并离线构建，再接回 `T510 ↔ KU5P` 复核 `Δunc=0` 并继续 **P4（5→8 路）** 试验。
+
+---
+
 ## 最新交接（北京时间 2026-12-14 14:55 · Gemini · 72W 电源 P3 全通、P4 4 路通过，5 路按规程暂停并定位新 100G 线材严重误码）
 
 - **目标与状态**：获用户授权后推进 `docs/t510-power-trial-20261214.zh-CN.md` 的 **P3 长稳与 P4（4→8 路）阶梯试验**。**P3 全部通过（含 3 路 600 s + 停机观察 60 s），P4 通过 4 路（60 s + 300 s）；在 5 路 300 s 时因 XDMA 侧出现 4.525 s 无包超时（`timed_out=1`）自动安全停机并暂停升级**。经 KU5P VIO 只读复核，实锤 **72W 电源与 T510 供电/热稳完全过关，但新换 100G QSFP28 线材存在严重 RS-FEC 不可纠错误码（`unc=15,933,579`、`bfcs=65,535` 饱和、`uerr=57,836`）**。
