@@ -137,7 +137,7 @@ def read_nic_counters() -> Optional[Dict[str, int]]:
         return None
     res: Dict[str, int] = {}
     for line in out.splitlines():
-        if any(k in line for k in ("rx_crc_errors_phy", "rx_packets_phy", "rx_bytes_phy", "rx_out_of_buffer")):
+        if any(k in line for k in ("rx_crc_errors_phy", "rx_packets_phy", "rx_bytes_phy", "rx_out_of_buffer", "rx_corrected_bits_phy", "rx_pcs_symbol_err_phy")):
             k, v = line.split(":", 1)
             res[k.strip()] = int(v.strip())
     return res if "rx_crc_errors_phy" in res else None
@@ -394,13 +394,16 @@ def run_offline_self_test() -> int:
 
 
 def main() -> int:
+    global NIC
     ap = argparse.ArgumentParser(description="Stage A / R4 T510 Staggered Bring-Up & Live Verifier")
     ap.add_argument("--offline-self-test", action="store_true", help="Run offline verifier self-test without touching hardware")
     ap.add_argument("--live-authorized", action="store_true", help="Explicit guard required before accessing T510 JTAG/hardware")
     ap.add_argument("--duration-s", type=float, default=60.0, help="Live capture duration in seconds (default 60s for A1)")
     ap.add_argument("--n-ch", type=int, default=8, choices=range(1, 9), help="Active RF channels ch0..ch(N-1); default 8. Subset runs are explicitly flagged.")
+    ap.add_argument("--nic", default=NIC, help=f"NIC interface name (default {NIC})")
     ap.add_argument("--out", default="", help="Optional JSON report path")
     args = ap.parse_args()
+    NIC = args.nic
 
     if args.offline_self_test:
         return run_offline_self_test()
@@ -511,6 +514,11 @@ def main() -> int:
         f"Only analog loopback channels (0, 1) carry live RF combs; "
         f"transport/sync verification covers active channels 0..{n_ch-1}."
     )
+    if nic0 and nic1:
+        report["nic_interface"] = NIC
+        report["nic_fec_pre"] = {k: nic0.get(k) for k in ("rx_packets_phy", "rx_bytes_phy", "rx_crc_errors_phy", "rx_corrected_bits_phy", "rx_pcs_symbol_err_phy", "rx_out_of_buffer")}
+        report["nic_fec_post"] = {k: nic1.get(k) for k in ("rx_packets_phy", "rx_bytes_phy", "rx_crc_errors_phy", "rx_corrected_bits_phy", "rx_pcs_symbol_err_phy", "rx_out_of_buffer")}
+        report["nic_fec_delta"] = {k: (nic1[k] - nic0[k]) if (k in nic0 and k in nic1) else None for k in ("rx_packets_phy", "rx_bytes_phy", "rx_crc_errors_phy", "rx_corrected_bits_phy", "rx_pcs_symbol_err_phy", "rx_out_of_buffer")}
     report["version"] = f"0x{ver:08X}"
     report["active_channels_requested"] = n_ch
     report["subset_mode"] = n_ch < 8
