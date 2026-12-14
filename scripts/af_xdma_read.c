@@ -15,7 +15,8 @@
 #include <time.h>
 #include <unistd.h>
 
-#define FRAME_LEN      8032
+#define DEFAULT_g_frame_len 8032
+static size_t g_frame_len = DEFAULT_g_frame_len;
 #define READ_SZ        131072 /* 32 x 4 KB page-aligned; fits ONE 16-frame 128,512 B EOP batch */
 #define QDEPTH         64     /* 64 pre-queued C2H DMA descriptors (~8.0 MB host kernel queue) */
 #define RING_SLOTS     16384  /* ~131 MB userspace ring buffer */
@@ -92,7 +93,7 @@ static void *writer_thread(void *arg) {
         uint64_t contig = RING_SLOTS - idx;
         uint64_t n = avail < contig ? avail : contig;
         if (n > 128) n = 128;
-        if (write_all(STDOUT_FILENO, ring_buf + idx * FRAME_LEN, (size_t)(n * FRAME_LEN)) < 0) {
+        if (write_all(STDOUT_FILENO, ring_buf + idx * g_frame_len, (size_t)(n * g_frame_len)) < 0) {
             atomic_store_explicit(&writer_failed, 1, memory_order_release);
             break;
         }
@@ -134,14 +135,29 @@ static int submit_all(aio_context_t ctx, struct iocb **ptrs, int count,
 
 int main(int argc, char **argv) {
     signal(SIGPIPE, SIG_IGN);
-    if (argc < 4) {
-        fprintf(stderr, "Usage: %s <char_dev> <duration_s> <n_ch> [fs_tod_hz]\n", argv[0]);
+    int argi = 1;
+    while (argi < argc && argv[argi][0] == '''-''') {
+        if ((strcmp(argv[argi], "-l") == 0 || strcmp(argv[argi], "--frame-len") == 0) && argi + 1 < argc) {
+            long fl = atol(argv[++argi]);
+            if (fl < 64 || fl > READ_SZ) {
+                fprintf(stderr, "ERROR: invalid frame_len=%ld (must be 64..%d)\n", fl, READ_SZ);
+                return 2;
+            }
+            g_frame_len = (size_t)fl;
+            argi++;
+        } else {
+            fprintf(stderr, "Usage: %s [-l frame_len] <char_dev> <duration_s> <n_ch> [fs_tod_hz]\n", argv[0]);
+            return 2;
+        }
+    }
+    if (argc - argi < 3) {
+        fprintf(stderr, "Usage: %s [-l frame_len] <char_dev> <duration_s> <n_ch> [fs_tod_hz]\n", argv[0]);
         return 2;
     }
-    const char *dev = argv[1];
-    double duration_s = atof(argv[2]);
-    int n_ch = atoi(argv[3]);
-    double fs_tod_hz = (argc >= 5) ? atof(argv[4]) : 10000.0;
+    const char *dev = argv[argi];
+    double duration_s = atof(argv[argi + 1]);
+    int n_ch = atoi(argv[argi + 2]);
+    double fs_tod_hz = (argc - argi >= 4) ? atof(argv[argi + 3]) : 10000.0;
     if (duration_s <= 0.0 || n_ch <= 0 || n_ch > 16 || fs_tod_hz <= 0.0) {
         fprintf(stderr, "ERROR: invalid args duration_s=%.3f n_ch=%d fs_tod_hz=%.1f\n",
                 duration_s, n_ch, fs_tod_hz);
@@ -172,9 +188,9 @@ int main(int argc, char **argv) {
         return 2;
     }
 
-    ring_buf = (uint8_t *)malloc((size_t)RING_SLOTS * FRAME_LEN);
+    ring_buf = (uint8_t *)malloc((size_t)RING_SLOTS * g_frame_len);
     if (!ring_buf) { perror("malloc ring_buf"); close(fd); return 1; }
-    memset(ring_buf, 0, (size_t)RING_SLOTS * FRAME_LEN);
+    memset(ring_buf, 0, (size_t)RING_SLOTS * g_frame_len);
 
     uint8_t *slot_buf[QDEPTH];
     struct iocb cbs[QDEPTH];
@@ -306,18 +322,18 @@ int main(int argc, char **argv) {
                     }
                     prev_read_t = now;
 
-                    if ((n % FRAME_LEN) != 0) {
+                    if ((n % g_frame_len) != 0) {
                         if (started) bad_len++;
                     } else {
-                        size_t nf = (size_t)n / FRAME_LEN;
+                        size_t nf = (size_t)n / g_frame_len;
                         if (started && gap_ms >= GAP_LOG_MS && gap_log_n < MAX_GAP_LOG && nf > 0) {
                             uint32_t slo = 0, shi = 0;
                             memcpy(&slo, slot_buf[s] + 4, sizeof(slo));
-                            memcpy(&shi, slot_buf[s] + (nf - 1) * FRAME_LEN + 4, sizeof(shi));
+                            memcpy(&shi, slot_buf[s] + (nf - 1) * g_frame_len + 4, sizeof(shi));
                             gap_log[gap_log_n++] = (gap_rec_t){now, gap_ms, slo, shi, inflight, nev};
                         }
                         for (size_t fi = 0; fi < nf; fi++) {
-                            const uint8_t *fp = slot_buf[s] + fi * FRAME_LEN;
+                            const uint8_t *fp = slot_buf[s] + fi * g_frame_len;
                             uint64_t sidx = 0;
                             memcpy(&sidx, fp + 8, sizeof(sidx));
                             if (!started) {
@@ -346,7 +362,7 @@ int main(int argc, char **argv) {
                             if (head - tail >= RING_SLOTS) {
                                 ring_overruns++;
                             } else {
-                                memcpy(ring_buf + (head & (RING_SLOTS - 1)) * FRAME_LEN, fp, FRAME_LEN);
+                                memcpy(ring_buf + (head & (RING_SLOTS - 1)) * g_frame_len, fp, g_frame_len);
                                 atomic_store_explicit(&ring_head, head + 1, memory_order_release);
                             }
                             good_frames++;

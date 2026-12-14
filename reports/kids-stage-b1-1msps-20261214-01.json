@@ -1,0 +1,480 @@
+{
+  "stage": "B1",
+  "scope": "1 MS/s (dec_factor=3) ONLY; 100 kS/s excluded (NOT_ANTI_ALIASED_DO_NOT_USE_FOR_SCIENCE)",
+  "t510_bitstream": "/home/dingjl/apertureforge/build/cx-t510-b1-20261214-01/t510_b1.bit",
+  "t510_bitstream_sha256": "358ba24e1ff932281386ef84c7ac4360138405a28589d89807f8a24057633082",
+  "ku5p_bitstream": "/home/dingjl/apertureforge/build/cx-ku5p-r5-b1-20261213-01/af_board_r5_array_tod.bit",
+  "ku5p_bitstream_sha256": "024a7ef0d2ddcd2e0745ac223714b7bd048d61fd041da8b361f39b5bea442aab",
+  "initial_t510_telemetry": {
+    "ctrl": 2097152,
+    "rfclk": 38400167,
+    "version": 2941366529,
+    "b1_cfg": 769,
+    "b1_stat_pkt": 28415,
+    "b1_stat_drp": 0,
+    "cmac_stat": 23,
+    "cmac_tx_udp": 2785882,
+    "b1_stat_sat": 0,
+    "b1_stat_pps": 3
+  },
+  "overall_status": "PASS",
+  "cases": [
+    {
+      "name": "1msps_1tone_centered",
+      "n_tones": 1,
+      "dec_factor": 3,
+      "sample_rate_hz": 1000000.0,
+      "bins": [
+        911
+      ],
+      "steps": [
+        2097152
+      ],
+      "t510_telemetry": {
+        "ctrl": 720896,
+        "rfclk": 38400167,
+        "version": 2941366529,
+        "b1_cfg": 769,
+        "b1_stat_pkt": 30342,
+        "b1_stat_drp": 0,
+        "cmac_stat": 23,
+        "cmac_tx_udp": 2816224,
+        "b1_stat_sat": 0,
+        "b1_stat_pps": 3
+      },
+      "xdma_meta": {
+        "pkt_len": 1056,
+        "reader_rc": 0,
+        "stats": {
+          "t_start": 136133.149426,
+          "t_end": 136134.148851,
+          "good": 7814,
+          "reads": 612,
+          "bad_len": 0,
+          "split_reads": 0,
+          "overruns": 0,
+          "min_b": 16896,
+          "max_b": 16896,
+          "avg_b": 16896.0,
+          "max_gap_ms": 2.136,
+          "qdepth": 64,
+          "partial_submits": 0,
+          "bytes_written": 8251584,
+          "reached_end": 1,
+          "writer_failed": 0,
+          "timed_out": 0,
+          "submit_failed": 0
+        },
+        "stderr_tail": [
+          "READY qdepth=64",
+          "STATS t_start=136133.149426 t_end=136134.148851 good=7814 reads=612 bad_len=0 split_reads=0 overruns=0 min_b=16896 max_b=16896 avg_b=16896.0 max_gap_ms=2.136 qdepth=64 partial_submits=0 bytes_written=8251584 reached_end=1 writer_failed=0 timed_out=0 submit_failed=0"
+        ],
+        "safe_off_readback": "0x000b0000",
+        "safe_off_ok": true
+      },
+      "analysis": {
+        "status": "PASS",
+        "n_pkts": 7814,
+        "n_samples_per_tone": 1000192,
+        "bad_hdrs": 0,
+        "seq_gaps": 0,
+        "sidx_gaps": 0,
+        "max_abs_iq": 732,
+        "clip_samples": 0,
+        "tones": [
+          {
+            "tone_id": 0,
+            "expected_freq_hz": 0.0,
+            "measured_peak_freq_hz": 0.0,
+            "freq_err_hz": 0.0,
+            "snr_bin_db": 80.14,
+            "snr_dbc_hz": 93.73,
+            "mean_mag": 680.8,
+            "pass": true
+          }
+        ]
+      },
+      "pass": true
+    },
+    {
+      "name": "1msps_2tone_centered",
+      "n_tones": 2,
+      "dec_factor": 3,
+      "sample_rate_hz": 1000000.0,
+      "bins": [
+        911,
+        661
+      ],
+      "steps": [
+        2097152,
+        14680064
+      ],
+      "t510_telemetry": {
+        "ctrl": 786432,
+        "rfclk": 38400166,
+        "version": 2941366529,
+        "b1_cfg": 770,
+        "b1_stat_pkt": 28462,
+        "b1_stat_drp": 0,
+        "cmac_stat": 23,
+        "cmac_tx_udp": 2844686,
+        "b1_stat_sat": 0,
+        "b1_stat_pps": 3
+      },
+      "xdma_meta": {
+        "pkt_len": 2080,
+        "reader_rc": 0,
+        "stats": {
+          "t_start": 136147.050739,
+          "t_end": 136148.050129,
+          "good": 7814,
+          "reads": 521,
+          "bad_len": 0,
+          "split_reads": 0,
+          "overruns": 0,
+          "min_b": 32,
+          "max_b": 33792,
+          "avg_b": 33214.2,
+          "max_gap_ms": 2.067,
+          "qdepth": 64,
+          "partial_submits": 0,
+          "bytes_written": 16253120,
+          "reached_end": 1,
+          "writer_failed": 0,
+          "timed_out": 0,
+          "submit_failed": 0
+        },
+        "stderr_tail": [
+          "READY qdepth=64",
+          "STATS t_start=136147.050739 t_end=136148.050129 good=7814 reads=521 bad_len=0 split_reads=0 overruns=0 min_b=32 max_b=33792 avg_b=33214.2 max_gap_ms=2.067 qdepth=64 partial_submits=0 bytes_written=16253120 reached_end=1 writer_failed=0 timed_out=0 submit_failed=0"
+        ],
+        "safe_off_readback": "0x000c0000",
+        "safe_off_ok": true
+      },
+      "analysis": {
+        "status": "PASS",
+        "n_pkts": 7814,
+        "n_samples_per_tone": 1000192,
+        "bad_hdrs": 0,
+        "seq_gaps": 0,
+        "sidx_gaps": 0,
+        "max_abs_iq": 742,
+        "clip_samples": 0,
+        "tones": [
+          {
+            "tone_id": 0,
+            "expected_freq_hz": 0.0,
+            "measured_peak_freq_hz": 0.0,
+            "freq_err_hz": 0.0,
+            "snr_bin_db": 80.24,
+            "snr_dbc_hz": 93.83,
+            "mean_mag": 687.2,
+            "pass": true
+          },
+          {
+            "tone_id": 1,
+            "expected_freq_hz": 0.0,
+            "measured_peak_freq_hz": 0.0,
+            "freq_err_hz": 0.0,
+            "snr_bin_db": 80.37,
+            "snr_dbc_hz": 93.97,
+            "mean_mag": 687.7,
+            "pass": true
+          }
+        ]
+      },
+      "pass": true
+    },
+    {
+      "name": "1msps_3tone_centered",
+      "n_tones": 3,
+      "dec_factor": 3,
+      "sample_rate_hz": 1000000.0,
+      "bins": [
+        911,
+        661,
+        362
+      ],
+      "steps": [
+        2097152,
+        14680064,
+        2097152
+      ],
+      "t510_telemetry": {
+        "ctrl": 851968,
+        "rfclk": 38400171,
+        "version": 2941366529,
+        "b1_cfg": 771,
+        "b1_stat_pkt": 28550,
+        "b1_stat_drp": 0,
+        "cmac_stat": 23,
+        "cmac_tx_udp": 2873236,
+        "b1_stat_sat": 0,
+        "b1_stat_pps": 3
+      },
+      "xdma_meta": {
+        "pkt_len": 3104,
+        "reader_rc": 0,
+        "stats": {
+          "t_start": 136160.98602,
+          "t_end": 136161.985334,
+          "good": 7814,
+          "reads": 506,
+          "bad_len": 0,
+          "split_reads": 0,
+          "overruns": 0,
+          "min_b": 32,
+          "max_b": 66560,
+          "avg_b": 50034.4,
+          "max_gap_ms": 2.093,
+          "qdepth": 64,
+          "partial_submits": 0,
+          "bytes_written": 24254656,
+          "reached_end": 1,
+          "writer_failed": 0,
+          "timed_out": 0,
+          "submit_failed": 0
+        },
+        "stderr_tail": [
+          "READY qdepth=64",
+          "STATS t_start=136160.986020 t_end=136161.985334 good=7814 reads=506 bad_len=0 split_reads=0 overruns=0 min_b=32 max_b=66560 avg_b=50034.4 max_gap_ms=2.093 qdepth=64 partial_submits=0 bytes_written=24254656 reached_end=1 writer_failed=0 timed_out=0 submit_failed=0"
+        ],
+        "safe_off_readback": "0x000d0000",
+        "safe_off_ok": true
+      },
+      "analysis": {
+        "status": "PASS",
+        "n_pkts": 7814,
+        "n_samples_per_tone": 1000192,
+        "bad_hdrs": 0,
+        "seq_gaps": 0,
+        "sidx_gaps": 0,
+        "max_abs_iq": 751,
+        "clip_samples": 0,
+        "tones": [
+          {
+            "tone_id": 0,
+            "expected_freq_hz": 0.0,
+            "measured_peak_freq_hz": 0.0,
+            "freq_err_hz": 0.0,
+            "snr_bin_db": 80.1,
+            "snr_dbc_hz": 93.7,
+            "mean_mag": 687.1,
+            "pass": true
+          },
+          {
+            "tone_id": 1,
+            "expected_freq_hz": 0.0,
+            "measured_peak_freq_hz": 0.0,
+            "freq_err_hz": 0.0,
+            "snr_bin_db": 80.54,
+            "snr_dbc_hz": 94.14,
+            "mean_mag": 689.2,
+            "pass": true
+          },
+          {
+            "tone_id": 2,
+            "expected_freq_hz": 0.0,
+            "measured_peak_freq_hz": 0.0,
+            "freq_err_hz": 0.0,
+            "snr_bin_db": 74.69,
+            "snr_dbc_hz": 88.29,
+            "mean_mag": 359.0,
+            "pass": true
+          }
+        ]
+      },
+      "pass": true
+    },
+    {
+      "name": "1msps_4tone_centered",
+      "n_tones": 4,
+      "dec_factor": 3,
+      "sample_rate_hz": 1000000.0,
+      "bins": [
+        911,
+        661,
+        362,
+        112
+      ],
+      "steps": [
+        2097152,
+        14680064,
+        2097152,
+        14680064
+      ],
+      "t510_telemetry": {
+        "ctrl": 917504,
+        "rfclk": 38400171,
+        "version": 2941366529,
+        "b1_cfg": 772,
+        "b1_stat_pkt": 28468,
+        "b1_stat_drp": 0,
+        "cmac_stat": 23,
+        "cmac_tx_udp": 2901704,
+        "b1_stat_sat": 0,
+        "b1_stat_pps": 3
+      },
+      "xdma_meta": {
+        "pkt_len": 4128,
+        "reader_rc": 0,
+        "stats": {
+          "t_start": 136175.010967,
+          "t_end": 136176.010285,
+          "good": 7814,
+          "reads": 500,
+          "bad_len": 0,
+          "split_reads": 0,
+          "overruns": 0,
+          "min_b": 49664,
+          "max_b": 99328,
+          "avg_b": 66680.8,
+          "max_gap_ms": 2.089,
+          "qdepth": 64,
+          "partial_submits": 0,
+          "bytes_written": 32256192,
+          "reached_end": 1,
+          "writer_failed": 0,
+          "timed_out": 0,
+          "submit_failed": 0
+        },
+        "stderr_tail": [
+          "READY qdepth=64",
+          "STATS t_start=136175.010967 t_end=136176.010285 good=7814 reads=500 bad_len=0 split_reads=0 overruns=0 min_b=49664 max_b=99328 avg_b=66680.8 max_gap_ms=2.089 qdepth=64 partial_submits=0 bytes_written=32256192 reached_end=1 writer_failed=0 timed_out=0 submit_failed=0"
+        ],
+        "safe_off_readback": "0x000e0000",
+        "safe_off_ok": true
+      },
+      "analysis": {
+        "status": "PASS",
+        "n_pkts": 7814,
+        "n_samples_per_tone": 1000192,
+        "bad_hdrs": 0,
+        "seq_gaps": 0,
+        "sidx_gaps": 0,
+        "max_abs_iq": 738,
+        "clip_samples": 0,
+        "tones": [
+          {
+            "tone_id": 0,
+            "expected_freq_hz": 0.0,
+            "measured_peak_freq_hz": 0.0,
+            "freq_err_hz": 0.0,
+            "snr_bin_db": 80.19,
+            "snr_dbc_hz": 93.79,
+            "mean_mag": 680.1,
+            "pass": true
+          },
+          {
+            "tone_id": 1,
+            "expected_freq_hz": 0.0,
+            "measured_peak_freq_hz": 0.0,
+            "freq_err_hz": 0.0,
+            "snr_bin_db": 80.29,
+            "snr_dbc_hz": 93.88,
+            "mean_mag": 686.7,
+            "pass": true
+          },
+          {
+            "tone_id": 2,
+            "expected_freq_hz": 0.0,
+            "measured_peak_freq_hz": 0.0,
+            "freq_err_hz": 0.0,
+            "snr_bin_db": 74.07,
+            "snr_dbc_hz": 87.66,
+            "mean_mag": 349.8,
+            "pass": true
+          },
+          {
+            "tone_id": 3,
+            "expected_freq_hz": 0.0,
+            "measured_peak_freq_hz": 0.0,
+            "freq_err_hz": 0.0,
+            "snr_bin_db": 75.44,
+            "snr_dbc_hz": 89.04,
+            "mean_mag": 398.2,
+            "pass": true
+          }
+        ]
+      },
+      "pass": true
+    },
+    {
+      "name": "1msps_1tone_plus100khz_nco_offset",
+      "n_tones": 1,
+      "dec_factor": 3,
+      "sample_rate_hz": 1000000.0,
+      "bins": [
+        911
+      ],
+      "steps": [
+        2656393
+      ],
+      "t510_telemetry": {
+        "ctrl": 1310720,
+        "rfclk": 38400171,
+        "version": 2941366529,
+        "b1_cfg": 769,
+        "b1_stat_pkt": 28422,
+        "b1_stat_drp": 0,
+        "cmac_stat": 23,
+        "cmac_tx_udp": 2930126,
+        "b1_stat_sat": 0,
+        "b1_stat_pps": 3
+      },
+      "xdma_meta": {
+        "pkt_len": 1056,
+        "reader_rc": 0,
+        "stats": {
+          "t_start": 136189.013392,
+          "t_end": 136190.012779,
+          "good": 7814,
+          "reads": 505,
+          "bad_len": 0,
+          "split_reads": 0,
+          "overruns": 0,
+          "min_b": 16896,
+          "max_b": 66048,
+          "avg_b": 18420.6,
+          "max_gap_ms": 2.067,
+          "qdepth": 64,
+          "partial_submits": 0,
+          "bytes_written": 8251584,
+          "reached_end": 1,
+          "writer_failed": 0,
+          "timed_out": 0,
+          "submit_failed": 0
+        },
+        "stderr_tail": [
+          "READY qdepth=64",
+          "STATS t_start=136189.013392 t_end=136190.012779 good=7814 reads=505 bad_len=0 split_reads=0 overruns=0 min_b=16896 max_b=66048 avg_b=18420.6 max_gap_ms=2.067 qdepth=64 partial_submits=0 bytes_written=8251584 reached_end=1 writer_failed=0 timed_out=0 submit_failed=0"
+        ],
+        "safe_off_readback": "0x00140000",
+        "safe_off_ok": true
+      },
+      "analysis": {
+        "status": "PASS",
+        "n_pkts": 7814,
+        "n_samples_per_tone": 1000192,
+        "bad_hdrs": 0,
+        "seq_gaps": 0,
+        "sidx_gaps": 0,
+        "max_abs_iq": 744,
+        "clip_samples": 0,
+        "tones": [
+          {
+            "tone_id": 0,
+            "expected_freq_hz": 100000.0,
+            "measured_peak_freq_hz": 100006.1,
+            "freq_err_hz": 6.1,
+            "snr_bin_db": 79.61,
+            "snr_dbc_hz": 93.21,
+            "mean_mag": 681.7,
+            "pass": true
+          }
+        ]
+      },
+      "pass": true
+    }
+  ]
+}

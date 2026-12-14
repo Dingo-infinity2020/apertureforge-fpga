@@ -8,7 +8,25 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-14 10:38 · Gemini · T510 Stage B1 `cx-t510-b1-20261214-01` `ROUTED PASS` 出 `.bit/.xsa`，双板 B1 位流齐备）
+## 最新交接（北京时间 2026-12-14 11:10 · Gemini · Stage B1 `1 MS/s` `1→4` 频点全链路硬件实测 `PASS`）
+
+- **Stage B1 端到端硬件联调（`T510 cx-t510-b1-20261214-01 (AF51B101) -> 100GbE -> KU5P cx-ku5p-r5-b1-20261213-01 (ENABLE_FAST_IQ=1) -> PCIe Gen3 x8 XDMA -> Ubuntu 81`）— `5/5 PASS`**：
+  - 实测报告：`reports/kids-stage-b1-1msps-20261214-01.json`（脚本：`scripts/b1_fast_iq_xdma_verify.py`、读取器：`scripts/af_xdma_read.c` 新增 `-l <frame_len>` 支持可变包长，默认 `8032` 不变）。
+  - 严格遵守 `1 MS/s`（`dec_factor = 3`）单模式科学验收边界；`100 kS/s`（`dec_factor = 30`）维持 `NOT_ANTI_ALIASED_DO_NOT_USE_FOR_SCIENCE` 不测。
+  - **5 组连续 1.0 秒实测全部 `PASS`（每组 `7,814` 包 / `1,000,192` 样本/tone、`0` `bad_hdr`、`0` `seq_gap`、`0` `sidx_gap`、`0` `bad_len`、`0` `overruns`、`0` `clip_samples`、T510 `b1_stat_drp = 0`、`b1_stat_sat = 0`，且每组结束后 `safe_off` 读回 `CTRL[4:0] == 0`）**：
+    - `1msps_1tone_centered`（`1,056 B`/包）：`0.0 Hz`，`SNR_bin = 80.14 dB`（`93.73 dBc/Hz`）；
+    - `1msps_2tone_centered`（`2,080 B`/包）：`0.0 Hz`，`SNR_bin = 80.24 / 80.37 dB`（`93.83 / 93.97 dBc/Hz`）；
+    - `1msps_3tone_centered`（`3,104 B`/包）：`0.0 Hz`，`SNR_bin = 80.10 / 80.54 / 74.69 dB`（`93.70 / 94.14 / 88.29 dBc/Hz`）；
+    - `1msps_4tone_centered`（`4,128 B`/包）：`0.0 Hz`，`SNR_bin = 80.19 / 80.29 / 74.07 / 75.44 dB`（`93.79 / 93.88 / 87.66 / 89.04 dBc/Hz`）；
+    - `1msps_1tone_plus100khz_nco_offset`（`1,056 B`/包）：实测峰频 `+100,006.1 Hz`（65,536 点 FFT 频率步进 `15.26 Hz`，误差 `< 1` bin），`SNR_bin = 79.61 dB`（`93.21 dBc/Hz`），验证复基带 NCO 频偏与符号方向精确。
+- **联调定位到的两项关键工程问题（已记录留证）**：
+  1. **`xdma` 驱动冲突**：`modprobe xdma` 会加载内核自带平台驱动 `/lib/modules/6.14.0-29-generic/kernel/drivers/dma/xilinx/xdma.ko.zst`（`alias: platform:xdma`），不绑定 `10ee:9038`；必须使用 `/home/dingjl/apertureforge/build/xdma-driver-20261210/dma_ip_drivers/XDMA/linux-kernel/xdma/xdma.ko`（`2025.2.0`）配合 `insmod` 方可拉起 `/dev/xdma0_c2h_0`。
+  2. **T510 B1 目的 MAC/IP 硬编码**：`rtl/t510_board_b1_top.sv` 将 `cfg_static_dst_mac/ip` 硬编码为主机地址 `HOST_MAC/HOST_IP`（`10.100.1.1`），而非 `KU5P_MAC/KU5P_IP`（`02:AF:00:00:00:06 / 10.100.0.6`），导致 KU5P `af_core100g_shell` 默认过滤丢包（`uerr` 增长）。本次通过 KU5P VIO 置 `vio_filter_dis=1`（`0x061CC00` / `0x061CD00 -> 0x061CC00` 复位桥接）打通链路并实现 `uok` 零错包（`r5_bad=0`）；后续若重编 T510 B1 位流需补齐 `KU5P_MAC/KU5P_IP` 或 `dst_ku5p` 切换。
+- **边界声明**：Stage B1（`1 MS/s`、`1→4` 频点）为独立阶段进展，**不能替代 Stage A 满 8 路 `8T8R` 30 分钟验收**；`DETECTOR NOT VERIFIED`。
+- **现场与版本**：`2026-12-14 11:10 CST`，T510 处于安全待机（`CTRL[4:0]=0`，`RFCLK=384.002 MHz`，`CMAC=0x17`），KU5P `b1:00.0` 与 `xdma 2025.2.0` 正常在线；分支 `codex/linux-migration-20261209`，写者 `Gemini`。
+- **下一步**：按 `2026-12-14 10:13` Codex 交接推进 Stage A：按任务书 A1 核对 `8T8R` 八路发射映射、存储与同步，再设计同负载低功耗对照（不盲目扩流，等待明确授权后再动实板）。
+
+## 历史交接（北京时间 2026-12-14 10:38 · Gemini · T510 Stage B1 `cx-t510-b1-20261214-01` `ROUTED PASS` 出 `.bit/.xsa`，双板 B1 位流齐备）
 
 - **T510 Stage B1（`cx-t510-b1-20261214-01`，`AF51B101`）— `ROUTED PASS`**：
   - `2026-12-14 10:30:43 CST` 首轮 `impl_1` 通过全部门禁并生成 `.bit/.xsa`（`T510_B1_CANDIDATE_READY`）：
