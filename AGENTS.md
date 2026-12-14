@@ -2,7 +2,7 @@
 
 > **每次任务先读 [Gemini 开发与 Codex 审阅规范](GEMINI.md)**，再核对[两阶段任务书](docs/kids-continuous-milestones.zh-CN.md)与[最新交接](HANDOFF.zh-CN.md)。在 81 仓库运行 `node scripts/agent-brief.mjs` 可只读汇总。Mac 挂载目录可直接读文件。网页 Gemini 的[固定指令](tools/gemini/apertureforge/SKILL.md)只指向这些实时文件。
 
-> **2026-12-12 用户确认的执行顺序，优先于下方旧路线**。先读[两阶段任务书](docs/kids-continuous-milestones.zh-CN.md)。A 用一块 T510 和一块 KU5P 完成 8 路 × 1,000 点 × 10 kHz 连续 30 分钟，验证时间对齐、数据完整、功耗稳定和射频实测。先查 R4 低功耗构建，修验收误判和逐路启动配表，再做实板联调。A 通过后直接转 B，先一条线、几个频点的高速连续原始 I/Q，建议从 1 点到 4 点、目标每点 1 MS/s。完成后汇总成果。双板 16,000 点与大规模事件处理后移。当前任务书不新增硬件或提交权限。
+> **2026-12-14 用户确认的 A 要求与既定顺序，优先于下方旧路线**。先读[两阶段任务书](docs/kids-continuous-milestones.zh-CN.md)。A 用一块 T510 和一块 KU5P 完成 8T8R 同时运行，8 路 × 1,000 点 × 10 kHz 连续 30 分钟，验证时间对齐、数据完整、功耗稳定和射频实测。先查 R4 低功耗构建，修验收误判和逐路启动配表，再做实板联调。A 通过后直接转 B，先一条线、几个频点的高速连续原始 I/Q，建议从 1 点到 4 点、目标每点 1 MS/s。完成后汇总成果。双板 16,000 点与大规模事件处理后移。当前任务书不新增硬件或提交权限。
 
 **当前主线（2026-12-09）**：用户确认按 [ApertureForge 路线基线 v1.0](docs/core100g-kids-roadmap.zh-CN.md) 推进。优先完成低成本 KU5P 单口 100GbE 通用底座，再验证 KIDs 光子脉冲与声子事件引擎。射电一束／Stokes 用作回归，FFTT／EPIC 待办。下面关于旧 M2/M3、M4 执行位置的叙述保留为历史，当前实测状态见文件末尾和 [板级时钟记录](docs/board-clock-input.zh-CN.md)。
 
@@ -2231,3 +2231,6 @@ Codex，`codex/m2-m3-receiver` / 基线`ae69ad0`。用户要求“请规划M4，
 
 - **KU5P Stage B1（`cx-ku5p-r5-b1-20261213-01`，`ENABLE_FAST_IQ=1`）`ROUTED PASS`**：`WNS=+0.072 ns`、`WHS=+0.010 ns`、`18-402=0`、`0` 严重 DRC、`power=7.258 W`；`af_board_r5_array_tod.bit` SHA-256 `024a7ef0d2ddcd2e0745ac223714b7bd048d61fd041da8b361f39b5bea442aab`。
 - **T510 B1（`cx-t510-b1-20261213-01`）复盘与根治**：唯一违例为 `u_ddc_fast4/m1_sc_reg`（`RAMB36E2`）直连 `DSP48E2`（`WNS=-0.243 ns`, 2,373 端点）。在 `rtl/t510_ddc_fast4.sv` 插入 `Stage 1a`（`m1a_*`）与 `ST_MIX_D3`，`tb_t510_fast_iq_b1` 与 `tb_t510_b1_chain_e2e` 双 `xsim` bit-exact PASS；已冻结快照并后台启动 `/home/dingjl/apertureforge/build/cx-t510-b1-20261214-01`（`PID=1662165/1662263`），未动硬件。
+
+### 2026-12-14 10:13 CST · Codex · A 验收口径修正
+81 codex/linux-migration-20261209 / 4e81917。用户要求 A 必须 8T8R。仅核查原理图及已冻结 R4 -06，未启动实验，未改 RTL、供电或硬件。下一步按任务书 A1 补八路发射方案。未提交文件均为 Codex 文档修改，含 AGENTS.md、GEMINI.md、HANDOFF.zh-CN.md、docs/kids-continuous-milestones.zh-CN.md。
