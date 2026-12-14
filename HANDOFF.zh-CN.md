@@ -23,6 +23,10 @@
   1. **`xdma` 驱动冲突**：`modprobe xdma` 会加载内核自带平台驱动 `/lib/modules/6.14.0-29-generic/kernel/drivers/dma/xilinx/xdma.ko.zst`（`alias: platform:xdma`），不绑定 `10ee:9038`；必须使用 `/home/dingjl/apertureforge/build/xdma-driver-20261210/dma_ip_drivers/XDMA/linux-kernel/xdma/xdma.ko`（`2025.2.0`）配合 `insmod` 方可拉起 `/dev/xdma0_c2h_0`。
   2. **T510 B1 目的 MAC/IP 硬编码**：`rtl/t510_board_b1_top.sv` 将 `cfg_static_dst_mac/ip` 硬编码为主机地址 `HOST_MAC/HOST_IP`（`10.100.1.1`），而非 `KU5P_MAC/KU5P_IP`（`02:AF:00:00:00:06 / 10.100.0.6`），导致 KU5P `af_core100g_shell` 默认过滤丢包（`uerr` 增长）。本次通过 KU5P VIO 置 `vio_filter_dis=1`（`0x061CC00` / `0x061CD00 -> 0x061CC00` 复位桥接）打通链路并实现 `uok` 零错包（`r5_bad=0`）；后续若重编 T510 B1 位流需补齐 `KU5P_MAC/KU5P_IP` 或 `dst_ku5p` 切换。
 - **边界声明**：Stage B1（`1 MS/s`、`1→4` 频点）为独立阶段进展，**不能替代 Stage A 满 8 路 `8T8R` 30 分钟验收**；`DETECTOR NOT VERIFIED`。
+- **更换 100G 线缆后的补充实测留证（`2026-12-14 11:25 CST`）**：
+  - 换新线后 T510 `CMAC_STAT = 0x00000007`（`rx_aligned=1`、`tx_ok=1`、`rx_ok=1`、`modprsl=0`），KU5P VIO `aln=1 rxs=1 rsf=1 am=0xf lnk=1 rstn=1`。
+  - 跑 `scripts/b1_fast_iq_xdma_verify.py` 留证于 `reports/kids-stage-b1-1msps-newcable-20261214-01.json`：`2tone`/`3tone`/`4tone`/`+100 kHz` 4 组 `PASS`（`88.10–94.06 dBc/Hz`、`bfcs=0`、`uerr=0`、`r5_bad=0`），`1tone` 主机 XDMA 侧出现 `bad_hdr=1`。
+  - **物理层 RS-FEC 风险提示**：重插两端 QSFP28 后空闲态间隔 ~13 秒两次读取 KU5P VIO，`corr` 由 `579,370,089` 升至 `687,969,523`（`+108.6M`），`unc`（不可纠错码字）由 `129` 升至 `153`（`+24`）；短时 B1 可通，但后续跑 30 分钟 Stage A 前需重点复核 `unc`/`bfcs` 是否导致长时丢包（对比旧线 ~9 分钟仅 `unc=3`）。
 - **现场与版本**：`2026-12-14 11:10 CST`，T510 处于安全待机（`CTRL[4:0]=0`，`RFCLK=384.002 MHz`，`CMAC=0x17`），KU5P `b1:00.0` 与 `xdma 2025.2.0` 正常在线；分支 `codex/linux-migration-20261209`，写者 `Gemini`。
 - **下一步**：按 `2026-12-14 10:13` Codex 交接推进 Stage A：按任务书 A1 核对 `8T8R` 八路发射映射、存储与同步，再设计同负载低功耗对照（不盲目扩流，等待明确授权后再动实板）。
 
