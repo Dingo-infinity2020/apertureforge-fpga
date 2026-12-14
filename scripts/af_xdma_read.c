@@ -23,7 +23,189 @@ static size_t g_frame_len = DEFAULT_g_frame_len;
 #define MAX_GAP_LOG    16
 #define GAP_LOG_MS     3.0
 #define SUBMIT_RETRIES 8
+#define IDLE_TIMEOUT_S 5.0
+#define DRAIN_TIMEOUT_S 1.5
 
+static volatile sig_atomic_t g_stop_requested = 0;
+static volatile sig_atomic_t g_stop_signal = 0;
+
+static void on_stop_signal(int sig) {
+    g_stop_signal = sig;
+    g_stop_requested = 1;
+}
+
+static double mono_s(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
+}
+
+#ifdef AF_TEST_MOCK_AIO
+/* Deterministic in-process AIO simulator for offline fault-injection tests.
+ * Controlled via env AF_MOCK_MODE=normal|stall_after_n|hang_inflight|short_submit
+ * Reads raw frames from the opened FIFO/fd into submitted iocbs asynchronously. */
+typedef struct {
+    int used;
+    struct iocb *cb;
+    int done;
+    int64_t res;
+} mock_req_t;
+
+static struct {
+    aio_context_t ctx;
+    pthread_mutex_t mu;
+    pthread_cond_t cv;
+    pthread_t th;
+    int running;
+    int stop;
+    int fd;
+    const char *mode;
+    int stall_after;
+    int completed_cnt;
+    mock_req_t reqs[QDEPTH * 2];
+} g_mock = { .mu = PTHREAD_MUTEX_INITIALIZER, .cv = PTHREAD_COND_INITIALIZER };
+
+static void *mock_aio_worker(void *arg) {
+    (void)arg;
+    while (1) {
+        pthread_mutex_lock(&g_mock.mu);
+        while (!g_mock.stop) {
+            int found = -1;
+            for (int i = 0; i < QDEPTH * 2; i++) {
+                if (g_mock.reqs[i].used && !g_mock.reqs[i].done) {
+                    found = i;
+                    break;
+                }
+            }
+            if (found >= 0) {
+                if (strcmp(g_mock.mode, "hang_inflight") == 0 && g_mock.completed_cnt >= g_mock.stall_after) {
+                    /* Deliberately keep remaining requests inflight forever */
+                    pthread_cond_wait(&g_mock.cv, &g_mock.mu);
+                    continue;
+                }
+                struct iocb *cb = g_mock.reqs[found].cb;
+                int fd = (int)cb->aio_fildes;
+                void *buf = (void *)(uintptr_t)cb->aio_buf;
+                size_t nb = (size_t)cb->aio_nbytes;
+                pthread_mutex_unlock(&g_mock.mu);
+
+                ssize_t r = read(fd, buf, nb);
+
+                pthread_mutex_lock(&g_mock.mu);
+                if (r > 0) {
+                    g_mock.reqs[found].res = (int64_t)r;
+                    g_mock.reqs[found].done = 1;
+                    g_mock.completed_cnt++;
+                    pthread_cond_broadcast(&g_mock.cv);
+                } else {
+                    /* EOF or error: if stall_after_n, stay pending until stop */
+                    g_mock.reqs[found].res = (r == 0) ? 0 : -errno;
+                    g_mock.reqs[found].done = 1;
+                    pthread_cond_broadcast(&g_mock.cv);
+                    if (r == 0) {
+                        pthread_cond_wait(&g_mock.cv, &g_mock.mu);
+                    }
+                }
+                continue;
+            }
+            pthread_cond_wait(&g_mock.cv, &g_mock.mu);
+        }
+        pthread_mutex_unlock(&g_mock.mu);
+        break;
+    }
+    return NULL;
+}
+
+static int sys_io_setup(unsigned nr, aio_context_t *ctxp) {
+    (void)nr;
+    g_mock.mode = getenv("AF_MOCK_MODE");
+    if (!g_mock.mode) g_mock.mode = "normal";
+    const char *sa = getenv("AF_MOCK_STALL_AFTER");
+    g_mock.stall_after = sa ? atoi(sa) : 4;
+    memset(g_mock.reqs, 0, sizeof(g_mock.reqs));
+    g_mock.completed_cnt = 0;
+    g_mock.stop = 0;
+    g_mock.running = 1;
+    *ctxp = 0x1234;
+    pthread_create(&g_mock.th, NULL, mock_aio_worker, NULL);
+    return 0;
+}
+
+static int sys_io_submit(aio_context_t ctx, long nr, struct iocb **iocbpp) {
+    (void)ctx;
+    pthread_mutex_lock(&g_mock.mu);
+    int sub = 0;
+    for (long k = 0; k < nr; k++) {
+        for (int i = 0; i < QDEPTH * 2; i++) {
+            if (!g_mock.reqs[i].used) {
+                g_mock.reqs[i].used = 1;
+                g_mock.reqs[i].cb = iocbpp[k];
+                g_mock.reqs[i].done = 0;
+                g_mock.reqs[i].res = 0;
+                sub++;
+                break;
+            }
+        }
+    }
+    pthread_cond_broadcast(&g_mock.cv);
+    pthread_mutex_unlock(&g_mock.mu);
+    return sub;
+}
+
+static int sys_io_getevents(aio_context_t ctx, long min_nr, long max_nr,
+                            struct io_event *events, struct timespec *timeout) {
+    (void)ctx;
+    struct timespec abs_to;
+    clock_gettime(CLOCK_REALTIME, &abs_to);
+    if (timeout) {
+        abs_to.tv_sec += timeout->tv_sec;
+        abs_to.tv_nsec += timeout->tv_nsec;
+        if (abs_to.tv_nsec >= 1000000000L) {
+            abs_to.tv_sec += 1;
+            abs_to.tv_nsec -= 1000000000L;
+        }
+    } else {
+        abs_to.tv_sec += 1;
+    }
+
+    pthread_mutex_lock(&g_mock.mu);
+    int nev = 0;
+    while (!g_stop_requested) {
+        for (int i = 0; i < QDEPTH * 2 && nev < max_nr; i++) {
+            if (g_mock.reqs[i].used && g_mock.reqs[i].done) {
+                events[nev].data = g_mock.reqs[i].cb->aio_data;
+                events[nev].obj = (uint64_t)(uintptr_t)g_mock.reqs[i].cb;
+                events[nev].res = g_mock.reqs[i].res;
+                events[nev].res2 = 0;
+                g_mock.reqs[i].used = 0;
+                nev++;
+            }
+        }
+        if (nev >= min_nr) break;
+        int rc = pthread_cond_timedwait(&g_mock.cv, &g_mock.mu, &abs_to);
+        if (rc == ETIMEDOUT) break;
+    }
+    pthread_mutex_unlock(&g_mock.mu);
+    if (g_stop_requested && nev == 0) {
+        errno = EINTR;
+        return -1;
+    }
+    return nev;
+}
+
+static int sys_io_destroy(aio_context_t ctx) {
+    (void)ctx;
+    pthread_mutex_lock(&g_mock.mu);
+    g_mock.stop = 1;
+    pthread_cond_broadcast(&g_mock.cv);
+    pthread_mutex_unlock(&g_mock.mu);
+    if (g_mock.running) {
+        pthread_join(g_mock.th, NULL);
+        g_mock.running = 0;
+    }
+    return 0;
+}
+#else
 static inline int sys_io_setup(unsigned nr, aio_context_t *ctxp) {
     return (int)syscall(__NR_io_setup, nr, ctxp);
 }
@@ -37,6 +219,7 @@ static inline int sys_io_getevents(aio_context_t ctx, long min_nr, long max_nr,
                                    struct io_event *events, struct timespec *timeout) {
     return (int)syscall(__NR_io_getevents, ctx, min_nr, max_nr, events, timeout);
 }
+#endif
 
 typedef struct {
     double   t_mono;
@@ -55,18 +238,15 @@ static atomic_int writer_failed = 0;
 static uint64_t ring_overruns = 0;
 static uint64_t bytes_written = 0;
 
-static double mono_s(void) {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
-}
-
 static int write_all(int fd, const void *buf, size_t n) {
     const uint8_t *p = (const uint8_t *)buf;
     while (n > 0) {
         ssize_t w = write(fd, p, n);
         if (w < 0) {
-            if (errno == EINTR) continue;
+            if (errno == EINTR) {
+                if (g_stop_requested) return -1;
+                continue;
+            }
             return -1;
         }
         if (w == 0) return -1;
@@ -83,7 +263,7 @@ static void *writer_thread(void *arg) {
         uint64_t tail = atomic_load_explicit(&ring_tail, memory_order_relaxed);
         uint64_t head = atomic_load_explicit(&ring_head, memory_order_acquire);
         if (tail == head) {
-            if (atomic_load_explicit(&rx_done, memory_order_acquire)) break;
+            if (atomic_load_explicit(&rx_done, memory_order_acquire) || g_stop_requested) break;
             struct timespec ts = {0, 100000};
             nanosleep(&ts, NULL);
             continue;
@@ -102,13 +282,11 @@ static void *writer_thread(void *arg) {
     return NULL;
 }
 
-/* Submit all `count` iocbs, handling partial submits per io_submit(2).
- * Returns total submitted count (== count on full success, < count on unrecovered error). */
 static int submit_all(aio_context_t ctx, struct iocb **ptrs, int count,
                       int *slot_inflight, uint64_t *partial_cnt) {
     int total = 0;
     int retries = 0;
-    while (total < count) {
+    while (total < count && !g_stop_requested) {
         int r = sys_io_submit(ctx, count - total, ptrs + total);
         if (r > 0) {
             for (int k = 0; k < r; k++) {
@@ -135,6 +313,13 @@ static int submit_all(aio_context_t ctx, struct iocb **ptrs, int count,
 
 int main(int argc, char **argv) {
     signal(SIGPIPE, SIG_IGN);
+    struct sigaction sa;
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_handler = on_stop_signal;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGTERM, &sa, NULL);
+    sigaction(SIGINT, &sa, NULL);
+
     int argi = 1;
     while (argi < argc && argv[argi][0] == '-') {
         if ((strcmp(argv[argi], "-l") == 0 || strcmp(argv[argi], "--frame-len") == 0) && argi + 1 < argc) {
@@ -164,28 +349,27 @@ int main(int argc, char **argv) {
         return 2;
     }
 
-    /* Safety: verify target is a character device BEFORE open(O_RDONLY | O_TRUNC)
-     * so O_TRUNC (required by xdma.ko ST-C2H eop_flush=1) can NEVER truncate a regular file. */
     struct stat st;
     if (stat(dev, &st) < 0) {
         perror("stat");
         return 2;
     }
+#ifdef AF_TEST_MOCK_AIO
+    if (!S_ISCHR(st.st_mode) && !S_ISFIFO(st.st_mode)) {
+        fprintf(stderr, "ERROR: %s must be char dev or FIFO in mock mode\n", dev);
+        return 2;
+    }
+    int fd = open(dev, O_RDONLY | (S_ISCHR(st.st_mode) ? O_TRUNC : 0));
+#else
     if (!S_ISCHR(st.st_mode)) {
         fprintf(stderr, "ERROR: %s is not a character device (refusing open with O_TRUNC)\n", dev);
         return 2;
     }
-
     int fd = open(dev, O_RDONLY | O_TRUNC);
+#endif
     if (fd < 0) {
         perror("open");
         return 1;
-    }
-    struct stat fst;
-    if (fstat(fd, &fst) < 0 || !S_ISCHR(fst.st_mode)) {
-        fprintf(stderr, "ERROR: %s changed type on open\n", dev);
-        close(fd);
-        return 2;
     }
 
     ring_buf = (uint8_t *)malloc((size_t)RING_SLOTS * g_frame_len);
@@ -218,9 +402,10 @@ int main(int argc, char **argv) {
     pthread_create(&wth, NULL, writer_thread, NULL);
 
     uint64_t partial_submits = 0;
-    int submit_failed = 0, timed_out = 0, getevents_err = 0;
+    int submit_failed = 0, timed_out = 0, getevents_err = 0, signaled = 0;
     int active_qdepth = 0;
     int inflight = 0;
+    const char *stop_reason = "running";
 
     for (int i = 0; i < QDEPTH; i++) {
         memset(&cbs[i], 0, sizeof(cbs[i]));
@@ -238,8 +423,8 @@ int main(int argc, char **argv) {
     if (sub < QDEPTH) {
         fprintf(stderr, "ERROR: initial io_submit short (%d/%d, errno=%d)\n", sub, QDEPTH, errno);
         submit_failed = 1;
+        stop_reason = "submit_failed";
     } else {
-        /* Signal caller that C2H AIO queue is pre-armed and ready before TX starts */
         fprintf(stderr, "READY qdepth=%d\n", active_qdepth);
         fflush(stderr);
     }
@@ -249,6 +434,8 @@ int main(int argc, char **argv) {
 
     double t_flush_end = 0.0;
     double t_start = 0.0, t_end = 0.0, t_hard_deadline = 0.0, prev_read_t = 0.0;
+    double t_last_event = mono_s();
+    double t_stop_trigger = 0.0, t_drain_deadline = 0.0;
     double max_read_gap_ms = 0.0;
     int started = 0, seen_prev = 0, done = submit_failed;
     uint64_t prev_sidx = 0, start_sidx = 0, end_sidx = 0, cur_sidx = 0;
@@ -260,21 +447,66 @@ int main(int argc, char **argv) {
     gap_rec_t gap_log[MAX_GAP_LOG];
     int gap_log_n = 0;
 
+    if (done) {
+        t_stop_trigger = mono_s();
+        t_drain_deadline = t_stop_trigger + DRAIN_TIMEOUT_S;
+    }
+
     while (inflight > 0) {
-        struct timespec ts = {5, 0};
+        if (g_stop_requested && !done) {
+            signaled = 1;
+            done = 1;
+            stop_reason = "signal";
+            t_stop_trigger = mono_s();
+            t_drain_deadline = t_stop_trigger + DRAIN_TIMEOUT_S;
+        }
+        if (done && mono_s() >= t_drain_deadline) {
+            break;
+        }
+
+        struct timespec ts = {0, 200000000}; /* 200 ms bounded wait for responsive stop */
         int nev = sys_io_getevents(ctx, 1, QDEPTH, events, &ts);
+        double now = mono_s();
+
         if (nev < 0) {
-            if (errno == EINTR) continue;
+            if (errno == EINTR) {
+                if (g_stop_requested && !done) {
+                    signaled = 1;
+                    done = 1;
+                    stop_reason = "signal";
+                    t_stop_trigger = now;
+                    t_drain_deadline = now + DRAIN_TIMEOUT_S;
+                }
+                continue;
+            }
             perror("io_getevents");
             getevents_err = 1;
+            stop_reason = "getevents_err";
+            if (!done) {
+                done = 1;
+                t_stop_trigger = now;
+                t_drain_deadline = now + DRAIN_TIMEOUT_S;
+            }
             break;
         }
         if (nev == 0) {
-            fprintf(stderr, "ERROR: io_getevents timeout with inflight=%d\n", inflight);
-            timed_out = 1;
-            break;
+            if (done) {
+                /* In drain phase: keep waiting up to t_drain_deadline */
+                continue;
+            }
+            if ((now - t_last_event) >= IDLE_TIMEOUT_S) {
+                fprintf(stderr, "ERROR: io_getevents idle timeout (%.2fs) with inflight=%d\n",
+                        now - t_last_event, inflight);
+                timed_out = 1;
+                done = 1;
+                stop_reason = "upstream_timeout";
+                t_stop_trigger = now;
+                t_drain_deadline = now + DRAIN_TIMEOUT_S;
+            }
+            continue;
         }
-        double now = mono_s();
+
+        t_last_event = now;
         if (t_flush_end == 0.0) t_flush_end = now + 0.25;
 
         for (int e = 0; e < nev; e++) {
@@ -287,11 +519,13 @@ int main(int argc, char **argv) {
             }
         }
 
-        if (atomic_load_explicit(&writer_failed, memory_order_acquire)) {
+        if (atomic_load_explicit(&writer_failed, memory_order_acquire) && !done) {
             done = 1;
+            stop_reason = "writer_failed";
+            t_stop_trigger = now;
+            t_drain_deadline = now + DRAIN_TIMEOUT_S;
         }
 
-        /* Process completed slots strictly in FIFO submission order (never block on unsubmitted slot) */
         struct iocb *resub[QDEPTH];
         int n_resub = 0;
 
@@ -300,7 +534,6 @@ int main(int argc, char **argv) {
             int64_t n = slot_res[s];
             slot_done[s] = 0;
             next_slot = (next_slot + 1) % QDEPTH;
-            /* Skip any trailing unsubmitted slots if initial submit was short */
             int guard = 0;
             while (!slot_done[next_slot] && !slot_inflight[next_slot] && guard < QDEPTH) {
                 next_slot = (next_slot + 1) % QDEPTH;
@@ -309,7 +542,15 @@ int main(int argc, char **argv) {
 
             if (!done) {
                 if (n <= 0) {
-                    bad_len++;
+                    if (n == 0) {
+                        /* Upstream EOF */
+                        done = 1;
+                        stop_reason = "upstream_eof";
+                        t_stop_trigger = now;
+                        t_drain_deadline = now + DRAIN_TIMEOUT_S;
+                    } else {
+                        bad_len++;
+                    }
                 } else {
                     n_reads++;
                     total_read_b += (uint64_t)n;
@@ -369,6 +610,9 @@ int main(int argc, char **argv) {
                             if ((cur_sidx >= end_sidx && cur_sidx_cnt == n_ch) || now >= t_hard_deadline) {
                                 t_end = now;
                                 done = 1;
+                                stop_reason = (cur_sidx >= end_sidx && cur_sidx_cnt == n_ch) ? "target_reached" : "hard_deadline";
+                                t_stop_trigger = now;
+                                t_drain_deadline = now + DRAIN_TIMEOUT_S;
                                 break;
                             }
                         }
@@ -395,34 +639,29 @@ int main(int argc, char **argv) {
                 fprintf(stderr, "ERROR: io_submit short (%d/%d, errno=%d)\n", r, n_resub, errno);
                 submit_failed = 1;
                 done = 1;
+                stop_reason = "submit_failed";
+                t_stop_trigger = mono_s();
+                t_drain_deadline = t_stop_trigger + DRAIN_TIMEOUT_S;
             }
         }
     }
 
     if (t_end == 0.0) t_end = mono_s();
+    double drain_ms = (t_stop_trigger > 0.0) ? ((mono_s() - t_stop_trigger) * 1000.0) : 0.0;
     atomic_store_explicit(&rx_done, 1, memory_order_release);
     pthread_join(wth, NULL);
 
-    /* Drain all in-flight AIO requests while upstream is still streaming so
-       sys_io_destroy() sees reqs_active==0 and never hits xdma kiocb_cancel hang. */
-    double t_drain_deadline = mono_s() + 2.0;
-    while (inflight > 0 && mono_s() < t_drain_deadline) {
-        struct timespec dts = { .tv_sec = 0, .tv_nsec = 50000000 }; /* 50 ms */
-        int dnes = sys_io_getevents(ctx, 1, QDEPTH, events, &dts);
-        if (dnes <= 0) {
-            if (dnes < 0 && errno == EINTR) continue;
-            break;
-        }
-        inflight -= dnes;
-    }
-
+    /* Buffer ownership & D-state protection:
+     * Only destroy AIO context and free DMA buffers when inflight == 0. */
+    int io_destroyed = 0;
     if (inflight == 0) {
         sys_io_destroy(ctx);
+        io_destroyed = 1;
+        for (int i = 0; i < QDEPTH; i++) free(slot_buf[i]);
     } else {
-        fprintf(stderr, "WARN: skipping sys_io_destroy with inflight=%d to avoid xdma cancel hang\n", inflight);
+        fprintf(stderr, "WARN: exit with inflight=%d; skipping sys_io_destroy & free(slot_buf) to prevent xdma hang/UAF\n", inflight);
     }
     close(fd);
-    for (int i = 0; i < QDEPTH; i++) free(slot_buf[i]);
     free(ring_buf);
 
     for (int i = 0; i < gap_log_n; i++) {
@@ -435,15 +674,16 @@ int main(int argc, char **argv) {
     int wfail = atomic_load_explicit(&writer_failed, memory_order_acquire);
     double avg_b = n_reads ? ((double)total_read_b / (double)n_reads) : 0.0;
     fprintf(stderr,
-            "STATS t_start=%.6f t_end=%.6f good=%llu reads=%llu bad_len=%llu overruns=%llu min_b=%llu max_b=%llu avg_b=%.1f max_gap_ms=%.3f qdepth=%d partial_submits=%llu bytes_written=%llu reached_end=%d writer_failed=%d timed_out=%d submit_failed=%d\n",
+            "STATS t_start=%.6f t_end=%.6f good=%llu reads=%llu bad_len=%llu overruns=%llu min_b=%llu max_b=%llu avg_b=%.1f max_gap_ms=%.3f qdepth=%d partial_submits=%llu bytes_written=%llu reached_end=%d writer_failed=%d timed_out=%d submit_failed=%d signaled=%d sig=%d inflight_at_exit=%d io_destroyed=%d drain_ms=%.2f stop_reason=%s\n",
             t_start, t_end, (unsigned long long)good_frames, (unsigned long long)n_reads,
             (unsigned long long)bad_len, (unsigned long long)ring_overruns,
             (unsigned long long)(min_read_b == UINT64_MAX ? 0 : min_read_b),
             (unsigned long long)max_read_b, avg_b, max_read_gap_ms,
             active_qdepth, (unsigned long long)partial_submits, (unsigned long long)bytes_written,
-            reached_end, wfail, timed_out, submit_failed);
+            reached_end, wfail, timed_out, submit_failed, signaled, (int)g_stop_signal,
+            inflight, io_destroyed, drain_ms, stop_reason);
 
-    if (timed_out || getevents_err || submit_failed || wfail || !reached_end || good_frames == 0) {
+    if (timed_out || getevents_err || submit_failed || wfail || signaled || inflight > 0 || !reached_end || good_frames == 0) {
         return 1;
     }
     return 0;

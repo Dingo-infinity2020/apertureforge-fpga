@@ -431,8 +431,12 @@ def main() -> int:
     write_dac_bram(0x80090000, synth_comb(ks0, seed=42))
     write_dac_bram(0x800A0000, synth_comb(ks1, seed=99))
 
-    # A1 Staggered Bring-Up: enable ch0..ch(n_ch-1) one by one, verify RFCLK/lock, then program each channel LUT
+    # A1 Staggered Bring-Up: global reset while ch_mask=0 (all BUFGCEs off), then enable ch0..ch(n_ch-1) one by one
     n_ch = args.n_ch
+    run_xsdb("mwr 0x80080000 0x00010010")  # epoch=1, ch_mask=0x00, dsp_rst=1, tx_en=0
+    time.sleep(0.05)
+    run_xsdb("mwr 0x80080000 0x00010000")  # epoch=1, ch_mask=0x00, dsp_rst=0, tx_en=0
+    time.sleep(0.05)
     mask = 0
     for ch in range(n_ch):
         mask |= 1 << ch
@@ -468,11 +472,11 @@ def main() -> int:
             nf_mag[ch].append(np.abs(iq[:, 0].astype(np.float64) + 1j * iq[:, 1].astype(np.float64)))
     nf_med = {c: float(np.median(np.mean(nf_mag[c], axis=0))) if nf_mag[c] else 0.0 for c in range(n_ch)}
 
-    # Synchronous-start live stream: hold dsp_rst=1, tx_en=0, dac_en=1 so all active channels start at sample_idx=0 in lockstep
-    ctrl_rst = (2 << 16) | (mask << 8) | 0x11
-    run_xsdb(f"mwr 0x80080000 0x{ctrl_rst:08X}")
+    # Synchronous-start live stream WITHOUT asserting dsp_rst=1 (keeps staggered BUFGCE ch_ce_q=1)
+    ctrl_pause = (2 << 16) | (mask << 8) | 0x01  # dsp_rst=0, tx_en=0, dac_en=1
+    run_xsdb(f"mwr 0x80080000 0x{ctrl_pause:08X}")
     time.sleep(0.1)
-    ctrl_live = (2 << 16) | (mask << 8) | 0x09
+    ctrl_live = (2 << 16) | (mask << 8) | 0x09   # dsp_rst=0, tx_en=1, dac_en=1
     run_xsdb(f"mwr 0x80080000 0x{ctrl_live:08X}")
     time.sleep(0.25)  # let xsdb exit completely before capture so CPU is idle
     nic0 = read_nic_counters()

@@ -92,6 +92,7 @@ def analyze_chunks(
     t_end_monotonic: Optional[float] = None,
     hw_counters: Optional[Dict[str, Any]] = None,
     require_hw_counters: bool = False,
+    max_read_bytes: int = 65536,
 ) -> Dict[str, Any]:
     """Verify an arbitrary-chunk byte stream against an explicit ArrayTodExpectation."""
     exp = expectation or ArrayTodExpectation.single_board_a()
@@ -250,6 +251,7 @@ def stream_fd_ring_and_verify(
     slice_sec: float = 0.0,
     hw_counters: Optional[Dict[str, Any]] = None,
     require_hw_counters: bool = False,
+    max_read_bytes: int = 65536,
 ) -> Dict[str, Any]:
     """Producer/consumer bounded-ring-buffer streaming verifier for XDMA fd or pipe fd."""
     if target_frames is None and duration_s is None:
@@ -318,9 +320,11 @@ def stream_fd_ring_and_verify(
 
                 # Always issue 4 KB page-aligned os.read() <= 64 KB (safe for xdma.ko ST-C2H)
                 raw_need = chunk_bytes if target_bytes is None else min(chunk_bytes, target_bytes - got)
-                read_sz = min(65536, max(4096, ((raw_need + 4095) // 4096) * 4096))
+                read_sz = min(max_read_bytes, max(4096, ((raw_need + 4095) // 4096) * 4096))
                 if target_bytes is not None and raw_need < 4096:
                     read_sz = raw_need  # only for tiny synthetic pipe tail in offline self-test
+                if stats["n_reads"] == 0 and fd == sys.stdin.fileno():
+                    print("STDIN_READY", file=sys.stderr, flush=True)
                 data_chunk = os.read(fd, read_sz)
                 t_now = time.monotonic()
                 n = len(data_chunk)
@@ -417,6 +421,7 @@ def stream_xdma_and_verify(
     slice_sec: float = 0.0,
     hw_counters: Optional[Dict[str, Any]] = None,
     require_hw_counters: bool = False,
+    max_read_bytes: int = 65536,
 ) -> Dict[str, Any]:
     """Stream directly from XDMA C2H device via bounded ring buffer into ArrayTodStreamVerifier."""
     fd = os.open(dev_path, os.O_RDONLY)
@@ -499,13 +504,6 @@ def run_self_test() -> int:
     assert res["complete_timestamps"] == n_steps and res["incomplete_timestamps"] == 0
     assert res["tone_metrics"]["0"]["tod_snr_dbc_hz"] > 100.0
     print("A0_HOST_PCIE_RX_SELF_TEST PASS (single-board 8-ch, wrap + irregular chunking, real monotonic clock)")
-    if args.mode == "single-a":
-        res["active_channels_requested"] = args.n_ch
-        res["subset_mode"] = args.n_ch < 8
-        if args.n_ch < 8:
-            res["full_8ch_status"] = "BLOCKED_BY_36W_PSU_CH5_OCP"
-            res["subset_note"] = f"Stage A2 PCIe XDMA subset verification ({args.n_ch}/8 RF ch); NOT equivalent to full 8-ch Stage A pass."
-    print(json.dumps(res, indent=2))
     return 0
 
 
@@ -579,6 +577,60 @@ def run_self_test_ring() -> int:
     return 0
 
 
+
+def evaluate_run_summary_strict(
+    *,
+    n_ch: int,
+    duration_s: float,
+    stats: Dict[str, Any],
+    rx_frames: int,
+    verifier_res: Optional[Dict[str, Any]] = None,
+    hw_counters: Optional[Dict[str, Any]] = None,
+    fs_tod_hz: float = 10000.0,
+) -> Tuple[str, List[str]]:
+    """Strict Stage A / P3-P4 capture gate.
+    Never defaults missing counters/seq_gaps to 0 and never passes short frame counts.
+    """
+    reasons: List[str] = []
+    if int(stats.get("reached_end", -1)) != 1:
+        reasons.append(f"reached_end={stats.get('reached_end')}")
+    if int(stats.get("timed_out", 1)) != 0:
+        reasons.append(f"timed_out={stats.get('timed_out')}")
+    if int(stats.get("writer_failed", 1)) != 0:
+        reasons.append(f"writer_failed={stats.get('writer_failed')}")
+    if int(stats.get("submit_failed", 1)) != 0:
+        reasons.append(f"submit_failed={stats.get('submit_failed')}")
+    if int(stats.get("bad_len", -1)) != 0:
+        reasons.append(f"bad_len={stats.get('bad_len')}")
+    if int(stats.get("overruns", -1)) != 0:
+        reasons.append(f"overruns={stats.get('overruns')}")
+
+    expected_frames = int(round(n_ch * fs_tod_hz * duration_s))
+    if rx_frames != expected_frames:
+        reasons.append(f"frame_count_mismatch(got={rx_frames},expected={expected_frames},delta={rx_frames - expected_frames})")
+
+    if verifier_res is None:
+        if "seq_gaps" not in stats:
+            reasons.append("missing_seq_gaps_and_per_beat_verifier")
+    else:
+        if verifier_res.get("status") != "PASS":
+            reasons.append(f"verifier_status={verifier_res.get('status')}:{verifier_res.get('failure_reasons')}")
+
+    if hw_counters is None:
+        reasons.append("hw_counters_unreadable_or_missing")
+    else:
+        for req_k in ("ku5p_unc_delta", "ku5p_bfcs_delta", "ku5p_br_drop_delta", "t510_fifo_drops_delta", "t510_lock_loss_delta"):
+            if req_k not in hw_counters or hw_counters[req_k] is None:
+                reasons.append(f"missing_hw_counter:{req_k}")
+            elif int(hw_counters[req_k]) != 0:
+                reasons.append(f"nonzero_hw_counter:{req_k}={hw_counters[req_k]}")
+
+    if reasons:
+        if all(r.startswith(("missing_hw_counter", "hw_counters_unreadable")) for r in reasons):
+            return "UNVERIFIED", reasons
+        return "FAIL", reasons
+    return "PASS", []
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Stage A / R5 KU5P PCIe XDMA C2H Array TOD Receiver")
     ap.add_argument("--self-test", action="store_true", help="Run offline Stage A 8-ch synthetic verifier")
@@ -587,6 +639,7 @@ def main() -> int:
     ap.add_argument("--n-ch", type=int, default=8, choices=range(1, 9), help="Active RF channels ch0..ch(N-1) for single-a mode (default 8; <8 explicitly flagged as subset)")
     ap.add_argument("--expected-cfg-epoch", type=int, default=None, help="Expected cfg_epoch in ICD v1.2 headers")
     ap.add_argument("--dev", default="/dev/xdma0_c2h_0", help="XDMA C2H character device")
+    ap.add_argument("--stdin", action="store_true", help="Read raw ICD v1.2 stream from stdin (e.g. piped from af_xdma_read)")
     ap.add_argument("--frames", type=int, default=0, help="Number of 8,032 B frames to capture (0 = use --duration-s)")
     ap.add_argument("--duration-s", type=float, default=0.0, help="Capture duration in seconds (0 = use --frames)")
     ap.add_argument("--chunk-frames", type=int, default=16, help="Frames per read() syscall (~128 KB default, safely below 256 KB XDMA ST-C2H ring)")
@@ -596,6 +649,8 @@ def main() -> int:
     ap.add_argument("--track-rf-ch", type=int, default=0, help="RF channel to compute tone SNR on")
     ap.add_argument("--min-duration-s", type=float, default=0.0, help="Minimum required monotonic duration (s)")
     ap.add_argument("--content-mode", choices=["none", "nonzero_nonfrozen"], default="nonzero_nonfrozen")
+    ap.add_argument("--require-hw-counters", action="store_true", help="Fail/UNVERIFIED if hw_counters JSON is absent or unreadable")
+    ap.add_argument("--hw-counters-json", default="", help="Optional JSON file containing hardware counter deltas")
     ap.add_argument("--out", default="", help="Optional JSON report path")
     args = ap.parse_args()
 
@@ -604,8 +659,16 @@ def main() -> int:
     if args.self_test_ring:
         return run_self_test_ring()
 
-    target_frames = args.frames if args.frames > 0 else (None if args.duration_s > 0 else 80000)
     duration_s = args.duration_s if args.duration_s > 0 else None
+    if args.frames > 0:
+        target_frames = args.frames
+        expected_total_frames = args.frames
+    elif duration_s is not None:
+        target_frames = None
+        expected_total_frames = int(round(duration_s * 10000.0 * (args.n_ch if args.mode == "single-a" else 16)))
+    else:
+        target_frames = 80000
+        expected_total_frames = 80000
 
     if args.mode == "single-a":
         exp = ArrayTodExpectation(
@@ -613,29 +676,49 @@ def main() -> int:
             expected_rf_channels=tuple(range(args.n_ch)),
             sample_idx_step=1,
             expected_cfg_epoch=args.expected_cfg_epoch,
-            expected_total_frames=target_frames,
+            expected_total_frames=expected_total_frames,
             min_duration_s=args.min_duration_s,
             content_mode=args.content_mode,
             track_rf_ch=args.track_rf_ch,
         )
     else:
         exp = ArrayTodExpectation.dual_board_offline(
-            expected_total_frames=target_frames,
+            expected_total_frames=expected_total_frames,
             min_duration_s=args.min_duration_s,
             content_mode=args.content_mode,
             track_rf_ch=args.track_rf_ch,
         )
 
-    res = stream_xdma_and_verify(
-        args.dev,
-        target_frames,
-        args.chunk_frames,
-        exp,
-        duration_s=duration_s,
-        ring_slots=args.ring_slots,
-        slice_dir=args.slice_dir or None,
-        slice_sec=args.slice_sec,
-    )
+    hw_counters = None
+    if args.hw_counters_json:
+        hw_counters = json.loads(Path(args.hw_counters_json).read_text(encoding="utf-8"))
+    if args.stdin:
+        res = stream_fd_ring_and_verify(
+            sys.stdin.fileno(),
+            exp,
+            target_frames=target_frames,
+            duration_s=duration_s,
+            chunk_frames=args.chunk_frames,
+            ring_slots=args.ring_slots,
+            slice_dir=args.slice_dir or None,
+            slice_sec=args.slice_sec,
+            hw_counters=hw_counters,
+            require_hw_counters=args.require_hw_counters,
+            max_read_bytes=max(65536, args.chunk_frames * FRAME_BYTES),
+        )
+    else:
+        res = stream_xdma_and_verify(
+            args.dev,
+            target_frames,
+            args.chunk_frames,
+            exp,
+            duration_s=duration_s,
+            ring_slots=args.ring_slots,
+            slice_dir=args.slice_dir or None,
+            slice_sec=args.slice_sec,
+            hw_counters=hw_counters,
+            require_hw_counters=args.require_hw_counters,
+        )
     print(json.dumps(res, indent=2))
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)

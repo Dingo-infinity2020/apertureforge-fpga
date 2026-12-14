@@ -129,7 +129,8 @@ def capture_xdma_in_memory(
             t_err.join(timeout=2)
             raise RuntimeError(f"af_xdma_read did not emit READY within 5s (stderr={stderr_lines})")
 
-        set_ctrl_seq([(ctrl_rst, 30), (ctrl_tx, 0)])
+        # Keep dsp_rst=0 so staggered BUFGCE ch_ce_q stays 1; transition tx_en 0->1 for unified start
+        set_ctrl_seq([(ctrl_idle, 20), (ctrl_tx, 0)])
 
         while True:
             chunk = proc.stdout.read(2 * 1024 * 1024)
