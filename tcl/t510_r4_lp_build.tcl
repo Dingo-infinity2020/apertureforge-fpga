@@ -26,6 +26,7 @@ set_property -dict [list \
     CONFIG.INCLUDE_RS_FEC 1 \
     CONFIG.TX_FLOW_CONTROL 0 \
     CONFIG.RX_FLOW_CONTROL 0 \
+    CONFIG.ADD_GT_CNRL_STS_PORTS 1 \
 ] [get_ips t510_cmac_rsfec]
 generate_target all [get_ips t510_cmac_rsfec]
 create_ip_run [get_ips t510_cmac_rsfec]
@@ -253,7 +254,7 @@ foreach type {max min} {
 
 set_property BITSTREAM.GENERAL.COMPRESS TRUE [current_design]
 set_property BITSTREAM.CONFIG.UNUSEDPIN Pullnone [current_design]
-set_property BITSTREAM.CONFIG.USR_ACCESS 0xAF510004 [current_design]
+set_property BITSTREAM.CONFIG.USR_ACCESS 0xAF510005 [current_design]
 write_bitstream -force [file join $build t510_r4.bit]
 write_hw_platform -fixed -force -file [file join $build t510_r4.xsa]
 puts T510_R4_CANDIDATE_READY
