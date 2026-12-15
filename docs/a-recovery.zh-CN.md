@@ -2,7 +2,7 @@
 
 2026-12-14 · 适用 81 的 ApertureForge。按[任务书 A0–A3](kids-continuous-milestones.zh-CN.md)和[电源规程 P0–P4](t510-power-trial-20261214.zh-CN.md)执行。用户授权范围不变。遇到旧交接中的“全通”“直接从五路继续”，先查下表和原始记录。
 
-> **P4 暂停**。按 [CH4 内核等待审阅](../reports/p4-ch4-xdma-review-20261214.zh-CN.md) 先做离线修复。禁止为试参数反复重启。STOP 重新打开，依赖项撤回放行，原始报告保留。旧 POWER 勾选限离线准备，整板输入仍未知。独立停机诊断须另核实现场、授权和恢复条件，不计正式过关。
+> **当前先收口八路数字接收的无损性。** 同步短测及 CH1 300 秒已有实板证据，CH8 600 秒为两发八收数字负载，端到端仍缺帧。按 [Codex 复核与执行顺序](../reports/a-recovery-route-review-20261215.zh-CN.md) 接手。原 [CH4 内核故障复盘](../reports/p4-ch4-xdma-review-20261214.zh-CN.md) 继续保留。
 
 ## 当前进度
 
