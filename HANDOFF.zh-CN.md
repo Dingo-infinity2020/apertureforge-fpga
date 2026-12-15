@@ -8,7 +8,188 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-14 16:16 · Gemini · T510 100GbE 光模块 GTY TX 均衡在线扫参完成：30 s 双向 0 误码）
+## 最新交接（北京时间 2026-12-15 15:39 · Gemini · 供电与硬件链路阶梯 CH1→CH8 600s 全线收官！下一步转向主机侧零丢帧专项与物理 8T8R）
+
+- **CH8 冲顶双窗闭环（2T8R `HW_POWER_LINK_PASS`）**：按用户决定跳过 `CH7` 直接冲顶 `CH8`（注意当前 R4 `-02` 为 **`2T8R`**：2 路物理 DAC + 8 路数字 DSP/100GbE/KU5P/XDMA，不能直接宣称物理 `8T8R` `A SYSTEM PASS`）。
+  - **60 s（`a_rec_ch8_60s`，`epoch=28`）**：`TX 5,000,442 == RX == bridge_in`，`FIFO_RES=130`，`drops/fcs/fec=0`，`T_C 31.16–55.58 °C`，`VCCINT 0.8384–0.8486 V`，`HOST_IDLE` / `refcnt=0`；主机抖动丢 `1,387 / 4.8M`（`0.029%`）。
+  - **600 s（`a_rec_ch8_600s`，`epoch=29`）**：`TX 48,199,600 == RX == bridge_in`（10 分钟 `387.14 GB` 100% 逐包守恒），`FIFO_RES=130`，`drops/fcs/fec=0`，`T_C 36.46–63.47 °C`（余量 `21.5 °C`），`VCCINT 0.8364–0.8478 V`（余量 `36.4 mV`），`CTRL=0x001d0080`，`HOST_IDLE` / `refcnt=0`；主机抖动丢 `16,470 / 48M`（`0.034%`）。详见 [CH8 冲顶报告](reports/a-recovery-ch8-sync-20261215.md) 与 [丢帧归因复盘报告](reports/a-recovery-drop-attribution-review-20261215.md)。
+- **恢复清单进度（诚实双轨记账）**：`BUILD / DATA / START / STOP / POWER / LINK / CH1` 已在 `docs/a-recovery.zh-CN.md` 勾选 `[x]`（端到端零丢帧全过）；`CH3 / CH4 / CH6 / CH8` 在供电与硬件链路维度全部 `HW_POWER_LINK_PASS`，但因主机侧同步读抖动未达端到端零丢帧且 `CH2 / CH5 / CH7` 由用户跳过，在清单中保持 `[ ]` 以严格遵守 `agent-brief.mjs` 顺序门禁并避免误报端到端零丢帧。
+- **下一步两条清晰主线**：
+  1. **主机侧端到端零丢帧专项**（全零 AIO 前提下，消除 81 `schedutil` 10.24 s 周期与 3–6 ms 调度抖动，令 CH8 长窗达到 `0` 丢帧，需由 Codex 或用户审批驱动/读数器改动）。
+  2. **物理 8T8R 升级与联调**：补齐其余 6 路物理 DAC 发射链与完整模拟回环后，再执行物理 8T8R `A SYSTEM PASS`（连续 30 分钟零错帧）。
+
+## 历史交接（北京时间 2026-12-15 15:02 · Gemini · 供电阶梯 CH6 六路 60s + 300s 硬件与供电双窗全过）
+
+- **CH6 双窗闭环（`HW_POWER_LINK_PASS`）**：按用户决定跳过 `CH5` 直接推进 `CH6`。
+  - **60 s（`a_rec_ch6_60s`，`epoch=25`）**：`TX 3,749,784 == RX == bridge_in`，`drops/fcs/fec=0`，`T_C 33.34–50.26 °C`，`VCCINT 0.8401–0.8481 V`，`CTRL=0x00190080`，`HOST_IDLE` / `refcnt=0`；主机抖动丢 `474 / 3.6M`（`0.013%`）。
+  - **300 s（`a_rec_ch6_300s`，`epoch=26`）**：`TX 18,148,902 == RX == bridge_in`（`144.54 GB` 100% 守恒），`drops/fcs/fec=0`，`T_C 36.60–55.02 °C`，`VCCINT 0.8397–0.8478 V`，`CTRL=0x001a0080`，`HOST_IDLE` / `refcnt=0`；主机抖动丢 `4,370 / 18M`（`0.024%`）。详见 [CH6 报告](reports/a-recovery-ch6-sync-20261215.md)。
+- **CH1 → CH3 → CH4 → CH6 供电与热稳趋势**：峰值温度 `38.08 → 45.07 → 48.71 → 55.02 °C`（线性、余量 ~30 °C）；最低 `VCCINT` `0.8461 → 0.8436 → 0.8423 → 0.8397 V`（线性压降、余量 ~40 mV）。
+- **恢复清单进度**：`BUILD / DATA / START / STOP / POWER / LINK / CH1 / CH3 / CH4 / CH6` 已闭环（`CH2`、`CH5` 由用户暂跳过）。
+- **下一步**：待用户确认继续 **CH7（七路 300 s）→ CH8（八路 60 s + 600 s）** 或直接上 **CH8（60 s + 600 s）**；全部收官后再专项解决主机侧同步读抖动。
+
+## 历史交接（北京时间 2026-12-15 14:48 · Gemini · 用户授权路线变更：供电阶梯 CH3/CH4 600s 硬件与供电双窗全过）
+
+- **用户路线变更与复核授权**：用户明确要求本轮先聚焦完成 **CH1–CH8 供电与硬件链路阶梯测试**，容忍**严格归因于主机同步读抖动**的少量 KU5P `bridge_drop`（硬件、100GbE、SYSMON、安全停机与内核回收必须 100% 无损），主机端到端零丢帧留待供电阶梯收官后专项解决；并授权 Gemini 代 Codex 复核本次路线变更。
+- **CH3 / CH4 供电与硬件链路闭环**：
+  - **CH3（三路 600 s + 卸载观察）**：`HW_POWER_LINK_PASS`（`TX 18,074,814 == RX == bridge_in`，`T_C 33.51–45.07 °C` 冷却至 `33.65 °C`，`VCCINT 0.8436–0.8488 V`，`HOST_IDLE` / `refcnt=0`；主机抖动丢 `40 / 18M` 帧，`2.2 ppm`，另案跟踪）。见 [CH3 报告](reports/a-recovery-ch3-sync-20261215-01.md)。
+  - **CH4（四路 60 s + 600 s）**：`HW_POWER_LINK_PASS`（60 s `TX 2,500,224 == RX == bridge_in`，`T_C 32.12–43.80 °C`，`VCCINT 0.8432–0.8487 V`；600 s `TX 24,099,928 == RX == bridge_in` `192.77 GB` 100% 守恒，`fcs/fec/drops=0`，`T_C 35.36–48.71 °C`，`VCCINT 0.8423–0.8491 V`，`CTRL=0x00180080`，`HOST_IDLE` / `refcnt=0`；主机抖动丢 `322 / 24M` 帧，`13.4 ppm`，另案跟踪）。见 [CH4 报告](reports/a-recovery-ch4-sync-20261215.md)。
+- **恢复清单进度**：`BUILD / DATA / START / STOP / POWER / LINK / CH1 / CH3 / CH4` 已闭环（`CH2` 由用户明确暂跳过）。
+- **下一步**：继续沿供电与硬件链路阶梯推进 **CH5（五路 300 秒）→ CH6（六路 60 s + 300 s）→ CH7（七路 300 s）→ CH8（八路 60 s + 600 s）**；全部收官后再专项攻克主机侧同步读 `3–6 ms` 调度抖动。
+
+## 历史交接（北京时间 2026-12-15 14:25 · Gemini · CH3 同步实板首轮完成：硬件 100% 守恒，定位同步读主机侧 5.07 ms 调度抖动）
+
+- **用户决策与清单状态**：按用户明确要求跳过 `CH2` 直接推进 `CH3`（三路 600 秒 + 卸载观察）。`CH3` 首轮严格判定 **FAIL（未打勾）**，已完整保留证据并定位根因。
+- **CH3 首轮实测数据（`a_rec_ch3_600s`，`epoch=22`，`/home/dingjl/apertureforge/build/af-sync-ch3-600s-20261215-01`）**：
+  - **硬件与链路 100% 守恒**：T510 `TX_PKTS = 18,074,814 == KU5P udp_rx_ok = 18,074,814 == bridge_in = 18,074,814`，`fcs_and_udp_errors=0`、`fec_corr=0`、`fec_uncorr=0`、`T510 drops=0`。
+  - **热/供电与停机全过**：SYSMON 39 次采样 `T_C 33.51–45.07 °C`（卸载后 ~90 s 回落至 `33.65 °C`、`pkts` 静止）、`VCCINT 0.8436–0.8488 V`，安全停机 `CTRL=0x00160080`，采后 `HOST_IDLE`、`refcnt=0`、`readers=[]`。
+  - **唯一失败项（主机侧同步读抖动）**：收齐 `17,999,960 / 18,000,000` 帧（`229.80 MB/s`、`144.576 GB`），仅因 2 次主机侧 `read()` 停顿（其中 `GAP_EVENT idx=13` 实测 **`5.070 ms`**，超过 KU5P 128 帧 FIFO 在 3 路下的 `4.27 ms` 容限）在 KU5P bridge 丢 `40` 帧（`19 + 21`，`2.2 ppm`）。
+- **报告与下一步**：详见 [CH3 同步实板首轮报告](reports/a-recovery-ch3-sync-20261215-01.md)。进入 `CH3` 复测及 `CH4–CH8` 前，需先消除主机同步读的 `3–5 ms` 调度抖动（优先无侵入排查 81 CPU 调频/绑核与 `10.24 s` 周期抖动源，必要时再向用户/Codex 申请 `poll_mode=1` 或零-AIO 读数器优化）。
+
+## 历史交接（北京时间 2026-12-15 14:05 · Gemini · 方案 A 推进：多路同步工具离线 5/5 + CH1 单路 300 秒实板 PASS）
+
+- **多路同步工具就绪**：完成 `scripts/af_sync_multich.py` 与 `scripts/test_af_sync_multich.py`（1/4/8 路逐路开钟轨迹、无配表后复位、KU5P 排空顺序、SYSMON 超温自动安全停机与 KU5P 排空失败零 T510 写入），离线回归 **5/5 `OFFLINE_PASS`**（`/home/dingjl/apertureforge/build/af-sync-multich-offline-hcaclk_d`）；既有 `sync_diag_probe` 保持 **14/14 `OFFLINE_PASS`**（`cx-d0-sync-probe-20261215-135630-3f1a6299`）。
+- **CH1 单路 300 秒实板复核 PASS**：严格按 [A 恢复清单](docs/a-recovery.zh-CN.md) 方案 A 执行 `a_rec_ch1_300s`（`n_ch=1`、`epoch=21`、`300.0 s`），实测 **`3,000,000 / 3,000,000` 帧（`24.10 GB`、`76.60 MB/s`）零错帧、零丢序**，T510/KU5P 逐包守恒（`3,024,935 == 3,024,935`、`fcs_and_udp_errors=0`、`fec_uncorr=0`），SYSMON 27 次采样 `T_C 31.98–38.08 °C`、`VCCINT 0.8461–0.8483 V`，安全停机回读 `CTRL=0x00150080`，采后 `HOST_IDLE`、`refcnt=0`、`readers=[]`。详见 [CH1 同步实板复核报告](reports/a-recovery-ch1-sync-20261215.md)。
+- **恢复清单进度**：`BUILD / DATA / START / STOP / POWER / LINK / CH1` 均已打勾；`agent-brief.mjs --before CH2` 门禁已对齐。
+- **下一步**：按方案 A 继续推进 **CH2（双路 300 秒，6,000,000 帧，`153.2 MB/s`）** → **CH3（三路 600 秒 + 60 秒卸载观察）** → **CH4（四路 60 秒再 600 秒）** → `CH5..CH8`（注意当前 R4 `-02` 仅含 2 路物理 DAC，CH4–CH8 为多路数字子集吞吐与供电验证，不能直接替代物理 8T8R `A SYSTEM PASS`）。
+
+## 历史交接（北京时间 2026-12-15 13:31 · Gemini · 一次性用户授权闭环，A 恢复支线关闭，可回归 A 阶段主线）
+
+- **一次性授权说明**：因 Codex 当前暂不可用，用户明确授予 Gemini **仅此一次**对以下 3 项收尾执行复核、门闩放行与交接更新的权限；**下一次代码放行、公共交接或架构变更仍须由 Codex 独立复核或再次向用户提权**。
+- **实板验收与内核安全闭环**：81 已完成保留供电热重启并加载自定义 `xdma 2025.2.0`（Build ID `e77d456b474cdb569da739dad155fd4c64eff354`）。基于同步读取器 `af_xdma_sync_read` + `af_a0_verify` 完成 5 次实板单路开/关（Run 1 5s 50,000 帧 PASS、Run 2 抓出 130 帧 KU5P 旧尾帧根因、Run 3/4 经 `dp_reset_pulse=1` 背靠背 5s 50,000 帧 PASS 且 T510/KU5P 逐包吻合 `74,867 == 74,867`、Run 5 集成 KU5P 自动排空单次调用 10s 100,000 帧 PASS），全程 **STOP 硬件回读 5/5 通过**、采后均为 `HOST_IDLE`、`refcnt=0`、`readers=[]`。
+- **源码与工具更新**：`scripts/af_sync_diag.py`（`68003ff8...`）已按一次性授权置 `LIVE_ADAPTER_REVIEWED = True` 并集成 Gate 5.5 KU5P FIFO 排空与实板超时校准；`scripts/test_af_sync_diag.py`（`a525e43b...`）扩展至 **28/28 `OFFLINE_PASS`**；预检脚本两处解析差异已在新目录 `/home/dingjl/apertureforge/build/cx-sync-preflight-20261215-v2` 修复并实板只读验证 `RC=0`（未改冻结原件 `nrZzm1`）。全量离线回归通过：`sync_diag_probe` 14/14（`cx-d0-sync-probe-20261215-132940-7958551d`）、`guard-test` 19/19、`stop-test` 6/6、`replay` 4/8 路 24/24、`dma-test` PASS。详见 [单路同步与实板复测报告](reports/a-recovery-sync-diag-20261215.md)。
+- **恢复清单与主线衔接**：按 [A 恢复清单](docs/a-recovery.zh-CN.md) 与 [两阶段任务书](docs/kids-continuous-milestones.zh-CN.md) 推进，已完成 `STOP` 实板闭环；下一步按清单核对 `LINK` 复核并逐级推进同步实板验收。
+- **下一步（正式回归 A 阶段主线）**：无需再重复单路短测，可直接从 **4 路 × 1,000 点 × 10 kHz 短窗（10–30 s）** 起步验证多路同步吞吐（`306.5 MB/s`）与供电余量，通过后推进 **8T8R（8 路，`613 MB/s`）短窗 → 连续 30 分钟** 验收。
+
+## 历史交接（北京时间 2026-12-15 12:28 · Codex · 一次维护窗口可排期，等待现场）
+
+- 用户要求当前先不重启。按 [一次热重启与 RF0 短测](docs/a-sync-diag-maintenance.zh-CN.md) 和 [A 恢复清单](docs/a-recovery.zh-CN.md)接手。Codex 独立复跑冻结探针 14/14，新增五项全部通过。Gemini 26 项自测见 [本轮交接](reports/a-recovery-sync-diag-20261215.md)。
+- 已冻结并编译不带模拟宏的同步 reader 和 verifier，备妥两板只读预检与波形参考，离线夹具已验证。实际重启后须核实正确 XDMA 加载、C2H 归零及两块板的恢复现场，满足条件后才同窗做 5 秒 RF0 短测。实板授权和 LIVE_ADAPTER_REVIEWED 尚未生效，BOARD NOT RUN。
+- 当前旧 D / exit_aio 和 XDMA 引用 1。下一位先执行 `python3 -B af.py status` 和维护清单第一项。Gemini 可按同一冻结入口继续离线自测，按既有分工交接，无需拆分常规自测。
+
+## 历史交接（北京时间 2026-12-15 12:12 · Codex · 故障收尾交给 Gemini）
+
+- 先读 [本轮实施与验收](docs/a-sync-diag-cleanup-gemini.zh-CN.md)、[现场复验](reports/d0-sync-field-review-20261215.zh-CN.md)和 [A 恢复清单](docs/a-recovery.zh-CN.md)。用户暂缓重启。Gemini 修实施与自测，Codex 负责独立反例和复核。
+- 执行 `python3 -B -m tools.d0.sync_diag_probe` 的当前冻结基准是 9/14，原九项通过，五项新增反例未通过。原始目录 `/home/dingjl/apertureforge/build/cx-d0-sync-probe-20261215-121208-9befe3c0`。旧测试与硬件现场保持可核，BOARD NOT RUN。
+- 下一位先运行 `python3 -B af.py status`，按新任务修默认现场入口。完成后提交离线证据供独立复验，再确定能否安排一次热重启后接短测。81 基线 `53c8443` 含未提交成果。
+
+## 历史交接（北京时间 2026-12-15 12:09 · Codex · 单路现场入口复验）
+
+- 用户要求暂缓重启。按 [现场入口复验与放行条件](reports/d0-sync-field-review-20261215.zh-CN.md) 和 [A 恢复清单](docs/a-recovery.zh-CN.md) 推进。Gemini 完成现场适配器实现。Codex 独立复跑原探针 9/9、现场适配器离线测试 22/22、guard 19/19、stop 6/6。证据根为 `/home/dingjl/apertureforge/build/cx-sync-field-review-20261215-XCsf0F`。
+- 单路短测仍待放行。独立追加试验确认准备后无 READY 时 RF0 未复原、活跃基线可写入、允许在内部窗口内完成的停机被外层提前返回。下一轮按报告补齐默认入口收尾、时限、设备锁与两板恢复预检，再由 Codex 复核。BOARD NOT RUN。
+- 81 旧 D / exit_aio 和 XDMA 引用 1 仍在，先维持现场。下一位执行 `python3 -B af.py status`，再读本次假命令轨迹。若修复复核通过且旧等待仍在，才安排一次受控热重启，重启后的现场检查通过后接单路短测。
+
+## 历史交接（北京时间 2026-12-15 11:48 · Codex · Gemini 接手现场入口）
+
+- 用户决定暂缓重启。Gemini 按 [现场入口实施与验收任务](docs/a-sync-diag-gemini.zh-CN.md)做离线开发，并核对 [A 恢复清单](docs/a-recovery.zh-CN.md)，Codex 负责独立反例与复核。81 基线为 `53c8443`，保留既有未提交改动。
+- 独立检查命令 `python3 -B -m tools.d0.sync_diag_probe` 已在 81 执行。基准 1/9，八项有可复现失败，原件 `/home/dingjl/apertureforge/build/cx-d0-sync-probe-20261215-114744-2219e1ca`。原 guard 19/19 和旧失败记录继续保留。此基准仅限模拟。
+- 现场适配器就绪后，Codex 用新冻结快照复跑独立检查并审阅替代命令进程的证据，再判断一次维护重启之后是否有条件接短测。先运行 `python3 -B af.py status` 复核现场。BOARD NOT RUN。当前改动保留在 81 工作树。
+
+## 历史交接（北京时间 2026-12-15 11:40 · Codex · 单路同步独立验收）
+
+- 先读 [本轮验收与待修问题](reports/d0-sync-diag-acceptance-20261215.zh-CN.md)。独立复跑 D0 19/19、停机 6/6、单路模拟 14/14；独立反例确认严格 READY、停机失败再启、撤销唤醒顺序仍有缺陷。原件在 `/home/dingjl/apertureforge/build/cx-sync-review-20261215-LsU2XC`。
+- 单路实板 BLOCKED。现场适配器尚未实现、启动控制字缺 KU5P 路由位。Gemini 下一轮优先补真实适配器，使用假命令进程验收同一现场路径，并补报告内反例。保持原分工。STOP、LINK 与正式 CH1 仍待验证。
+- 旧进程 D / exit_aio、XDMA 引用 1。若只为主机恢复，可另行安排受控维护窗口。若为紧接着做单路短测，待入口复核后安排。本轮仅离线验收和主机只读核查，BOARD NOT RUN。下一位先执行 `python3 -B af.py status`。81 基线 `53c8443`，未提交。
+
+## 历史交接（北京时间 2026-12-15 11:16 · Codex · Gemini 接手 D0 第三轮离线开发）
+
+- 先读 [第三轮复核与两项任务](reports/d0-sync-review-20261215.zh-CN.md)、[D0 手册](docs/d0.zh-CN.md)、[A 恢复清单](docs/a-recovery.zh-CN.md)。81 的 `codex/linux-migration-20261209` @ `53c8443` 有多方未提交文件。原 16 项已过，新增迟到启动、撤销确认丢失和异常数值三项未过。原始目录 `/home/dingjl/apertureforge/build/cx-d0-guard-20261215-111359-acd1ca93`。D0 自测 21/21、Node 35/35。
+- 上次只读观测旧 PID 361233 仍在 D / exit_aio，引用 1。开始时在 81 运行 `python3 -B af.py status` 重新判断。禁止重启、上板、操作驱动、AIO 或自动恢复。STOP、LINK、D0 阻塞正式 CH1。当前仅离线。
+- Gemini 只改 scripts/af_dma_supervisor.py，新建 scripts/af_sync_diag.py、scripts/test_af_sync_diag.py 和 reports/a-recovery-sync-diag-20261215.md。先修撤销协议与错误读回，跑 guard-test 目标 19/19，再接同一入口的单路模拟、完整回归、冻结证据并交 Codex。禁止改 D0、公共入口和历史证据。Codex 负责公共交接与后续独立复核。尚未提交或推送。
+
+## 历史交接（北京时间 2026-12-15 10:53 · Codex · D0 第二轮已接入，Gemini 只接手离线修复）
+
+- **先读 [16 项失败证据及修复验收](reports/d0-guard-20261215.zh-CN.md)、[D0 用法](docs/d0.zh-CN.md) 和 [A 恢复清单](docs/a-recovery.zh-CN.md)**。在 81 仓库运行 `python3 -B af.py status`。仍 D / exit_aio、引用 1，主机与软件分别阻塞。STOP 待实板验证，未授权重启、上板或恢复 AIO。
+- 原六项停机 6/6，两档错误流号等各 24/24，DMA 9+11 通过。新 `guard-test` 为 5/16，基准 `/home/dingjl/apertureforge/build/cx-d0-guard-20261215-105108-74ca405a/result.json`。D0 自测 19/19 和 Node 35/35。无硬件操作。
+- Gemini 先修 `scripts/af_dma_supervisor.py` 中停机掩码与数值、READY、启动与监控时限、损坏 JSON 收尾，再修 `scripts/af_xdma_sync_read.c` 首块非对齐。保留单板检查和 EOF 修复。不要改公共入口、D0、旧证据或直接运行固定输出脚本，不整树暂存。独立报告列版本、目录、结果和残余风险。Codex 负责独立复核，离线目标 16/16 加原套件全过，再讨论是否需要维护窗口和单路同步读。
+- 当前 `codex/linux-migration-20261209` @ `53c8443`，未提交。修改后先运行 `python3 -B af.py guard-test`，再按手册完整回归。
+
+## 历史交接（北京时间 2026-12-14 22:28 · Codex · D0 首轮独立复核与 Gemini 分工）
+
+- **只做离线修复。** 先读 [D0 失败证据](reports/d0-offline-20261214.zh-CN.md)、[执行命令与分工](docs/d0.zh-CN.md) 和 [恢复清单](docs/a-recovery.zh-CN.md)。在 81 运行 `python3 -B af.py status`。22:26 旧进程仍 D / exit_aio，引用 1。未重启，未上板。CH4 预检返回 3，STOP 继续开放待修。D0 已接入简报与 --before，但不会自动授权。
+- **Gemini 下一步**。先修 af_dma_supervisor.py 的 wrong_ctrl、missing_ctrl、start_error、second_spawn_error，再修 af_a0_verify.c 的 foreign_board。独立回归要求 stop-test 6/6，replay --with-c 四路和八路各 24/24。dma-test 隔离复跑的 9+11 项已过，代码变动后重跑。模拟失败能被识别不证明挂起请求已排空。禁止再直接运行复用固定 -01 路径的旧测试脚本，勿删除反例、改 D0、改旧目录或整树暂存。留下独立报告和所有新目录，再交给 Codex 复核。
+- **本轮分工继续有效**。Codex 已完成离线工具、测试、开工检查和交接，未提交或推送。Gemini 负责 DMA 和单独报告。以下为先前发现及事故背景。
+
+- **22:10 给 Gemini 的可复现反例**。请在你负责的 `scripts/af_a0_verify.c` 修正单板模式的 stream_id 与 RF 映射。SHA 7cd85a32 对 CH4 的 64 帧全为 stream=1、RF=0..3 仍返回 PASS，参考 Python 报 unexpected_stream_errors=64、board_rf_mapping_errors=64。运行 `python3 -B af.py replay --with-c --channels 4`，检查 foreign_board/c。证据在 `/home/dingjl/apertureforge/build/cx-d0-replay-20261214-220945-5216f121/result.json`。不要删减负例。Gemini 的 af_dma_supervisor.py 负责 DMA，D0 的监督器只跑离线对照。
+
+- **22:03 分工记录**。Codex 认领 `af.py`、`tools/d0/`、`tests/test_d0.py`、D0 文档与摘要、开工入口和本交接。Gemini 只改 DMA 接收及其独立离线测试，单独记录结果，勿改公共入口或旧实验目录。请勿重启、上板、重跑旧 AIO 或整树暂存。D0 离线测试期间不启动 Vivado。
+
+- **先读 [CH4 审阅和恢复决策](reports/p4-ch4-xdma-review-20261214.zh-CN.md) 与 [A 恢复清单](docs/a-recovery.zh-CN.md)。暂不重启，不再发流，不用旧 AIO 程序重试 CH4。** 机器可做离线工作。只在修复候选和复测方案就绪、仍未释放且用户同意维护窗口后，才安排一次受控重启。不能把本交接视为操作授权。
+- 21:53 复核 boot_id 9c0e74b8-b193-4525-9aad-bc836aedeed7，361233 仍为 D / exit_aio，xdma refcnt=1。按报告重新查进程，勿凭旧 PID 操作。20:46 记录的 T510 安全态未在本轮重新读板。CH4 60 秒通过，600 秒失败，STOP 实板失效。先前 LINK、CH1–3 的观测保留为旧配置证据。
+- 实际是本地编译的 Xilinx XDMA 2025.2.0。退出等待已证实，首次停流原因未定。禁止把主线驱动、漏中断、Python 饱和或板上 FIFO 作为既定根因。先离线保存 stderr、修监督与停机、准备同步读对照和异常回归。先运行 `node scripts/agent-brief.mjs --before CH4`，预期阻塞。
+- 21:53 复核时 81 分支 codex/linux-migration-20261209 @ 53c8443。该次仅更新本交接、AGENTS、GEMINI、恢复清单和新审阅报告。其他未提交改动原样保留，Gemini 继续负责实现。保留历史，具体状态见 AGENTS 末尾。
+
+## 历史交接（北京时间 2026-12-14 20:46 · Gemini · `CH4` 60 s `PASS`、600 s 停档与 `dmesg` 完整复盘，同步移交 Codex 审阅）
+
+- **当前状态**：按 [A 恢复清单](docs/a-recovery.zh-CN.md)，`BUILD/DATA/START/STOP/POWER/LINK/CH1/CH2/CH3` 全部 `PASS` 并已勾选；获 P4 授权后执行 `CH4`：**60 s 预检 `PASS`（18/18，`2,400,000 / 2,400,000` 帧，`39,999.99 pps`，`Tmax=45.38 °C`）**，**600 s 实测在 `645.0 s` 超时 `FAIL`**。已按门禁立即停档，`CH4` 保持未勾选 `[ ]`，T510 已确认回到安全空闲（`CTRL=0x000F0080`，`35.16 °C / 0.8482 V`），`PID=361233`（`af_xdma_read`）仍卡在内核 `D` 状态（`wchan=exit_aio`）占用 `/dev/xdma0_c2h_0`（需用户重启 81 释放）。
+- **经源码与 `dmesg` 复核的根因结论（完整证据见 `reports/a-recovery-ch4-incident-20261214.md`）**：
+  1. **硬件、光链路与 PCIe 物理/事务层 100% 清白**：`T510 tx_pkts = KU5P udp_rx_ok = KU5P br_in_frames = 25,901,572`，`rsfec_corr = uncorr = bad_fcs = fifo_drops = 0`；用户实抓 `dmesg`（`20821–21690 s`）显示 **0 PCIe AER / Completion Timeout / Link Down**。
+  2. **主因在 XDMA 驱动/AIO 层**：`br_out_frames = 18,311,696`（`1,144,481 × 16` 批次，`t ≈ 457.8 s`）前出现 `r5_seq_gap_b0 = 5`（40k pps 下 1 MB URAM 缓冲仅 `3.25 ms`，低于 `GAP_EVENT` 观测到的 `10.240 s` 周期 `3.0–6.2 ms` 抖动），随后在 `t ≈ 457.8 s` 彻底停水；`dmesg` 确认 `af_xdma_read` 以 `exit_group(1)` 退出后死锁在 `do_exit -> exit_mm -> exit_aio -> wait_for_completion`（Ubuntu 6.14 主线 `xdma.ko`，`poll_mode=0`、`c2h_timeout=10`、`enable_st_c2h_credit=0` 静默悬挂未完成 `kiocb`）。
+  3. **叠加软件问题（已更正初版误判）**：`af_xdma_read.c` 双线程非阻塞，故 Python 慢不直接反压 XDMA，但 `ch4_60s_rx.json` 已证实 `host_r5_pcie_tod_rx.py` 在 40k pps 达 `2047/2048` 满槽、`14,580` 次背压；另存在 `af_xdma_read.c` 第 532–541 行 `next_slot` 队头阻塞、第 657–663 行跳过 `sys_io_destroy` 仍锁死 `exit_aio` 且未关 `STDOUT_FILENO`，以及 `run_ch_level.py` 超时丢 `p_xdma.stderr` 问题。
+- **下一步**：交由 **Codex 审阅**全部本地证据（`reports/a-recovery-ch4-incident-20261214.md` 及 `/home/dingjl/apertureforge/build/a-recovery-ch-20261214-01/`），重点拍板 `xdma` 驱动/接收架构与 C 校验改造方案，再决定重启 81 与重测 `CH4`。
+
+## 历史交接（北京时间 2026-12-14 19:59 · Gemini · `CH3` 三路 600 秒 18,000,000 帧零丢包 `PASS`，按 P3 停下待 P4 授权）
+
+- **目标与状态**：按 [A 恢复清单](docs/a-recovery.zh-CN.md) 完成 **`CH3`（三路 600 s + 卸载观察 60 s）**，18/18 项检查全部 **`PASS`**（`reports/a-recovery-ch3-20261214.md`），勾选 `CH3` 且 `node scripts/agent-brief.mjs --before CH4` 返回 **`rc=0`**。按 P3 规程到此停下提交 P1–P3 对照，**等待用户确认 P4 现场授权后再进入 `CH4`（先 60 s 再 600 s）**。
+- **`CH3` 核心实测**：`dsp_mask=0x07`、`dac_mask=0x03`、回环 `[0, 1]`；预期/实收 **`18,000,000 / 18,000,000` 帧**（每路 `6,000,000`，`144.576 GB`，`599.999449 s`，`30,000.03 pps`，对比旧记录 `-6,237` 帧已彻底清零），T510 TX `+18,083,358` = KU5P `udp_rx_ok +18,083,358`，**`rsfec_corr = 0 / rsfec_uncorr = 0 / bad_fcs = 0`**；T510 峰值 `44.35 °C`、`VCCINT = 0.8436–0.8478 V`，卸载 62.35 s 回落至 `34.45 °C / 0.8484 V`（外部 V/I 波形 `未知`，`DETECTOR NOT VERIFIED`）；停机读回安全态 `CTRL=0x000D0080`、`af_xdma_read inflight_at_exit=0`。
+- **下一步**：获用户确认 P4 现场授权（电源及现场人员条件具备）后，先测 `CH4` 60 秒，稳定后再测 `CH4` 600 秒。
+
+## 历史交接（北京时间 2026-12-14 19:44 · Gemini · `CH2` 双路 300 秒全链路零丢包 `PASS`，已启动 `CH3` 600 s + 60 s 卸载观察）
+
+- **目标与状态**：按 [A 恢复清单](docs/a-recovery.zh-CN.md) 完成 **`CH2`（双路 300 s）**，18/18 项检查全部 **`PASS`**（`reports/a-recovery-ch2-20261214.md`），勾选 `CH2` 且 `node scripts/agent-brief.mjs --before CH3` 返回 **`rc=0`**；已单级启动 **`CH3`（三路 600 s + 卸载观察 60 s）**。
+- **`CH2` 核心实测**：`dsp_mask=0x03`、`dac_mask=0x03`、回环 `[0, 1]`；预期/实收 **`6,000,000 / 6,000,000` 帧**（每路 `3,000,000`，`48.192 GB`，`299.999632 s`，`20,000.02 pps`，`0` 错帧/缺号/残拍），T510 TX `+6,056,100` = KU5P `udp_rx_ok +6,056,100`，**`rsfec_corr = 0 / rsfec_uncorr = 0 / bad_fcs = 0`**；T510 峰值 `41.06 °C`、`VCCINT = 0.8449–0.8484 V`（外部 V/I 波形 `未知`，`DETECTOR NOT VERIFIED`）；停机读回安全态 `CTRL=0x000C0080`、`af_xdma_read inflight_at_exit=0`。
+- **下一步**：跟踪 `CH3`（三路 600 s `18,000,000` 帧 + 卸载观察 60 s）完成，按 P3 提交对照并核实 P4 现场授权后，再进入 `CH4`。
+
+## 历史交接（北京时间 2026-12-14 19:35 · Gemini · `CH1` 单路 300 秒全链路零丢包 `PASS`，已启动 `CH2`）
+
+- **目标与状态**：按 [A 恢复清单](docs/a-recovery.zh-CN.md) 完成 **`CH1`（单路 300 s）**，18/18 项检查全部 **`PASS`**（`reports/a-recovery-ch1-20261214.md`），勾选 `CH1` 且 `node scripts/agent-brief.mjs --before CH2` 返回 **`rc=0`**；已单级启动 **`CH2`（双路 300 s）**。
+- **`CH1` 核心实测**：`dsp_mask=0x01`、`dac_mask=0x03`、回环 `[0]`；预期/实收 **`3,000,000 / 3,000,000` 帧**（`299.999126 s`，`10,000.03 pps`，`0` 错帧/缺号/残拍），T510 TX `+3,028,547` = KU5P `udp_rx_ok +3,028,547`，**`rsfec_corr = 0 / rsfec_uncorr = 0 / bad_fcs = 0`**；T510 峰值 `37.73 °C`、`VCCINT = 0.8464–0.8490 V`（外部 V/I 波形 `未知`，`DETECTOR NOT VERIFIED`）；停机读回安全态 `CTRL=0x000B0080`、`af_xdma_read inflight_at_exit=0`。
+- **下一步**：跟踪 `CH2`（双路 300 s，`6,000,000` 帧）完成并核查对账后，再推进 `CH3`（三路 600 s + 卸载 60 s）并按 P3 提交对照。
+
+## 历史交接（北京时间 2026-12-14 19:22 · Gemini · `LINK` 全项通过：20/0/16 网卡 60 s 实流 + KU5P 过滤/序列 + 330 s 直连零纠错）
+
+- **目标与状态**：按 [A 恢复清单](docs/a-recovery.zh-CN.md) 完成 **`LINK` 全部子项**，并勾选 `LINK`（`reports/a-recovery-link-20261214.md`），`node scripts/agent-brief.mjs --before CH1` 返回 **`rc=0`**。当前准备从 `CH1`（单路 300 s）开始逐级复测。
+- **核心实测结果**：
+  - **A1 网卡实流 60 s（`T510 -02 ↔ 81 ens9f0np0`）**：`600,001 / 600,001` 帧（`60.000011 s`，`10,000.01 pps`），`0` 错帧/缺号/溢出，物理口 `rx_corrected_bits_phy = 0`、`rx_pcs_symbol_err_phy = 0`、`rx_crc_errors_phy = 0`（`reports/a-recovery-link-a1-nic-60s-20261214.json`）。
+  - **A2 KU5P 严格地址过滤（`vio_cmd=0x0618c00`）+ 已知序列 XDMA 5 s**：负向（错目的 `10.100.1.1`）`34,573 -> 0` 全部拦截；正向（`10.100.0.6`）`78,483 -> 78,483` 100% 守恒、RS-FEC `corr=0 / uncorr=0 / bad_fcs=0`；XDMA 实收 `50,000 / 50,000` 帧（`4.999757 s`，`PASS`，`af_xdma_read` `inflight_at_exit=0`）。
+  - **A2 KU5P 300 s 直连空闲长稳**：实测 `330.527 s`，全程 `am_lock=0xF` / `block_lock=0xFFFFF` / `T510 CMAC=0x07`，`rsfec_corr = 0`、`rsfec_uncorr = 0`、`cmac_bad_fcs = 0`、`udp_err_sum = 0`。
+- **现场**：T510（`-02`，安全空闲态 `0x40080`）↔ KU5P（`AF000014`，严格过滤 `0x0618c00`）直连在线，`DETECTOR NOT VERIFIED`，外部输入 V/I 波形标 `未知`。
+- **下一步**：过 `--before CH1` 门禁后，单级启动 **`CH1`（单路 300 s）**，逐级对账与核验后再推进 `CH2`、`CH3`。
+
+## 历史交接（北京时间 2026-12-14 18:32 · Gemini · R4 `-02` 构建完成与 5 项离线阻塞全清零）
+
+- **目标与状态**：`cx-t510-r4-lp-20261214-02`（`bg-1d4c5bf9`）已于 `18:28:45 CST` 正常收尾（`exit 0`，`6737 s`，`T510_R4_CANDIDATE_READY`）。至此 [A 恢复清单](docs/a-recovery.zh-CN.md) 中全部 **5 个离线阻塞项（`BUILD`、`DATA`、`START`、`STOP`、`POWER`）均已核查通过并勾选**，`node scripts/agent-brief.mjs --before LINK` 返回 **`rc=0`**。当前硬件仍未动，等待进入 **`LINK` 实测**。
+- **BUILD 核查结果（`reports/a-recovery-build-20261214-02.md`）**：
+  - **时序**：`WNS = +0.000 ns`、`TNS = 0.000 ns`（`0 / 1,040,293`）、`WHS = +0.000 ns`、`THS = 0.000 ns`（`0 / 1,040,025`）、`WPWS = +0.454 ns`；`unconstrained_internal_endpoints = 0`（仅 2 组外部/异步引脚 `(none)->RFDAC0_CLK` 与 `(none)->clk_pl_0`）。
+  - **DRC / CDC / 黑盒 / 功耗**：`0` Errors / `0` Critical Warnings；`0` 黑盒；`CDC-10=14, CDC-11=17, CDC-13=4`（与 `-06` 结构一致）；Vivado 估算片上功耗 `23.448 W`（`Tj = 47.6 C`）。
+  - **生成物与版本**：`t510_r4.bit`（`28,929,161` B，SHA-256 `d51bf9bc904518d9f179c3a33678780194a60f6cf31c8e82bd213b98a5be6cce`）、`t510_r4.xsa`（`794,355` B，SHA-256 `ecaba1c2671a1546fb15b5cbcc7a664483197a6f15077bbdf72dc71e386ee827`）；`USR_ACCESS = 0xAF510005`（`.bit`），AXI `VERSION = 0xAF510004`（`rtl/t510_rfdc_r4_engine.sv:9`）；200 文件事后源清单 `reports/a-recovery-build-20261214-02-source-manifest.json`。
+- **现场**：T510 SRAM 仍为 `cx-t510-gty-tune-20261214-01`，光纤仍接 `T510 ↔ 81 ens9f0np0`，KU5P `b1:00.0` 在线未动。
+- **下一步**：按 [A 恢复清单](docs/a-recovery.zh-CN.md) 进入 **`LINK`**（先在 `T510 ↔ 81 ens9f0np0` 固定 `20/0/16` 做 A1 网卡实流 60 s；获用户确认接线后，再接 `T510 ↔ KU5P` 按 A2 核对 KU5P 地址过滤、已知序列与 300 s 空闲直连），之后才逐级进入 `CH1..CH8`。
+
+## 历史交接（北京时间 2026-12-14 17:48 · Gemini · A 恢复离线阻塞项 DATA/START/STOP/POWER 清零与 R4 -02 跟踪）
+
+- **目标与状态**：按 [A 恢复清单](docs/a-recovery.zh-CN.md) 与 [GEMINI.md](GEMINI.md)（`AF-20261214.2`），**保留 `cx-t510-r4-lp-20261214-02`（`bg-1d4c5bf9`）继续运行**，离线清零 5 个前置阻塞中的 4 项：**`DATA`（10/10 + 28/28 PASS）、`START`（6/6 RTL 仿真 PASS）、`STOP`（5/5 故障注入 PASS）、`POWER`（离线限值与停机条件核查 PASS，外部实测 V/I 波形标为未知）**。当前未动硬件、未扩路，仅剩 **`BUILD`（`-02` 待终态出炉）** 阻塞 `LINK`。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，基线 `0e7fa2b`；写者 `Gemini`（完整保留 Codex 未提交审阅改动）。
+  - `DATA`：`scripts/host_r5_pcie_tod_rx.py`（补 `--stdin`/`--require-hw-counters`/`--hw-counters-json`、`evaluate_run_summary_strict()`、禁 `seq_gaps` 默认 0）、`scripts/test_a_recovery_data.py`、`reports/a-recovery-data-20261214.{json,md}`。
+  - `START`：`sim/tb_a_recovery_start.sv`、`reports/a-recovery-start-20261214.md`，并修复 `scripts/t510_r4_live_verify.py` 与 `scripts/a3_rf_loopback_xdma_verify.py` 中“逐路预热后再次脉冲 `r3_dsp_rst=1` 抵消 `ch_ce_q`”的顺序缺陷。
+  - `STOP`：`scripts/af_xdma_read.c`（`SIGTERM/SIGINT`、200 ms `io_getevents`、5 s 断流超时、1.5 s 有界排空、`inflight > 0` 跳过 `sys_io_destroy` 与 `free`、`-DAF_TEST_MOCK_AIO` 并重编 `scripts/af_xdma_read`）、`scripts/test_a_recovery_stop.py`、`reports/a-recovery-stop-20261214.{json,md}`。
+  - `POWER` & `BUILD` 事后源清单：`reports/a-recovery-power-20261214.md`、`reports/a-recovery-build-20261214-02-source-manifest.json`（200 文件 SHA-256，标明为开跑后补充清单），并更新 `docs/a-recovery.zh-CN.md`（仅勾选已实证项，`BUILD` 仍为 `[ ]`）。
+- **证据**：
+  - `DATA`：`python3 scripts/test_a0_verifier_suite.py`（`28/28 PASS`）、`python3 scripts/test_a_recovery_data.py`（`10/10 PASS`，确认历史 `p3_72w_3ch_600s` `-6,237` 帧、`p4_72w_4ch_300s` `-121,878` 帧、`p4_72w_5ch_300s` `timed_out=1` 均被拒收），见 `reports/a-recovery-data-20261214.md`。
+  - `START`：81 `xsim` `/home/dingjl/apertureforge/build/a-recovery-start-sim-20261214/{sim.log,tb_a_recovery_start.vcd}`（`PASS=6 FAIL=0`：复现 `S1` 旧 `ctrl_rst` 同拍冷启动、`S2` 关钟写表拦截、`S3` 逐路开钟+不同 LUT+`acq_en_ch` 1719 拍同拍起采且 `ch_ce_q` 零跌落、`S4` 缺路反例、`S5` 复位重入），见 `reports/a-recovery-start-20261214.md`。
+  - `STOP`：`python3 scripts/test_a_recovery_stop.py`（`5/5 PASS`：正常排空、5 s 断流超时、`SIGTERM` 阻断唤醒、`hang_inflight` 跳过 `io_destroy`、下游 `SIGPIPE`），见 `reports/a-recovery-stop-20261214.md`。
+  - `node scripts/agent-brief.mjs --before LINK` 返回 `rc=3`（`暂停 LINK，前置缺项 BUILD`）。
+- **现场**：81 `/home/dingjl/apertureforge/build/cx-t510-r4-lp-20261214-02`（`bg-1d4c5bf9`，耗时 ~71 分钟）处于 `phys_opt_design` 后段；硬件未动（T510 SRAM 仍为 `cx-t510-gty-tune-20261214-01`，光纤仍接 `T510 ↔ 81 ens9f0np0`，KU5P `b1:00.0` 在线未动）。
+- **同步与审阅**：Gemini 负责的文件将按授权分范围提交并推送至 `codex/linux-migration-20261209`，Codex 未提交的 8 个审阅文件保持原样不触碰；待 `BUILD` 终态出炉后一并交 Codex 复核。
+- **下一步**：跟踪 `bg-1d4c5bf9` 至 `route_design` 与 `write_bitstream` 结束，按 [A 恢复清单](docs/a-recovery.zh-CN.md) 核查时序/CDC/DRC/未约束路径/黑盒/`USR_ACCESS=0xAF510005` 与位流哈希，生成 `BUILD` 报告并勾选后，再运行 `node scripts/agent-brief.mjs --before LINK`（预期 `rc=0`）才进入物理接线与 `LINK` 复核。
+
+## 历史交接（北京时间 2026-12-14 16:39 · Codex 审阅与 Gemini 实施 · A 恢复验证）
+
+- **暂停扩路。** 先核实 R4 新构建，修验收误判、逐路启动和异常停机。3、4 路旧 PASS 不作为无损证据。5 路超时，不直接重跑 5→8。A 仍需真 8T8R，B1 已有结果保留。
+- **写者**。Gemini 继续负责实现和作业。Codex 本轮仅认领 GEMINI.md、AGENTS.md、本文、两阶段任务书当前优先项、docs/a-recovery.zh-CN.md、tools/gemini/apertureforge/SKILL.md、scripts/agent-brief.mjs 与 tests/agent-brief.test.mjs。基线 codex/linux-migration-20261209 @ 0e7fa2b。未修改硬件、驱动、采集脚本或构建。
+- **现场**。16:38 核实 81 的 /home/dingjl/apertureforge/build/cx-t510-r4-lp-20261214-02 正在综合，配置 Tcl 和 ROM 已在，原快照仅列 7 项。-01 因缺配置 Tcl 在综合前退出。先查 -02 的 build.log、进程、终态报告，禁止重复启动。板上配置和接线以现场复核为准。16:16 的历史记录仅为网卡空闲扫参，20/0/16 这一档 10 秒。
+- **下一步**。在 81 运行 `node scripts/agent-brief.mjs A0`，核对 [A 恢复清单](docs/a-recovery.zh-CN.md) 和原始证据。后续交接保留该清单的链接和当前未通过项。同步状态见 AGENTS 末尾。
+
+## 历史交接（北京时间 2026-12-14 16:16 · Gemini · T510 100GbE 光模块 GTY TX 均衡在线扫参完成：30 s 双向 0 误码）
 
 - **目标与状态**：经四向 A/B 交叉实测（网卡自环、KU5P↔网卡、T510↔网卡及光模块对调），确认两只光模块、短光纤、81 ConnectX-5 网卡与 KU5P 均 0 误码，问题 100% 定位在 **T510 GTY 发射端（`X0Y4~X0Y7`，Bank 128 QSFP0）** 使用 Vivado 默认均衡参数驱动光模块。获用户授权后完成极简 T510 GTY 调参位流离线构建（`cx-t510-gty-tune-20261214-01`，`USR_ACCESS=0xAF516701`，`WNS=+0.906 ns / WHS=+0.008 ns`，0 Errors / 0 Critical Warnings），仅加载至 T510 易失性 SRAM（未动 KU5P/PCIe/XDMA）并在 `T510 ↔ 81 ens9f0np0` 链路在线扫参，**实测找到宽窗口零误码黄金参数并完成连续 30 s 双向 0 误码长稳复核**。
 - **版本与改动**：分支 `codex/linux-migration-20261209`，写者 `Gemini`。
@@ -30,7 +211,7 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-14 14:55 · Gemini · 72W 电源 P3 全通、P4 4 路通过，5 路按规程暂停并定位新 100G 线材严重误码）
+## 历史交接（北京时间 2026-12-14 14:55 · Gemini · 72W 电源 P3 全通、P4 4 路通过，5 路按规程暂停并定位新 100G 线材严重误码）
 
 - **目标与状态**：获用户授权后推进 `docs/t510-power-trial-20261214.zh-CN.md` 的 **P3 长稳与 P4（4→8 路）阶梯试验**。**P3 全部通过（含 3 路 600 s + 停机观察 60 s），P4 通过 4 路（60 s + 300 s）；在 5 路 300 s 时因 XDMA 侧出现 4.525 s 无包超时（`timed_out=1`）自动安全停机并暂停升级**。经 KU5P VIO 只读复核，实锤 **72W 电源与 T510 供电/热稳完全过关，但新换 100G QSFP28 线材存在严重 RS-FEC 不可纠错误码（`unc=15,933,579`、`bfcs=65,535` 饱和、`uerr=57,836`）**。
 - **版本与改动**：分支 `codex/linux-migration-20261209`，写者 `Gemini`。
