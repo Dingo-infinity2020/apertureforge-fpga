@@ -348,6 +348,7 @@ class LiveBoardAdapter(BoardControlAdapter):
         vivado_bin: str = DEFAULT_VIVADO_BIN,
         ku5p_reset_tcl: Optional[str] = None,
         ku5p_vio_cmd: str = DEFAULT_KU5P_VIO_CMD,
+        expected_ku5p_usr_access: str = EXPECTED_KU5P_USR_ACCESS,
         ku5p_reset_timeout_s: float = LIVE_DEFAULT_KU5P_RESET_TIMEOUT_S,
     ) -> None:
         self.xsdb_bin = xsdb_bin
@@ -363,6 +364,7 @@ class LiveBoardAdapter(BoardControlAdapter):
         self.vivado_bin = vivado_bin
         self.ku5p_reset_tcl = ku5p_reset_tcl
         self.ku5p_vio_cmd = ku5p_vio_cmd
+        self.expected_ku5p_usr_access = str(expected_ku5p_usr_access)
         self.ku5p_reset_timeout_s = ku5p_reset_timeout_s
 
         self._active_proc_lock = threading.Lock()
@@ -533,7 +535,7 @@ class LiveBoardAdapter(BoardControlAdapter):
             elif s.startswith("OUT:vio_cmd="):
                 vio_cmd = s.split("=", 1)[1].strip().lower()
 
-        if usr_access != EXPECTED_KU5P_USR_ACCESS.lower() or vio_cmd != self.ku5p_vio_cmd.lower():
+        if usr_access != self.expected_ku5p_usr_access.lower() or vio_cmd != self.ku5p_vio_cmd.lower():
             err = f"ku5p_dp_reset_verify_mismatch:usr_access={usr_access}:vio_cmd={vio_cmd}"
             self._rec("ku5p_dp_reset_failed", epoch=epoch, error=err)
             return {
@@ -704,7 +706,7 @@ class LiveBoardAdapter(BoardControlAdapter):
         }
 
     def read_monitor_status(self, elapsed_s: float) -> Optional[str]:
-        rec = self._run_xsdb_cmd("monitor_poll", f"puts [mrd 0x{T510_REG_BASE:08X} 16]", timeout_s=self.monitor_timeout_s)
+        rec = self._run_xsdb_cmd("monitor_poll", f"puts [mrd 0x{T510_REG_BASE:08X} 16]", timeout_s=self.monitor_timeout_s, track_active=True)
         if rec["timed_out"] or rec["rc"] != 0 or rec["still_alive"]:
             err = f"monitor_cmd_failed:rc={rec['rc']}:timed_out={rec['timed_out']}"
             self._rec("monitor_poll", elapsed_s=round(elapsed_s, 4), ok=False, error=err)
@@ -936,6 +938,7 @@ class SyncDiagController:
         try:
             self._revoked = True
             self._pre_wait_ev.set()
+            self.adapter.abort_inflight_local_cmd()
             rb = self.adapter.issue_stop_write_and_readback(self.epoch, self.idle_word, reason)
             self._log("stop_done", reason=reason, readback=rb)
             return rb
@@ -1037,7 +1040,7 @@ def _run_bounded_cleanup_stop(
     return bool(valid), {
         "reason": reason,
         "ok": bool(valid),
-        "error": None if valid else val_info.get("reason"),
+        "error": None if valid else (val_info.get("reason") if isinstance(val_info, dict) else str(val_info)),
         "readback": rb,
         "validation": val_info,
         "elapsed_ms": elapsed_ms,
