@@ -8,7 +8,17 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-17 23:25 · Gemini · Epoch 460 失败独立复算、归因、对账修复与离线复验 — 离线完成，等待现场）
+## 最新交接（北京时间 2026-12-17 23:58 · Gemini · Epoch 461/462 实板 60 s A/B 短诊断与根因收敛）
+
+- **当前状态**：**实板 60 s A/B 短诊断完成，根因已显著收敛，等待现场 T510 冷上下电 + 同轴交叉验证**。本轮保留冻结位流 `T510 0xAF510008`、`KU5P 0xAF000016`、`LPM`、同步 XDMA `poll_mode=0`、NUMA 1 绑核与供电未动；Epoch 450 300 s `BOARD PASS` 与 Epoch 460 失败原始数据原样保留；1,800 s 正式长测继续暂停；`DETECTOR NOT VERIFIED`；双端 QSFP28 壳温与整板 12 V 功率继续记为未测。详报见 `reports/a-recovery-8t8r-epoch460-forensics-20261217.zh-CN.md` 第七节。
+- **实板 60 s A/B 短诊断关键结果**（Epoch 461：RFDC 重启前，`/home/dingjl/apertureforge/build/gem-diag-60s-epoch461-20261217-01`；Epoch 462：确认 `LMK reg182=0x06 (PLL1=1)` 后重启全 8 路 RFDC Tile，`/home/dingjl/apertureforge/build/gem-diag-60s-epoch462-20261217-01`）：
+  1. **射频异常（证伪单纯 LMK 冷启动假设，锁定整个 Tile 1 `ch=2/ch=3` `f_s/2` 镜像折叠）**：Epoch 461 与 Epoch 462 在链路/FEC/失锁上均全零异常（Epoch 461 达 `4,800,000 / 4,800,000` 全零丢帧），但 **RFDC 重启后 `ch=3` 仍位于镜像槽 `slot 599`（`505k`）且 `slot 400` 进一步从 `19.5k` 收敛跌至 `3.8k`**。跨 4 轮（450/460/461/462）全槽重算发现：**同属 Tile 1（唯一 `ADC1_PLL_Enable=true` 节点）的 `ch=2` 在 Epoch 450 基线就已镜像主峰（`slot 699=1,073k` vs `slot 300=552k`），`ch=3` 在 Epoch 450 也仅 9.3 dB 抑镜像（`950k` vs `326k`）**，其余 Tile 0/2/3 六路均保持 `32–53 dB` 抑镜像。
+  2. **主机脏页风暴实测坐实**：`HostProcTracer` 在两轮 60 s 实测中均抓到 5 s 切片写 `/dev/sda4 (ext4)` 使 `nr_dirty` 飙至 **`1,540,375` 页（`5.88 GiB`）**、30 s 后触发 20 s 持续刷盘；Epoch 462 在 `t+59.51 s`（写 `end.bin` 时）出现 `22.119 ms` `slow_read` 与 `1,402` 帧桥丢弃（与 D0 模型估算 `1,410` 帧误差 `< 0.6%`）。建议将采集期 `TELEM` 日志与 5 s 切片先写 `/dev/shm`、停流后落盘 `/dev/sda4`。
+  3. **现场恢复注意**：Epoch 461/462 均已安全停机（`CTRL=0x01CE0080`、`DAC_CTRL=0`、`HOST_IDLE`、`refcnt=0`）。但在 Epoch 462 后的只读寄存器排查中，临时脚本误读未映射地址 `0xB001400C` 导致 T510 `DAP` 锁存 `0x30000021`（`xcku5p` 与单一 `hw_server :3146` 正常）。**下次实板操作前请先对 T510 冷上下电，再运行 `tcl/t510_r4_8t8r_bringup.tcl` 恢复 `0xAF510008`**，并做 `ch=3` 与 `ch=0` 同轴交叉验证以区分 `ADC_T1` 与 `DAC_T1`。
+
+---
+
+## 历史交接（北京时间 2026-12-17 23:25 · Gemini · Epoch 460 失败独立复算、归因、对账修复与离线复验 — 离线完成，等待现场）
 
 - **当前状态**：**离线完成，等待现场**。本轮未动 JTAG／板卡／供电，未跑 60 s 或 600 s 实板；1,800 s 正式长测继续暂停；`DETECTOR NOT VERIFIED`。保留 Epoch 450 300 s `BOARD PASS`（`/home/dingjl/apertureforge/build/af-sync-8t8r-300s-20261217-01`）与 Epoch 460 失败原始数据（`/home/dingjl/apertureforge/build/cx-thermal-600s-epoch460-20261217-RlcyQQ`）未动。恢复总纲见 `docs/a-recovery.zh-CN.md`，完整复算与验收报告见 `reports/a-recovery-8t8r-epoch460-forensics-20261217.zh-CN.md`。
 - **三条时间线原始复算结论**（`/home/dingjl/apertureforge/build/gem-epoch460-forensics-20261217-01/forensics_report.json`）：
