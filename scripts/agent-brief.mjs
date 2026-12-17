@@ -1,9 +1,9 @@
 // Read-only Gemini/Codex briefing. No fetch, index refresh, hardware access or writes.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, realpathSync } from 'node:fs';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { hostname } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -49,7 +49,141 @@ export function remoteStatus(head, branch, result) {
   return { sha: fields[0], matches: head === fields[0] };
 }
 
+const recovery = 'docs/a-recovery.zh-CN.md';
+const offline = ['BUILD', 'DATA', 'START', 'STOP', 'POWER'];
+const live = ['LINK', ...Array.from({ length: 8 }, (_, i) => 'CH' + (i + 1))];
+
+function reportExists(name) {
+  try {
+    const path = realpathSync(resolve(root, name));
+    const allowed = [join(root, 'reports'), resolve(root, '../../build')];
+    if (!allowed.some(dir => path.startsWith(dir + sep))) return false;
+    const stat = statSync(path);
+    return stat.isFile() && stat.size > 0;
+  } catch {
+    return false;
+  }
+}
+
+// Only checks recorded prerequisites. No hardware access, no approval of report content.
+export function recoveryStatus(text, before, exists = reportExists) {
+  const ids = [...offline, ...live];
+  if (before !== undefined && !live.includes(before)) throw new Error('目标须为 LINK 或 CH1–CH8');
+  const rows = [...text.matchAll(/^- \[([ x])\] (\w+) ([^|\n]+)\|[ \t]*(.*)$/gm)];
+  if (rows.map(row => row[2]).join(',') !== ids.join(','))
+    throw new Error('恢复清单缺项、重复或顺序错误，检查 ' + recovery);
+  const pending = [];
+  for (const [line, mark, id, , note] of rows) {
+    if (mark === ' ') {
+      pending.push(id);
+      continue;
+    }
+    const file = /^证据=(.+)$/.exec(note.trim())?.[1].trim();
+    if (!file || !exists(file)) throw new Error('缺少非空证据报告 ' + line);
+    if (live.includes(id) && pending.length)
+      throw new Error(id + ' 越级勾选，前置缺项 ' + pending.join(' '));
+  }
+  const blocked = before ? pending.filter(id => ids.indexOf(id) < ids.indexOf(before)) : [];
+  return { pending, blocked, lines: rows.map(row => row[0]) };
+}
+
+export function d0Gate(report) {
+  if (report?.scope !== 'D0_HOST_AND_A0' || !Array.isArray(report.blockers))
+    throw new Error('D0 报告格式错误');
+  if (report.status === 'PREFLIGHT_ONLY' && report.blockers.length === 0 &&
+      report.host?.status === 'HOST_IDLE' && report.replay?.observed === 'OFFLINE_PASS' &&
+      report.replay?.run && report.matrix?.observed === 'OFFLINE_PASS' && report.matrix?.run &&
+      report.replay8?.observed === 'OFFLINE_PASS' && report.replay8?.run &&
+      report.stop?.observed === 'OFFLINE_PASS' && report.stop?.run &&
+      report.guard?.observed === 'OFFLINE_PASS' && report.guard?.run &&
+      report.guard?.passed === report.guard?.required && Number.isInteger(report.guard?.required) &&
+      report.guard.required === 19 && Array.isArray(report.guard.blockers) && report.guard.blockers.length === 0 &&
+      report.permission_granted === false && report.aio_release === false) return [];
+  return report.blockers.length ? report.blockers : ['D0 前置证据不完整'];
+}
+
+function d0Status() {
+  let raw;
+  try {
+    raw = execFileSync('python3', ['-B', 'af.py', 'status'], {
+      cwd: root, encoding: 'utf8', timeout: 10000, stdio: ['ignore', 'pipe', 'pipe']
+    });
+  } catch (err) {
+    if (err.status !== 3) throw new Error('D0 未核实，请到 81 运行 python3 -B af.py status');
+    raw = err.stdout;
+  }
+  const report = JSON.parse(raw);
+  const reasons = d0Gate(report);
+  console.log('D0', report.status, 'boot_id', report.host?.boot_id, '对照', report.replay?.run, 'DMA', report.matrix?.run);
+  console.log('CH8', report.replay8?.run, '停机模拟', report.stop?.run);
+  console.log('D0 启停及严格同步读', report.guard?.observed, report.guard?.passed, '/', report.guard?.required, report.guard?.run);
+  if (report.matrix?.aio_risks?.length) console.log('AIO 未排空，禁止据此复测', report.matrix.aio_risks);
+  if (reasons.length) console.log('D0 阻塞', reasons.join(' / '));
+  return reasons;
+}
+
+const buildRoot = resolve(root, '../../build');
+const physicalBaseline = 'af-sync-8t8r-300s-formal-20261216-01/8t8r_300s_formal1_multich_summary.json';
+const physicalBaselineHash = '8cf7086c1b4f6e88af8faee6bbf76be6ccf01828961886eff61995faa1237c5c';
+
+function shaFile(path) {
+  return createHash('sha256').update(readFileSync(path)).digest('hex');
+}
+
+export function a3RecoveryBaseline(report) {
+  const scope = report?.hardware_scope_note;
+  const verify = report?.supervisor_summary?.verifier_summary;
+  const banks = scope?.dac_banks_verified;
+  return report?.mode === 'LIVE_BOARD' && report.status === 'PASS' && report.n_ch === 8 &&
+    report.expected_frames === 24_000_000 && scope?.claims_full_physical_8t8r === true &&
+    scope.physical_dac_banks === 8 && Array.isArray(banks) && banks.join(',') === '0,1,2,3,4,5,6,7' &&
+    report.checks?.formal_a3_rf_signatures_ok === true && verify?.frames_good === 24_000_000 &&
+    verify.complete_timestamps === 3_000_000 && verify.incomplete_timestamps === 0;
+}
+
+function a3ShortGate(candidate) {
+  const reasons = [];
+  const baseline = join(buildRoot, physicalBaseline);
+  if (!reportExists(baseline) || shaFile(baseline) !== physicalBaselineHash ||
+      !a3RecoveryBaseline(JSON.parse(readFileSync(baseline, 'utf8'))))
+    reasons.push('物理 8T8R 300 秒对照缺失或变化');
+  if (!candidate) return [...reasons, '需要独立签核的候选构建目录'];
+  const dir = resolve(candidate);
+  const signoffPath = join(dir, 'a3-short-signoff.json');
+  if (!reportExists(signoffPath) || !realpathSync(dir).startsWith(buildRoot + sep))
+    return [...reasons, '候选构建签核缺失'];
+  const signoff = JSON.parse(readFileSync(signoffPath, 'utf8'));
+  if (signoff.scope !== 'A3_PHYSICAL_8T8R_60S' || signoff.vivado !== '2025.1' ||
+      signoff.t510 !== '0xAF510007' || signoff.ku5p !== '0xAF000016' ||
+      signoff.status !== 'OFFLINE_PASS' || signoff.wns_ns < 0 || signoff.whs_ns < 0 ||
+      !Number.isFinite(signoff.wns_ns) || !Number.isFinite(signoff.whs_ns) ||
+      typeof signoff.independent_review !== 'string' || !reportExists(signoff.independent_review))
+    reasons.push('候选构建或独立验收未签核');
+  for (const rel of ['source_snapshot.json', 't510_board_r4_8t8r_top.bit', 'checkpoints/post_route.dcp',
+                     'reports/timing.rpt', 'reports/route_status.rpt', 'reports/drc.rpt',
+                     'reports/cdc_details.rpt', 'reports/bus_skew.rpt', 'reports/check_timing.rpt',
+                     'field/bringup_t510.tcl', 'field/capture_60s.sh']) {
+    const path = join(dir, rel);
+    if (!reportExists(path) || shaFile(path) !== signoff.artifacts?.[rel])
+      reasons.push('候选产物缺失或变化 ' + rel);
+  }
+  for (const rel of ['scripts/af_sync_multich.py', 'scripts/af_sync_diag.py', 'scripts/af_dma_supervisor.py',
+                     'scripts/ku5p_vio_check.py']) {
+    if (shaFile(join(root, rel)) !== signoff.host_sources?.[rel])
+      reasons.push('主机验收代码变化 ' + rel);
+  }
+  return reasons;
+}
+
 function main(args) {
+  const before = args[0] === '--before' ? args[1] : undefined;
+  const a3Short = before === 'A3-60S';
+  const candidate = a3Short ? args[2] : undefined;
+  if (args[0] === '--before') {
+    if (args.length !== 2 && !(a3Short && args.length === 3))
+      throw new Error('用法 node scripts/agent-brief.mjs --before LINK|CH1…CH8|A3-60S [构建目录]');
+    args = [];
+  }
   const verify = args.includes('--verify-origin');
   const stages = args.filter(a => a !== '--verify-origin');
   if (stages.length > 1 || stages.some(a => !/^(A[0-3]|B[0-2])$/.test(a)))
@@ -81,20 +215,44 @@ function main(args) {
     }
     if (!stages.length) return;
   }
-  const docs = Object.fromEntries(['GEMINI.md', 'AGENTS.md', 'README.md', route, handoff].map(p => [p, read(p)]));
+  const docs = Object.fromEntries(['GEMINI.md', 'AGENTS.md', 'README.md', route, handoff, recovery].map(p => [p, read(p)]));
   if (!docs['README.md'].startsWith('# ApertureForge')) throw new Error('项目名不符');
   for (const [p, content] of Object.entries(docs)) {
     console.log(createHash('sha256').update(content).digest('hex').slice(0, 12), p);
+  }
+  const state = recoveryStatus(docs[recovery], a3Short ? 'CH2' : before);
+  console.log('A 恢复清单', recovery, '\n' + state.lines.join('\n'));
+  console.log('未完成项', state.pending.join(' ') || '无。另核 A1–A3，不能据此转段。');
+  const current = currentHandoff(docs[handoff]);
+  if (!current.includes(recovery)) throw new Error('请在最新交接中保留恢复清单链接 ' + recovery);
+  console.log('D0 离线工具与分工见 docs/d0.zh-CN.md，先核对 81 实际工作区。');
+  if (!before && process.platform === 'linux') {
+    try { d0Status(); }
+    catch (e) { console.log('D0 未核实，只允许离线工作', e.message); }
+  }
+  if (before) {
+    console.log(current);
+    const reasons = d0Status();
+    const a3Reasons = a3Short ? a3ShortGate(candidate) : [];
+    console.log('已检查清单、主机和离线对照，实板条件与授权由现场核实。');
+    const blockers = [...state.blocked, ...(reasons.length ? ['D0'] : []), ...a3Reasons];
+    if (blockers.length) {
+      console.error('暂停 ' + before + '，前置缺项 ' + blockers.join(' / '));
+      process.exitCode = 3;
+    } else {
+      console.log(before + ' 前置记录齐备。执行前仍须按任务书和电源规程复核现场。');
+    }
+    return;
   }
   if (stages.length) {
     const stage = stages[0];
     console.log(stageText(docs[route], stage));
     if (stage.startsWith('A') && stage !== 'A3') console.log(stageText(docs[route], 'A3'));
-    currentHandoff(docs[handoff]);
+    console.log(current);
   } else {
     console.log(docs['GEMINI.md']);
     console.log('任务书摘要（完整条款见 ' + route + '）\n' + docs[route].split('\n').slice(0, 5).join('\n'));
-    console.log(currentHandoff(docs[handoff]));
+    console.log(current);
     console.log('继续读 AGENTS.md 约束和末尾、当前任务书条款及原始证据。运行与硬件状态需在 81 另核。');
   }
 }

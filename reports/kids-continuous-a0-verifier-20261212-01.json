@@ -4,7 +4,7 @@
   "overall_status": "PASS",
   "checks_passed": 28,
   "checks_total": 28,
-  "elapsed_monotonic_s": 0.7559,
+  "elapsed_monotonic_s": 0.7481,
   "review_counterexamples": [
     {
       "case": "review_counterexample:control",

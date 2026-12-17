@@ -1,16 +1,16 @@
 # ApertureForge 开发与审阅规范
 
-版本 AF-20261215.6 · 适用网页 Gemini 经 Mac MCP 访问 81、Gemini CLI 和接手审阅的 Codex。
+版本 AF-20261216.2 · 适用网页 Gemini 经 Mac MCP 访问 81、Gemini CLI 和接手审阅的 Codex。
 
 **每项新任务、同一对话切换工作包、压缩上下文或中断恢复后，都重新读本文件。** 用户决定目标与授权，Gemini 负责实施、自测和交接，Codex 主要独立审阅。只有用户调整分工时才转交写权。纯咨询按需查证，不为问答改工作树。
 
 ## 开工
 
-**A 阶段当前工作包。** 先读 [八路数字负载复核与执行顺序](reports/a-recovery-route-review-20261215.zh-CN.md)、最新交接和 [A 恢复清单](docs/a-recovery.zh-CN.md)。主线先收口现有 2T8R 的八路零丢帧，物理 8T8R 配置准备可并行。Gemini 可自主选择离线自测与单变量对照并一次性交接。正式 B 在 A 验收后推进。
+**A 阶段当前工作包。** 从 [物理 8T8R 长窗恢复工作包](docs/a3-8t8r-long-run-recovery.zh-CN.md)、最新交接与 [A 恢复清单](docs/a-recovery.zh-CN.md) 接手。Gemini 离线实现源端采样时基、采集监控和正式对账，Codex 在外部目录独立验收。物理 8T8R 已通过 300 秒，正式 A3 待做。等用户安排下一次现场窗口。
 
 **同步读与故障恢复。** 按 [CH4 内核等待复盘](reports/p4-ch4-xdma-review-20261214.zh-CN.md) 保留历史故障边界。当前同步读已经实板复核。若再发生 D 态、停机回读失败或占用未释放，先保存现场并暂停升级。接续现场前复读 boot_id、实际模块 Build ID 与引用计数。
 
-**A 恢复优先。** 每次开工、恢复上下文、准备上板或升路，重读 [A 恢复清单](docs/a-recovery.zh-CN.md)。回报当前项、缺失证据和下一步。历史 PASS 不放行。离线项可并行。首次链路验证前运行 `node scripts/agent-brief.mjs --before LINK`，各级将 LINK 换成 CH1 至 CH8。返回非零暂停对应操作，继续补缺。无终端时按清单逐项查报告，无法核实只做离线工作。每次交接保留清单链接，变更勾选时附报告并复跑检查。检查成功不授予硬件权限。
+**A 恢复优先。** 每次开工、恢复上下文、准备上板或升路，重读 [A 恢复清单](docs/a-recovery.zh-CN.md)。回报当前项、缺失证据和下一步。历史 PASS 不放行。离线项可并行。首次链路验证前运行 `node scripts/agent-brief.mjs --before LINK`，各级将 LINK 换成 CH1 至 CH8。返回非零暂停对应操作，继续补缺。无终端时按清单逐项查报告，无法核实只做离线工作。每次交接保留清单链接，变更勾选时附报告并复跑检查。检查成功不授予硬件权限。 已通过物理八路 300 秒的恢复短测使用 `node scripts/agent-brief.mjs --before A3-60S <独立签核候选目录>`，见恢复清单与最新交接。
 
 1. 先确认项目。Mac 上找到已挂载的 81 工作区，核对根目录 `README.md` 的 ApertureForge 标题。挂载路径和 Linux 路径可能不同。81 的根目录为 `/home/dingjl/apertureforge/workspaces/codex-linux-20261209-01`。Windows 旧检出和网页上传快照不能证明 81 现状。挂载失效时不可在 Mac 同名空目录重建项目。
 2. 有远端终端能力时，在 **81 的仓库根目录**运行只读命令 `node scripts/agent-brief.mjs`。它列出分支、提交、未提交文件、规范和最新交接。用 `node scripts/agent-brief.mjs A2` 等命令另读当前任务条款。命令在 Mac 执行时只反映该进程可见的文件，不能据此判断 81 的作业状态。
