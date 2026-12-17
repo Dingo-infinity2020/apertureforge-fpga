@@ -13,9 +13,42 @@ foreach name {af_refclk_meter af_core100g_udp_rx af_core100g_rx_fifo af_core100g
 }
 add_files -fileset constrs_1 [file join $source constraints af_board_core100g_pcie_kids.xdc]
 set_property top af_board_r5_array_tod [get_filesets sources_1]
+set generics_list {}
 if {[llength $argv] >= 2} {
     set enable_fast_iq [lindex $argv 1]
-    set_property generic "ENABLE_FAST_IQ=${enable_fast_iq}" [get_filesets sources_1]
+    lappend generics_list "ENABLE_FAST_IQ=${enable_fast_iq}"
+}
+set bridge_bram_depth 0
+set bridge_bram_cascade 0
+set bridge_uram_extra 0
+set bridge_bram_extra 0
+set bridge_compact_keep 0
+set usr_access_override ""
+if {[llength $argv] >= 3} {
+    set bridge_bram_depth [lindex $argv 2]
+    lappend generics_list "BRIDGE_BRAM_DEPTH=${bridge_bram_depth}"
+}
+if {[llength $argv] >= 4} {
+    set bridge_bram_cascade [lindex $argv 3]
+    lappend generics_list "BRIDGE_BRAM_CASCADE=${bridge_bram_cascade}"
+}
+if {[llength $argv] >= 5} {
+    set bridge_uram_extra [lindex $argv 4]
+    lappend generics_list "BRIDGE_URAM_EXTRA=${bridge_uram_extra}"
+}
+if {[llength $argv] >= 6} {
+    set bridge_bram_extra [lindex $argv 5]
+    lappend generics_list "BRIDGE_BRAM_EXTRA=${bridge_bram_extra}"
+}
+if {[llength $argv] >= 7} {
+    set bridge_compact_keep [lindex $argv 6]
+    lappend generics_list "BRIDGE_COMPACT_KEEP=${bridge_compact_keep}"
+}
+if {[llength $argv] >= 8} {
+    set usr_access_override [lindex $argv 7]
+}
+if {[llength $generics_list] > 0} {
+    set_property generic $generics_list [get_filesets sources_1]
 }
 
 # 1. Real CMAC IP: CMACE4_X0Y0, Bank 227 (GT X0Y12~X0Y15, QSFP0), RS-FEC ON, PAUSE OFF
@@ -132,7 +165,15 @@ foreach type {max min} {
 }
 
 set_property BITSTREAM.CONFIG.UNUSEDPIN Pullnone [current_design]
-set_property BITSTREAM.CONFIG.USR_ACCESS 0xAF000014 [current_design]
+if {$usr_access_override ne ""} {
+    set_property BITSTREAM.CONFIG.USR_ACCESS $usr_access_override [current_design]
+} elseif {$bridge_uram_extra > 0 || $bridge_bram_extra > 0} {
+    set_property BITSTREAM.CONFIG.USR_ACCESS 0xAF000016 [current_design]
+} elseif {$bridge_bram_depth > 0} {
+    set_property BITSTREAM.CONFIG.USR_ACCESS 0xAF000015 [current_design]
+} else {
+    set_property BITSTREAM.CONFIG.USR_ACCESS 0xAF000014 [current_design]
+}
 write_debug_probes [file join $build af_board_r5_array_tod.ltx]
 write_bitstream [file join $build af_board_r5_array_tod.bit]
 puts AF_R5_ARRAY_TOD_CANDIDATE_READY

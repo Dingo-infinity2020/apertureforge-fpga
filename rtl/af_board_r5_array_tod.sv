@@ -11,8 +11,13 @@
 //     * vio_cmd[24]=1, vio_cmd[25]=1: 100GbE ICD v1.0 I/Q -> Bridge -> KIDs 0 -> Async Return FIFO -> 100GbE UDP TX (32B events)
 //     * vio_cmd[24]=1, vio_cmd[25]=0: 100GbE ICD v1.0 I/Q -> Bridge -> KIDs 0 -> PCIe XDMA C2H (/dev/xdma0_c2h_0, 32B events)
 module af_board_r5_array_tod #(
-    parameter integer WINDOW_CYCLES  = 10000000,
-    parameter bit     ENABLE_FAST_IQ = 1'b0
+    parameter integer WINDOW_CYCLES       = 10000000,
+    parameter bit     ENABLE_FAST_IQ      = 1'b0,
+    parameter integer BRIDGE_BRAM_DEPTH   = 0,
+    parameter integer BRIDGE_BRAM_CASCADE = 0,
+    parameter integer BRIDGE_URAM_EXTRA   = 0,
+    parameter integer BRIDGE_BRAM_EXTRA   = 0,
+    parameter bit     BRIDGE_COMPACT_KEEP = 1'b0
 ) (
     input  wire       SYS_CLK,
     // QSFP0 100GbE
@@ -450,7 +455,15 @@ module af_board_r5_array_tod #(
     wire [63:0] br_in_frames, br_out_frames, br_out_beats;
     wire [31:0] br_drop_frames;
 
-    af_core100g_pcie_bridge #(.FIFO_DEPTH(1024), .URAM_DEPTH(32768)) u_pcie_bridge (
+    af_core100g_pcie_bridge #(
+        .FIFO_DEPTH          (1024),
+        .URAM_DEPTH          (32768),
+        .BRAM_DEPTH          (BRIDGE_BRAM_DEPTH),
+        .BRAM_CASCADE_HEIGHT (BRIDGE_BRAM_CASCADE),
+        .URAM_EXTRA_DEPTH    (BRIDGE_URAM_EXTRA),
+        .BRAM_EXTRA_DEPTH    (BRIDGE_BRAM_EXTRA),
+        .COMPACT_TKEEP       (BRIDGE_COMPACT_KEEP)
+    ) u_pcie_bridge (
         .s_clk            (txusrclk2),
         .s_rst            (dp_reset),
         .cfg_enable       (to_bridge_r),

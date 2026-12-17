@@ -6,7 +6,8 @@
 // - Frame:  128 clocks (1024 new samples = hop M/2 -> 3.000 MSPS/bin)
 // - Output: 8 complex int16 samples/clk in stride-128 order: m_z_re[p], m_z_im[p] = z[128*p + t]
 module t510_pfb2048_2x_fir #(
-    parameter string ROM_DIR = "rtl/r3_rom"
+    parameter string ROM_DIR = "rtl/r3_rom",
+    parameter bit PIPELINE_TAP_SUM = 0
 ) (
     input  wire                 clk,
     input  wire                 rst,
@@ -172,16 +173,46 @@ module t510_pfb2048_2x_fir #(
     reg signed [15:0] s3_ye [0:7];
     reg signed [15:0] s3_yo [0:7];
 
-    always_ff @(posedge clk) begin
-        s3_vld <= rst_r ? 1'b0 : s2_vld;
-        s3_t   <= s2_t;
-        s3_par <= s2_par;
-        for (int ln = 0; ln < 8; ln = ln + 1) begin
-            logic signed [33:0] se, so;
-            se = (pe0[ln] + pe1[ln]) + (pe2[ln] + pe3[ln]);
-            so = (po0[ln] + po1[ln]) + (po2[ln] + po3[ln]);
-            s3_ye[ln] <= se[31:16];
-            s3_yo[ln] <= so[31:16];
+    // At 384 MHz, split the inferred three-DSP adder chain with a
+    // register between pair sums and the final sum. Preserve every bit
+    // of each signed pair until the original output slice is taken.
+    if (PIPELINE_TAP_SUM) begin : g_pipelined_tap_sum
+        reg pair_vld, pair_par;
+        reg [6:0] pair_t;
+        reg signed [32:0] pe01 [0:7], pe23 [0:7];
+        reg signed [32:0] po01 [0:7], po23 [0:7];
+
+        always_ff @(posedge clk) begin
+            pair_vld <= !rst_r && s2_vld;
+            pair_t   <= s2_t;
+            pair_par <= s2_par;
+            s3_vld   <= !rst_r && pair_vld;
+            s3_t     <= pair_t;
+            s3_par   <= pair_par;
+            for (int ln = 0; ln < 8; ln = ln + 1) begin
+                logic signed [33:0] se, so;
+                pe01[ln] <= pe0[ln] + pe1[ln];
+                pe23[ln] <= pe2[ln] + pe3[ln];
+                po01[ln] <= po0[ln] + po1[ln];
+                po23[ln] <= po2[ln] + po3[ln];
+                se = pe01[ln] + pe23[ln];
+                so = po01[ln] + po23[ln];
+                s3_ye[ln] <= se[31:16];
+                s3_yo[ln] <= so[31:16];
+            end
+        end
+    end else begin : g_original_tap_sum
+        always_ff @(posedge clk) begin
+            s3_vld <= rst_r ? 1'b0 : s2_vld;
+            s3_t   <= s2_t;
+            s3_par <= s2_par;
+            for (int ln = 0; ln < 8; ln = ln + 1) begin
+                logic signed [33:0] se, so;
+                se = (pe0[ln] + pe1[ln]) + (pe2[ln] + pe3[ln]);
+                so = (po0[ln] + po1[ln]) + (po2[ln] + po3[ln]);
+                s3_ye[ln] <= se[31:16];
+                s3_yo[ln] <= so[31:16];
+            end
         end
     end
 

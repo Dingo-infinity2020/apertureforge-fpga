@@ -22,9 +22,11 @@ module t510_r4_icd_mux8 #(
     // CMAC TX domain (322.265625 MHz)
     input  wire                 tx_clk,
     input  wire                 tx_rst,
-    input  wire                 enable,         // registered in tx_clk (no combinational CDC)
+    input  wire                 enable,         // registered science acquisition enable in tx_clk (decoupled from link_ok)
+    input  wire                 link_ok = 1'b1, // registered CMAC rx_aligned in tx_clk (gates packet TX only, never resets sample_idx)
     input  wire [7:0]           ch_enable_mask, // bit[c]=1 enables RF channel c
     input  wire [15:0]          cfg_epoch,
+    input  wire [31:0]          window_limit = 32'd0, // software commits while idle
     input  wire                 ext_pps_en,     // 0=internal 10kHz free-run, 1=external 1 PPS pin
     input  wire                 ext_pps_in,     // async external 1 PPS input (active high pulse)
     input  wire                 ext_clk_locked, // 1=external 10MHz/LMK PLL1 locked
@@ -38,11 +40,17 @@ module t510_r4_icd_mux8 #(
 
     output reg  [63:0]          stat_tx_packets,
     output reg  [31:0]          stat_fifo_drops,
-    output reg  [31:0]          stat_pps_sec
+    output reg  [31:0]          stat_pps_sec,
+    output reg                  align_lost_sticky = 1'b0,
+    output reg  [15:0]          align_lost_cnt    = 16'd0,
+    output reg  [31:0]          fault_first_sidx  = 32'd0,
+    output reg                  fault_sidx_valid  = 1'b0,
+    output reg                  dp_rst_seen       = 1'b0,
+    output reg  [31:0]          align_lost_max_cycles = 32'd0
 );
     assign m_payload_bytes = 16'd8032;
 
-    localparam integer AW = 8; // 256 deep x 513-bit = 2 full 125-beat frames per channel
+    localparam integer AW = 9; // 512 deep x 513-bit = 4 full 125-beat frames (400 us) per channel (same RAMB36E2 depth)
 
     function automatic [AW:0] bin2gray(input [AW:0] b);
         bin2gray = b ^ (b >> 1);
@@ -73,13 +81,47 @@ module t510_r4_icd_mux8 #(
     end
     wire ext_pps_rise = pps_m2 && !pps_prev;
 
-    // Synchronize global rf_rst -> tx_clk
-    (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg rf_rst_m1 = 1'b1, rf_rst_tx = 1'b1;
+    // Synchronize global rf_rst -> tx_clk (never fabricated by tx_rst)
+    (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg rf_rst_m1 = 1'b0, rf_rst_tx = 1'b0;
     always_ff @(posedge tx_clk) begin
-        if (tx_rst) begin rf_rst_m1 <= 1'b1; rf_rst_tx <= 1'b1; end
-        else begin rf_rst_m1 <= rf_rst; rf_rst_tx <= rf_rst_m1; end
+        rf_rst_m1 <= rf_rst;
+        rf_rst_tx <= rf_rst_m1;
     end
     wire tx_all_rst = tx_rst || rf_rst_tx;
+
+    // Datapath reset (tx_rst) during an active epoch permanently kills that epoch
+    // until software stops (enable=0, rf_rst=1) and starts a NEW cfg_epoch.
+    reg        active_epoch_r      = 1'b0;
+    reg [15:0] active_epoch_val    = 16'd0;
+    reg        epoch_killed_by_rst = 1'b0;
+    reg [15:0] killed_epoch        = 16'd0;
+    always_ff @(posedge tx_clk) begin
+        if (tx_rst) begin
+            if ((enable || active_epoch_r) && !epoch_killed_by_rst) begin
+                epoch_killed_by_rst <= 1'b1;
+                killed_epoch        <= active_epoch_r ? active_epoch_val : cfg_epoch;
+                dp_rst_seen         <= 1'b1;
+            end
+        end else if (rf_rst_tx && !enable) begin
+            active_epoch_r <= 1'b0;
+            if (epoch_killed_by_rst && (cfg_epoch != killed_epoch)) begin
+                epoch_killed_by_rst <= 1'b0;
+                dp_rst_seen         <= 1'b0;
+            end else if (!epoch_killed_by_rst) begin
+                dp_rst_seen         <= 1'b0;
+            end
+        end else if (enable && !epoch_killed_by_rst) begin
+            active_epoch_r   <= 1'b1;
+            active_epoch_val <= cfg_epoch;
+        end
+    end
+    wire eff_enable = enable && !epoch_killed_by_rst;
+
+    // Launch into each gated RF clock from one TX flip-flop. The TX
+    // packet state machine still sees the immediate same-domain kill.
+    reg rf_enable_tx = 1'b0;
+    always_ff @(posedge tx_clk)
+        rf_enable_tx <= !tx_rst && eff_enable;
 
     // Per-channel 1D async FIFOs (ch_rf_clk[ci] -> tx_clk) + pre-FIFO 4-deep timestamp ring
     wire [N_CH-1:0] ch_frame_ready;
@@ -103,23 +145,44 @@ module t510_r4_icd_mux8 #(
             (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg en_ch_m1 = 1'b0, en_ch = 1'b0;
             always_ff @(posedge ch_rf_clk[ci]) begin
                 if (ch_rf_rst[ci]) begin en_ch_m1 <= 1'b0; en_ch <= 1'b0; end
-                else begin en_ch_m1 <= enable; en_ch <= en_ch_m1; end
+                else begin en_ch_m1 <= rf_enable_tx; en_ch <= en_ch_m1; end
             end
 
-            // Pre-FIFO 4-slot timestamp ring (max 2 frames in 256-deep data FIFO -> 0 overflow risk)
-            reg [63:0] ts_mem [0:3];
-            reg [1:0]  wr_frm_cnt = 2'd0;
-            reg [1:0]  rd_frm_cnt = 2'd0;
+            // Pre-FIFO 8-slot timestamp ring (max 4 frames in 512-deep data FIFO -> 0 overflow risk)
+            reg [63:0] ts_mem [0:7];
+            reg [2:0]  wr_frm_cnt = 3'd0;
+            reg [2:0]  rd_frm_cnt = 3'd0;
             reg [63:0] ch_frame_idx = 64'd0;
+            // Software holds the limit fixed throughout the capture. Clock
+            // startup and DAC preload give it time to settle before enable.
+            (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *)
+            reg [31:0] window_limit_m1 = '0, window_limit_rf = '0;
+            always_ff @(posedge ch_rf_clk[ci]) begin
+                window_limit_m1 <= window_limit;
+                window_limit_rf <= window_limit_m1;
+            end
+
+            reg window_done = 1'b0;
+            reg last_window_frame = 1'b0;
+            always_ff @(posedge ch_rf_clk[ci]) begin
+                last_window_frame <= (ch_frame_idx[30:0] == window_limit_rf[30:0]);
+                if (ch_rf_rst[ci] || !en_ch) begin
+                    window_done <= 1'b0;
+                end else if (s_tod_tvalid[ci] && s_tod_tlast[ci]
+                             && window_limit_rf[31] && last_window_frame) begin
+                    window_done <= 1'b1;
+                end
+            end
 
             wire [AW:0] rd_bin_sync = gray2bin(rd_gray_s2);
             wire [AW:0] wr_used     = wr_bin - rd_bin_sync;
-            wire [AW:0] wr_free     = (9'd256) - wr_used;
+            wire [AW:0] wr_free     = 10'd512 - wr_used;
 
             reg wr_in_frame   = 1'b0;
             reg wr_drop_frame = 1'b0;
             reg drop_tog      = 1'b0;
             reg wr_has_room   = 1'b0;
+            wire admit_frame = wr_has_room && !window_done;
 
             always_ff @(posedge ch_rf_clk[ci]) begin
                 if (ch_rf_rst[ci]) begin
@@ -131,12 +194,12 @@ module t510_r4_icd_mux8 #(
                     wr_drop_frame <= 1'b0;
                     drop_tog      <= 1'b0;
                     wr_has_room   <= 1'b0;
-                    wr_frm_cnt    <= 2'd0;
+                    wr_frm_cnt    <= 3'd0;
                     ch_frame_idx  <= 64'd0;
                 end else begin
                     rd_gray_s1  <= rd_gray;
                     rd_gray_s2  <= rd_gray_s1;
-                    wr_has_room <= en_ch && (wr_free >= 9'd127);
+                    wr_has_room <= en_ch && (wr_free >= 10'd127);
 
                     if (!en_ch) begin
                         ch_frame_idx <= 64'd0;
@@ -144,18 +207,18 @@ module t510_r4_icd_mux8 #(
 
                     if (s_tod_tvalid[ci]) begin
                         if (!wr_in_frame) begin
-                            if (wr_has_room) begin
+                            if (admit_frame) begin
                                 fifo_mem[wr_bin[AW-1:0]] <= {s_tod_tlast[ci], s_tod_tdata[ci*512 +: 512]};
                                 wr_bin        <= wr_bin + 1'b1;
                                 wr_gray       <= bin2gray(wr_bin + 1'b1);
                                 ts_mem[wr_frm_cnt] <= ch_frame_idx;
-                                wr_frm_cnt    <= wr_frm_cnt + 2'd1;
+                                wr_frm_cnt    <= wr_frm_cnt + 3'd1;
                                 wr_in_frame   <= !s_tod_tlast[ci];
                                 wr_drop_frame <= 1'b0;
                             end else begin
                                 wr_in_frame   <= !s_tod_tlast[ci];
                                 wr_drop_frame <= 1'b1;
-                                if (en_ch) drop_tog <= ~drop_tog;
+                                if (en_ch && !window_done) drop_tog <= ~drop_tog;
                             end
                         end else begin
                             if (!wr_drop_frame) begin
@@ -217,12 +280,12 @@ module t510_r4_icd_mux8 #(
                     wr_gray_s1 <= '0;
                     wr_gray_s2 <= '0;
                     rd_vld_r   <= 1'b0;
-                    rd_frm_cnt <= 2'd0;
+                    rd_frm_cnt <= 3'd0;
                 end else begin
                     wr_gray_s1 <= wr_gray;
                     wr_gray_s2 <= wr_gray_s1;
                     if (ch_ts_pop[ci]) begin
-                        rd_frm_cnt <= rd_frm_cnt + 2'd1;
+                        rd_frm_cnt <= rd_frm_cnt + 3'd1;
                     end
                     if (!rd_vld_r || ch_rd_pop[ci]) begin
                         if (!fifo_empty) begin
@@ -242,7 +305,7 @@ module t510_r4_icd_mux8 #(
             reg         frame_rdy_r = 1'b0;
             always_ff @(posedge tx_clk) begin
                 if (ch_rd_rst) frame_rdy_r <= 1'b0;
-                else           frame_rdy_r <= ch_enable_mask[ci] && rd_vld_r && !ch_rd_pop[ci] && (fifo_used >= 9'd124) && (fifo_used <= 9'd256);
+                else           frame_rdy_r <= ch_enable_mask[ci] && rd_vld_r && !ch_rd_pop[ci] && (fifo_used >= 10'd124) && (fifo_used <= 10'd512);
             end
             assign ch_rd_vld[ci]      = rd_vld_r;
             assign ch_rd_word[ci]     = rd_word_r;
@@ -302,7 +365,7 @@ module t510_r4_icd_mux8 #(
         ch_rd_pop = '0;
         ch_ts_pop = '0;
         if (out_can_step) begin
-            if (!in_pkt && enable && arb_found_r) begin
+            if (!in_pkt && eff_enable && link_ok && arb_found_r) begin
                 ch_rd_pop[arb_ch_r] = 1'b1;
                 ch_ts_pop[arb_ch_r] = 1'b1;
             end else if (in_pkt && beat_idx < 8'd125 && ch_rd_vld[cur_ch]) begin
@@ -332,6 +395,10 @@ module t510_r4_icd_mux8 #(
         STREAM_ID                   // [15:0]    stream_id
     };
 
+    reg         link_ok_d     = 1'b1;
+    reg  [31:0] last_sidx_tx  = 32'd0;
+    reg  [31:0] align_lost_cur_cycles = 32'd0;
+
     always_ff @(posedge tx_clk) begin
         if (tx_all_rst) begin
             m_axis_tvalid   <= 1'b0;
@@ -346,26 +413,62 @@ module t510_r4_icd_mux8 #(
             seq_num         <= 32'd0;
             pps_sec_r       <= 32'd0;
             pps_pending     <= 1'b0;
-            stat_tx_packets <= 64'd0;
-            stat_pps_sec    <= 32'd0;
+            stat_tx_packets   <= 64'd0;
+            stat_pps_sec      <= 32'd0;
+            link_ok_d         <= link_ok;
+            if (tx_rst && (enable || active_epoch_r) && !fault_sidx_valid) begin
+                fault_sidx_valid <= 1'b1;
+                fault_first_sidx <= last_sidx_tx;
+            end
+            align_lost_cur_cycles <= 32'd0;
+            if (!tx_rst && rf_rst_tx && !enable && (!epoch_killed_by_rst || (cfg_epoch != killed_epoch))) begin
+                align_lost_sticky     <= 1'b0;
+                align_lost_cnt        <= 16'd0;
+                fault_first_sidx      <= 32'd0;
+                fault_sidx_valid      <= 1'b0;
+                align_lost_max_cycles <= 32'd0;
+            end
+            last_sidx_tx      <= 32'd0;
             for (int c = 0; c < N_CH; c = c + 1) begin
                 ch_pps_sub[c] <= 16'd0;
             end
         end else begin
+            link_ok_d <= link_ok;
+            if (eff_enable && !link_ok) begin
+                if (align_lost_cur_cycles != 32'hFFFF_FFFF) begin
+                    align_lost_cur_cycles <= align_lost_cur_cycles + 32'd1;
+                    if ((align_lost_cur_cycles + 32'd1) > align_lost_max_cycles)
+                        align_lost_max_cycles <= align_lost_cur_cycles + 32'd1;
+                end
+            end else begin
+                align_lost_cur_cycles <= 32'd0;
+            end
+            if (eff_enable && link_ok_d && !link_ok) begin
+                align_lost_sticky <= 1'b1;
+                if (align_lost_cnt != 16'hFFFF) align_lost_cnt <= align_lost_cnt + 16'd1;
+                if (!fault_sidx_valid) begin
+                    fault_sidx_valid <= 1'b1;
+                    fault_first_sidx <= last_sidx_tx;
+                end
+            end else if (eff_enable && |drop_sum_tx && !fault_sidx_valid) begin
+                fault_sidx_valid <= 1'b1;
+                fault_first_sidx <= last_sidx_tx;
+            end
             if (ext_pps_en && ext_pps_rise) begin
                 pps_sec_r   <= pps_sec_r + 32'd1;
                 pps_pending <= 1'b1;
             end
             stat_pps_sec <= pps_sec_r;
 
-            if (!in_pkt && !arb_found_r && enable && arb_found) begin
+            if (!in_pkt && !arb_found_r && eff_enable && link_ok && arb_found) begin
                 arb_found_r <= 1'b1;
                 arb_ch_r    <= arb_ch;
             end
 
             if (out_can_step) begin
                 if (!in_pkt) begin
-                    if (enable && arb_found_r) begin
+                    if (eff_enable && link_ok && arb_found_r) begin
+                        last_sidx_tx  <= ch_rd_sidx[arb_ch_r][31:0];
                         m_axis_tdata  <= {ch_rd_word[arb_ch_r][255:0], sel_hdr};
                         m_axis_tkeep  <= 64'hFFFF_FFFF_FFFF_FFFF;
                         m_axis_tlast  <= 1'b0;
