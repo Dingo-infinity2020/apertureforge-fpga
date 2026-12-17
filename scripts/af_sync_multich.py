@@ -40,6 +40,12 @@ SYSMON_MAX_TEMP_C = 85.0
 SYSMON_MIN_TEMP_C = 0.0
 SYSMON_MIN_VCCINT_V = 0.80
 SYSMON_MAX_VCCINT_V = 0.90
+# Hardened Stage A3 formal thresholds (AMD DS926 -2I: VCCINT nom 0.850V, min 0.825V,
+# SYSMON supply accuracy +/-1% = +/-8.5mV; Tj max 100C, SYSMON temp +/-3C; passive QSFP28).
+FORMAL_A3_MAX_TEMP_C = 75.0
+FORMAL_A3_TEMP_WARN_C = 70.0
+FORMAL_A3_MIN_VCCINT_V = 0.820
+FORMAL_A3_VCCINT_WARN_V = 0.825
 
 DEFAULT_PREFLIGHT_V2 = Path("/home/dingjl/apertureforge/build/cx-sync-preflight-20261215-v2")
 DEFAULT_MAINT_DIR = Path("/home/dingjl/apertureforge/build/cx-sync-maintenance-20261215-5v2qPf")
@@ -291,6 +297,8 @@ class MultiChLiveBoardAdapter(diag.LiveBoardAdapter):
         max_temp_c: float = SYSMON_MAX_TEMP_C,
         min_vccint_v: float = SYSMON_MIN_VCCINT_V,
         max_vccint_v: float = SYSMON_MAX_VCCINT_V,
+        temp_warn_c: float = FORMAL_A3_TEMP_WARN_C,
+        vccint_warn_v: float = FORMAL_A3_VCCINT_WARN_V,
         physical_dac_banks: int = 2,
         expected_t510_version: Optional[int] = None,
         expected_cap_info: Optional[int] = None,
@@ -324,6 +332,9 @@ class MultiChLiveBoardAdapter(diag.LiveBoardAdapter):
         self.max_temp_c = max_temp_c
         self.min_vccint_v = min_vccint_v
         self.max_vccint_v = max_vccint_v
+        self.temp_warn_c = temp_warn_c
+        self.vccint_warn_v = vccint_warn_v
+        self.sysmon_warnings: List[Dict[str, Any]] = []
         self.physical_dac_banks = physical_dac_banks
         self._explicit_t510_version = expected_t510_version
         self.expected_version = (
@@ -341,6 +352,7 @@ class MultiChLiveBoardAdapter(diag.LiveBoardAdapter):
         self.rf_loopback_comb = bool(rf_loopback_comb)
         self.gt_rx_lpm = bool(gt_rx_lpm)
         self.capture_last_sample_idx: Optional[int] = None
+        self.require_source_window: bool = False
         self.dac_banks_verified: List[int] = []
         self.pre_start_regs: Dict[int, int] = {}
         self.pre_stop_regs: Dict[int, int] = {}
@@ -401,6 +413,8 @@ class MultiChLiveBoardAdapter(diag.LiveBoardAdapter):
             return False, f"sysmon_missing:{stage}", {"sysmon_available": False}
         t_c = decode_sysmon_temp_c(t_raw)
         v_v = decode_sysmon_vccint_v(v_raw)
+        temp_warn = t_c >= self.temp_warn_c
+        vccint_warn = v_v < self.vccint_warn_v
         sample = {
             "t_s": round(time.monotonic() - self._t0, 3),
             "stage": stage,
@@ -408,8 +422,12 @@ class MultiChLiveBoardAdapter(diag.LiveBoardAdapter):
             "vccint_v": v_v,
             "t_raw": f"0x{t_raw:08x}",
             "v_raw": f"0x{v_raw:08x}",
+            "temp_warn": temp_warn,
+            "vccint_warn": vccint_warn,
         }
         self.sysmon_samples.append(sample)
+        if temp_warn or vccint_warn:
+            self.sysmon_warnings.append(dict(sample))
         if not (SYSMON_MIN_TEMP_C <= t_c <= self.max_temp_c):
             return False, f"sysmon_temp_out_of_range:{t_c}C:max={self.max_temp_c}C", sample
         if not (self.min_vccint_v <= v_v <= self.max_vccint_v):
@@ -509,6 +527,13 @@ class MultiChLiveBoardAdapter(diag.LiveBoardAdapter):
                         f":dp_rst={bool(cur_lfs & 0x2)}:new_cnt={new_cnt}"
                         f":first_sidx={regs[T510_REG_FAULT_FIRST_SIDX]}"
                     ), info
+                if not info.get("cmac_rx_aligned", True):
+                    return False, f"t510_cmac_rx_unlocked:0x{cur_lfs:08x}", info
+                rx_diag_live = info.get("t510_rx_diag")
+                if isinstance(rx_diag_live, dict):
+                    uncorr_v = rx_diag_live.get("rx_fec_uncorr")
+                    if isinstance(uncorr_v, int) and uncorr_v > 0:
+                        return False, f"t510_rx_fec_uncorr_nonzero:{uncorr_v}", info
         return True, None, info
 
     def read_baseline(self, epoch: int) -> Dict[str, Any]:
@@ -593,6 +618,10 @@ class MultiChLiveBoardAdapter(diag.LiveBoardAdapter):
             eq_rb = diag.parse_mrd_regs(eq_cmd["stdout"]).get(T510_REG_GT_EQ_CTRL)
             if eq_cmd["timed_out"] or eq_cmd["rc"] != 0 or eq_cmd["still_alive"] or eq_rb != eq_mode:
                 return {"ok": False, "modified": True, "error": f"gt_eq_ctrl_readback_failed:got={eq_rb}:exp={eq_mode}", "cmd": eq_cmd}
+        if self.require_source_window and regs_rst.get(0x0C) not in T510_VERSIONS_WINDOW:
+            err = f"capture_window_unsupported_firmware:0x{regs_rst.get(0x0C, 0):08x}"
+            self._rec("prepare_failed", epoch=epoch, stage="capture_window_firmware", error=err)
+            return {"ok": False, "modified": True, "error": err}
         if regs_rst.get(0x0C) in T510_VERSIONS_WINDOW:
             last = self.capture_last_sample_idx
             limit_word = (0x80000000 | last) if last is not None else 0
@@ -1216,6 +1245,14 @@ def run_sync_multich(
     require_ku5p_check: Optional[bool] = None,
     physical_dac_banks: int = 2,
     formal_a3: bool = False,
+    enforce_source_window: bool = False,
+    min_vccint_v: Optional[float] = None,
+    max_vccint_v: Optional[float] = None,
+    max_temp_c: Optional[float] = None,
+    vccint_warn_v: Optional[float] = None,
+    temp_warn_c: Optional[float] = None,
+    power_meter_spec: Optional[str] = None,
+    external_power_log: Optional[str] = None,
     allow_tail_frames: int = 0,
     allow_tail_drops: int = 0,
     max_inflight_residual: int = 0,
@@ -1285,6 +1322,23 @@ def run_sync_multich(
                     restart_inhibited=False, extra={"n_ch": n_ch, "formal_a3": True},
                 )
 
+        if enforce_source_window and not formal_a3:
+            if (
+                expected_start_sample_idx is None
+                or expected_end_sample_idx is None
+                or not (0 <= expected_start_sample_idx <= expected_end_sample_idx < (1 << 31))
+                or (expected_end_sample_idx - expected_start_sample_idx + 1) * n_ch != expected_frames
+            ):
+                return diag._write_rejected_summary(
+                    tag=tag, out_dir=out_dir, epoch=epoch, duration_s=duration_s,
+                    expected_frames=expected_frames,
+                    reason=(
+                        f"source_window_invalid_bounds:start={expected_start_sample_idx}"
+                        f":end={expected_end_sample_idx}:n_ch={n_ch}:exp_frames={expected_frames}"
+                    ),
+                    restart_inhibited=False, extra={"n_ch": n_ch, "enforce_source_window": True},
+                )
+
         # Gate 1: Persistent fault lockout
         if lock_file.exists():
             return diag._write_rejected_summary(
@@ -1337,7 +1391,25 @@ def run_sync_multich(
                 )
 
         if isinstance(adapter, MultiChLiveBoardAdapter):
-            adapter.capture_last_sample_idx = expected_end_sample_idx if formal_a3 else None
+            adapter.capture_last_sample_idx = (
+                expected_end_sample_idx if (formal_a3 or enforce_source_window) else None
+            )
+            adapter.require_source_window = bool(enforce_source_window)
+            if formal_a3:
+                if min_vccint_v is None and adapter.min_vccint_v == SYSMON_MIN_VCCINT_V:
+                    adapter.min_vccint_v = FORMAL_A3_MIN_VCCINT_V
+                if max_temp_c is None and adapter.max_temp_c == SYSMON_MAX_TEMP_C:
+                    adapter.max_temp_c = FORMAL_A3_MAX_TEMP_C
+            if min_vccint_v is not None:
+                adapter.min_vccint_v = float(min_vccint_v)
+            if max_vccint_v is not None:
+                adapter.max_vccint_v = float(max_vccint_v)
+            if max_temp_c is not None:
+                adapter.max_temp_c = float(max_temp_c)
+            if vccint_warn_v is not None:
+                adapter.vccint_warn_v = float(vccint_warn_v)
+            if temp_warn_c is not None:
+                adapter.temp_warn_c = float(temp_warn_c)
         controller = diag.SyncDiagController(adapter, epoch=epoch)
         controller.live_word = (epoch << 16) | live_low
         controller.idle_word = (epoch << 16) | diag.CTRL_IDLE_LOW
@@ -1617,11 +1689,15 @@ def run_sync_multich(
         # The bounded producer has finished before the reader can receive its
         # last frame. Its programmed limit and the final source snapshot must
         # still agree after stop, independently of the host frame counters.
-        bounded_source = formal_a3 and ref_regs.get(0x0C) in T510_VERSIONS_WINDOW
+        bounded_source = (
+            (formal_a3 and ref_regs.get(0x0C) in T510_VERSIONS_WINDOW)
+            or (enforce_source_window and expected_end_sample_idx is not None)
+        )
         if bounded_source:
             expected_limit = 0x80000000 | expected_end_sample_idx
             checks["source_window_verified"] = (
-                adapter.stop_regs.get(T510_REG_WINDOW_LIMIT) == expected_limit
+                ref_regs.get(0x0C) in T510_VERSIONS_WINDOW
+                and adapter.stop_regs.get(T510_REG_WINDOW_LIMIT) == expected_limit
                 and t510_tx_delta == expected_frames
                 and t510_drop_delta == 0
                 and t510_tx_delta == adapter.stop_regs.get(0x2C, -1) - ref_regs.get(0x2C, -2)
@@ -2107,6 +2183,23 @@ def run_sync_multich(
             "ku5p_reset": ku5p_reset,
             "ku5p_after": ku5p_after,
             "sysmon_summary": sysmon_summary,
+            "thermal_power_guard": {
+                "on_chip_sysmon_thresholds": {
+                    "min_vccint_v": float(adapter.min_vccint_v) if isinstance(getattr(adapter, "min_vccint_v", None), (int, float)) else SYSMON_MIN_VCCINT_V,
+                    "vccint_warn_v": float(adapter.vccint_warn_v) if isinstance(getattr(adapter, "vccint_warn_v", None), (int, float)) else FORMAL_A3_VCCINT_WARN_V,
+                    "max_vccint_v": float(adapter.max_vccint_v) if isinstance(getattr(adapter, "max_vccint_v", None), (int, float)) else SYSMON_MAX_VCCINT_V,
+                    "max_temp_c": float(adapter.max_temp_c) if isinstance(getattr(adapter, "max_temp_c", None), (int, float)) else SYSMON_MAX_TEMP_C,
+                    "temp_warn_c": float(adapter.temp_warn_c) if isinstance(getattr(adapter, "temp_warn_c", None), (int, float)) else FORMAL_A3_TEMP_WARN_C,
+                    "warning_count": len(adapter.sysmon_warnings) if isinstance(getattr(adapter, "sysmon_warnings", None), list) else 0,
+                    "warnings_sample": list(adapter.sysmon_warnings[:10]) if isinstance(getattr(adapter, "sysmon_warnings", None), list) else [],
+                    "note": "On-chip PL SYSMON (0xFFA50C00/04) only; separate from external board input power.",
+                },
+                "external_board_power": {
+                    "power_meter_spec": power_meter_spec,
+                    "external_power_log": external_power_log,
+                    "board_input_limits_note": "12V rail: 11.4..12.6V, I_in <= 5.5A, P_in <= 66W (vendor max 12V/6A=72W).",
+                },
+            },
             "safe_stop_records": all_stop_recs,
             "adapter_trace": adapter.trace,
             "supervisor_summary": sup,
@@ -2157,6 +2250,14 @@ def main() -> int:
     ap.add_argument("--physical-dac-banks", type=int, default=2, choices=(2, 8), help="Physical DAC banks in T510 bitstream")
     ap.add_argument("--expected-t510-version", type=lambda x: int(x, 0))
     ap.add_argument("--formal-a3", action="store_true", help="Enforce formal A3 8-ch RF signature & same-window counter conservation")
+    ap.add_argument("--enforce-source-window", action="store_true", help="Enforce hardware source window (0x50) and post-stop readback even without --formal-a3")
+    ap.add_argument("--min-vccint-v", type=float, default=None, help="Hard auto-abort PL VCCINT minimum (V); formal-a3 default 0.820V")
+    ap.add_argument("--max-vccint-v", type=float, default=None, help="Hard auto-abort PL VCCINT maximum (V); default 0.90V")
+    ap.add_argument("--max-temp-c", type=float, default=None, help="Hard auto-abort PL die temperature maximum (C); formal-a3 default 75.0C")
+    ap.add_argument("--vccint-warn-v", type=float, default=None, help="Live telemetry VCCINT warning level (V); default 0.825V")
+    ap.add_argument("--temp-warn-c", type=float, default=None, help="Live telemetry temperature warning level (C); default 70.0C")
+    ap.add_argument("--power-meter-spec", default=None, help="External board input V/I/W meter description & sampling cadence")
+    ap.add_argument("--external-power-log", default=None, help="Path to external board input power measurement log")
     args = ap.parse_args()
 
     adapter = MultiChLiveBoardAdapter(
@@ -2209,6 +2310,14 @@ def main() -> int:
         expected_rf_signatures=args.expected_rf_signatures,
         physical_dac_banks=args.physical_dac_banks,
         formal_a3=args.formal_a3,
+        enforce_source_window=args.enforce_source_window,
+        min_vccint_v=args.min_vccint_v,
+        max_vccint_v=args.max_vccint_v,
+        max_temp_c=args.max_temp_c,
+        vccint_warn_v=args.vccint_warn_v,
+        temp_warn_c=args.temp_warn_c,
+        power_meter_spec=args.power_meter_spec,
+        external_power_log=args.external_power_log,
         max_inflight_residual=args.max_inflight_residual,
         auto_tail_drops=args.auto_tail_drops,
         rf_loopback_comb=args.rf_loopback_comb,

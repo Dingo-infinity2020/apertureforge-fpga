@@ -141,47 +141,97 @@ export function a3RecoveryBaseline(report) {
     verify.complete_timestamps === 3_000_000 && verify.incomplete_timestamps === 0;
 }
 
-function a3ShortGate(candidate) {
+export function a3ShortGate(candidate, opts = {}) {
+  const effBuildRoot = opts.buildRoot ?? buildRoot;
+  const effRoot = opts.root ?? root;
+  const target = opts.target ?? 'A3-60S';
+  const fileUnder = (p, bases) => {
+    try {
+      const rp = realpathSync(resolve(effRoot, p));
+      if (!bases.some(b => rp.startsWith(realpathSync(b) + sep))) return false;
+      const st = statSync(rp);
+      return st.isFile() && st.size > 0;
+    } catch { return false; }
+  };
+  const buildFileOk = p => fileUnder(p, [effBuildRoot]);
+  const anyKnownFileOk = p => fileUnder(p, [effBuildRoot, effRoot]);
   const reasons = [];
-  const baseline = join(buildRoot, physicalBaseline);
-  if (!reportExists(baseline) || shaFile(baseline) !== physicalBaselineHash ||
-      !a3RecoveryBaseline(JSON.parse(readFileSync(baseline, 'utf8'))))
-    reasons.push('物理 8T8R 300 秒对照缺失或变化');
+  if (!opts.skipBaseline) {
+    const baseline = join(effBuildRoot, physicalBaseline);
+    if (!buildFileOk(baseline) || shaFile(baseline) !== physicalBaselineHash ||
+        !a3RecoveryBaseline(JSON.parse(readFileSync(baseline, 'utf8'))))
+      reasons.push('物理 8T8R 300 秒对照缺失或变化');
+  }
   if (!candidate) return [...reasons, '需要独立签核的候选构建目录'];
   const dir = resolve(candidate);
   const signoffPath = join(dir, 'a3-short-signoff.json');
-  if (!reportExists(signoffPath) || !realpathSync(dir).startsWith(buildRoot + sep))
+  if (!buildFileOk(signoffPath) || !realpathSync(dir).startsWith(realpathSync(effBuildRoot) + sep))
     return [...reasons, '候选构建签核缺失'];
   const signoff = JSON.parse(readFileSync(signoffPath, 'utf8'));
-  if (signoff.scope !== 'A3_PHYSICAL_8T8R_60S' || signoff.vivado !== '2025.1' ||
-      signoff.t510 !== '0xAF510007' || signoff.ku5p !== '0xAF000016' ||
+  const validT510 = signoff.t510 === '0xAF510007' || signoff.t510 === '0xAF510008';
+  const validScope = signoff.scope === 'A3_PHYSICAL_8T8R_60S' ||
+    (signoff.t510 === '0xAF510008' && signoff.scope === 'A3_PHYSICAL_8T8R_300S');
+  if (!validScope || signoff.vivado !== '2025.1' ||
+      !validT510 || signoff.ku5p !== '0xAF000016' ||
       signoff.status !== 'OFFLINE_PASS' || signoff.wns_ns < 0 || signoff.whs_ns < 0 ||
       !Number.isFinite(signoff.wns_ns) || !Number.isFinite(signoff.whs_ns) ||
-      typeof signoff.independent_review !== 'string' || !reportExists(signoff.independent_review))
+      typeof signoff.independent_review !== 'string' || !buildFileOk(signoff.independent_review))
     reasons.push('候选构建或独立验收未签核');
-  for (const rel of ['source_snapshot.json', 't510_board_r4_8t8r_top.bit', 'checkpoints/post_route.dcp',
-                     'reports/timing.rpt', 'reports/route_status.rpt', 'reports/drc.rpt',
-                     'reports/cdc_details.rpt', 'reports/bus_skew.rpt', 'reports/check_timing.rpt',
-                     'field/bringup_t510.tcl', 'field/capture_60s.sh']) {
+  if (target === 'A3-300S' && signoff.t510 !== '0xAF510008')
+    reasons.push('A3-300S 预检要求已签核 0xAF510008 候选');
+  const requiredArtifacts = [
+    'source_snapshot.json', 't510_board_r4_8t8r_top.bit', 'checkpoints/post_route.dcp',
+    'reports/timing.rpt', 'reports/route_status.rpt', 'reports/drc.rpt',
+    'reports/cdc_details.rpt', 'reports/bus_skew.rpt', 'reports/check_timing.rpt',
+    'field/bringup_t510.tcl', 'field/capture_60s.sh',
+  ];
+  if (signoff.t510 === '0xAF510008') requiredArtifacts.push('field/capture_300s.sh');
+  const artifactKeys = new Set([...requiredArtifacts, ...Object.keys(signoff.artifacts || {})]);
+  for (const rel of artifactKeys) {
     const path = join(dir, rel);
-    if (!reportExists(path) || shaFile(path) !== signoff.artifacts?.[rel])
+    if (!buildFileOk(path) || shaFile(path) !== signoff.artifacts?.[rel])
       reasons.push('候选产物缺失或变化 ' + rel);
   }
-  for (const rel of ['scripts/af_sync_multich.py', 'scripts/af_sync_diag.py', 'scripts/af_dma_supervisor.py',
-                     'scripts/ku5p_vio_check.py']) {
-    if (shaFile(join(root, rel)) !== signoff.host_sources?.[rel])
+  const requiredHost = [
+    'scripts/af_sync_multich.py', 'scripts/af_sync_diag.py',
+    'scripts/af_dma_supervisor.py', 'scripts/ku5p_vio_check.py',
+  ];
+  const hostKeys = new Set([...requiredHost, ...Object.keys(signoff.host_sources || {})]);
+  for (const rel of hostKeys) {
+    const path = join(effRoot, rel);
+    if (!anyKnownFileOk(path) || shaFile(path) !== signoff.host_sources?.[rel])
       reasons.push('主机验收代码变化 ' + rel);
+  }
+  if (signoff.t510 === '0xAF510008') {
+    if (signoff.cdc_audit?.status !== 'PASS' || signoff.cdc_audit?.black_boxes !== 0)
+      reasons.push('0xAF510008 CDC 路由签核未通过');
+    const indEntries = Object.entries(signoff.independent_evidence || {});
+    if (!indEntries.length) reasons.push('0xAF510008 独立证据哈希缺失');
+    for (const [absPath, expHash] of indEntries) {
+      if (!buildFileOk(absPath) || shaFile(absPath) !== expHash)
+        reasons.push('独立证据缺失或变化 ' + absPath);
+    }
+    const depEntries = Object.entries(signoff.field_dependencies || {});
+    const depKeys = depEntries.map(([k]) => k);
+    for (const must of ['af_xdma_sync_read', 'af_a0_verify', 'ku5p_vio_helper.tcl', 'psu_init.tcl']) {
+      if (!depKeys.some(k => k.endsWith('/' + must) || k === must))
+        reasons.push('现场依赖哈希缺失 ' + must);
+    }
+    for (const [absPath, expHash] of depEntries) {
+      if (!anyKnownFileOk(absPath) || shaFile(absPath) !== expHash)
+        reasons.push('现场依赖缺失或变化 ' + absPath);
+    }
   }
   return reasons;
 }
 
 function main(args) {
   const before = args[0] === '--before' ? args[1] : undefined;
-  const a3Short = before === 'A3-60S';
+  const a3Short = before === 'A3-60S' || before === 'A3-300S';
   const candidate = a3Short ? args[2] : undefined;
   if (args[0] === '--before') {
     if (args.length !== 2 && !(a3Short && args.length === 3))
-      throw new Error('用法 node scripts/agent-brief.mjs --before LINK|CH1…CH8|A3-60S [构建目录]');
+      throw new Error('用法 node scripts/agent-brief.mjs --before LINK|CH1…CH8|A3-60S|A3-300S [构建目录]');
     args = [];
   }
   const verify = args.includes('--verify-origin');
@@ -233,7 +283,7 @@ function main(args) {
   if (before) {
     console.log(current);
     const reasons = d0Status();
-    const a3Reasons = a3Short ? a3ShortGate(candidate) : [];
+    const a3Reasons = a3Short ? a3ShortGate(candidate, { target: before }) : [];
     console.log('已检查清单、主机和离线对照，实板条件与授权由现场核实。');
     const blockers = [...state.blocked, ...(reasons.length ? ['D0'] : []), ...a3Reasons];
     if (blockers.length) {
