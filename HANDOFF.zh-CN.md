@@ -8,7 +8,28 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-17 14:24 · AGY · 60s 33/33 PASS（含 9 GiB 原始切片+PL SYSMON）/ 0xAF510008 实现中）
+## 最新交接（北京时间 2026-12-17 16:45 · AGY · 0xAF510008 签核与 LPM 60s 33/33 PASS + 8 路 4 档射频表征完成）
+
+- **目标与状态**：按 [A 恢复清单](docs/a-recovery.zh-CN.md) 与 [两阶段任务书](docs/kids-continuous-milestones.zh-CN.md) 完成 Stage A3 关键前置根因加固与射频实测，当前已具备进入正式 300 s / 1,800 s 长测授权评审的条件。
+  - **已证实（`ROUTED PASS`）**：T510 `0xAF510008`（`/home/dingjl/apertureforge/build/agy-t510-8t8r-cmac-diag-20261217-01`，`build.exit=0`）完整收敛：`WNS=+0.004 ns / WHS=+0.010 ns / WPWS=+0.454 ns`（`0` 违例），`484,694` 全布通 `0` 路由错误，`drc.rpt` `0` Errors / `0` Critical Warnings，`760 BRAM36 (+0)`，`29.374 W`，全部新增诊断与控制 CDC 为 `CDC-3 Safe`；位流 `t510_board_r4_8t8r_top.bit` SHA-256 `c5ddbd8d054d0d38d2999a31987b44cca298f3fe0c36b4c18af0a30f622b069e`。
+  - **已证实（`BOARD PASS` 33/33）**：T510 加载 `0xAF510008`（[t510_r4_8t8r_bringup.tcl](tcl/t510_r4_8t8r_bringup.tcl)）+ KU5P `0xAF000016` + 主机 `agy-sync-host-20261217-03` 完成 60 s 物理 8T8R DFE (`-07`) vs LPM (`-08`, epoch `411`) 对比实测；**LPM `-08` 一次 `33/33 BOARD PASS`**：`4,800,000/4,800,000` 帧四段严格守恒、`bridge_drop=0`、`residual=0`、**双向 0 RS-FEC 误码（T510 RX `0/0`、KU5P RX `0/0`、`align_lost_cnt=0`）**、PL 结温 `33.96 → 60.38 °C`（略低于 DFE `60.61 °C`）、`VCCINT` 最低 `0.8251 V`（守住 `0.825 V` 下限）、`max_read_dur_ms=2.998 ms`（`0` 次 `>=3.0 ms`）、1 s×3 切片 `SHA256SUMS` 校验通过。
+  - **已证实（长测隐患修复）**：修复 `prepare_gt_eq` 重锁瞬态清零时序并增加 5 s 实时 `t510_rx_diag` 采集；定位 `-07` 赛后单次 `locks=0x3e00f00f` 为 Vivado VIO BSCAN 16-bit 滑移（`af_board_r5_array_tod.sv` 中 `bits[27:22]` 硬件恒为 `6'd0`），新增版本化 [ku5p_vio_helper.tcl](tcl/ku5p_vio_helper.tcl)（恒零位非零自动重试，不屏蔽真实失锁）并设为默认。
+  - **已证实（Stage A3 8 路 4 档射频表征 `af-a3-rf-char-20261217-01`）**：在 `0xAF510008`（LPM）上以 [af_a3_rf_char.py](scripts/af_a3_rf_char.py) 完成 4 档各 2 s 物理回环表征（PL 峰值 `≤46.68 °C`、全 4 档双向 `0` FEC、`0` 削顶）：
+    - `dark_noise`：8 路中位底噪 `595.6–622.2 LSB`（`1.39–1.55 LSB/√Hz`），`slot 756` (`2688 MHz = 7×384 MHz`) 见微小公用时钟杂散；
+    - `single_tone`：`8/8 (100%)`，SNR 中位 `59.57 dB`，原始实测 SSB Welch NSD 中位 **`-112.11 dBc/Hz`**，最差串扰 `-42.65` 至 `-60.75 dB`；
+    - `sparse_multitone`：`64/64 (100%)`，SNR 中位 `45.96 dB`，原始 SSB NSD 中位 **`-100.56 dBc/Hz`**；
+    - `comb_1000`（8,000 路同步物理射频音，Schroeder 相位 crest `1.876`）：**`7,484/8,000 (93.55%)`** 命中 `≥12 dB`（CH0 `100.0%`、CH1 `99.9%`、CH7 `99.5%`、CH6 `99.3%`），SNR 中位 `25.17 dB`，原始 SSB NSD 中位 **`-79.52 dBc/Hz`**；定位 CH2/CH3/CH5 单音 `999-slot` 镜像为 TI-ADC `Fs/2` 交织镜像（宽带 1,000 音梳下 CH2 中位性能已与 CH0 一致）。
+  - **未验证 / 待授权**：300 s 及 1,800 s 正式长测窗口（需用户明确授权，谨慎关注 T510 被动散热 100GbE 光模块与板载风扇热余量）、外置整板输入功率量测（或用户登记豁免）、可选主机 `xdma poll_mode=1`（需 `sudo` 授权）；**`DETECTOR NOT VERIFIED`**。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，即将提交并推送至 GitHub。本轮新增/修改：`tcl/t510_r4_8t8r_bringup.tcl`、`tcl/ku5p_vio_helper.tcl`、`scripts/af_sync_multich.py`、`scripts/af_a3_rf_char.py`、`reports/a-recovery-8t8r-0xaf510008-rfchar-20261217.zh-CN.md`、`HANDOFF.zh-CN.md`、`AGENTS.md`。
+- **证据**：
+  - 正式综合报告：[0xAF510008 签核、DFE vs LPM 对比与 8 路 4 档射频表征报告](reports/a-recovery-8t8r-0xaf510008-rfchar-20261217.zh-CN.md)
+  - 60 s LPM `33/33 BOARD PASS`：`/home/dingjl/apertureforge/build/af-sync-8t8r-60s-20261217-08`（epoch 411）；DFE 对照 `-06`/`-07` 均完整保留
+  - 8 路 4 档 RF 表征：`/home/dingjl/apertureforge/build/af-a3-rf-char-20261217-01/a3_rf_char_summary.json`
+  - 离线全量回归：`node --test "tests/*.test.mjs"` `36/36 PASS`；`python3 scripts/test_af_sync_multich.py` `72/72 PASS`（`/home/dingjl/apertureforge/build/af-sync-multich-offline-02vascpi`）；`node scripts/agent-brief.mjs` 退出 `0`
+- **现场状态**：T510 当前运行 `0xAF510008`（idle、`DAC_CTRL=0`、LPM 模式、冷态 ~34 °C），KU5P `0xAF000016` 在线，Ubuntu 81 `xdma refcnt=0`（`HOST_IDLE`），无后台作业。
+- **下一步**：请用户确认（1）是否授权执行 **300 s** 及 **1,800 s** 正式 8T8R 窗口（`0xAF510008` LPM + `--slice-sec 5`），（2）外置整板功率计实测安排，（3）是否需要 `sudo` 启用 `xdma poll_mode=1` 进一步消除 `2–3 ms` 核态滴答尾延迟。
+
+## 历史交接（北京时间 2026-12-17 14:24 · AGY · 60s 33/33 PASS（含 9 GiB 原始切片+PL SYSMON）/ 0xAF510008 实现中）
 
 - **目标与状态**：按 [A 恢复清单](docs/a-recovery.zh-CN.md) 与 [两阶段任务书](docs/kids-continuous-milestones.zh-CN.md) 推进 Stage A3 根因整改与余量加固。
   - **已证实（`BOARD PASS` 33/33）**：T510 冷复位后加载签核 `0xAF510007` + KU5P `0xAF000016` + 新冻结主机产物 [agy-sync-host-20261217-03](/home/dingjl/apertureforge/build/agy-sync-host-20261217-03/binary-sha256.txt)，完成 60 s 物理 8T8R 正式短测 `af-sync-8t8r-60s-20261217-04`（epoch `407`，NUMA 1 隔离、`--watchdog-thread --mlock --reader-cpu 24 --writer-cpu 26 --verifier-cpus 28,30 --slice-sec 5`）：
@@ -19,11 +40,12 @@
 - **版本与改动**：分支 `codex/linux-migration-20261209`，`HEAD = 2849cad`，未提交/未推送。新增/更新文件含 `scripts/af_xdma_sync_read.c`、`scripts/af_a0_verify.c`、`scripts/af_dma_supervisor.py`、`scripts/af_sync_multich.py`、`scripts/analyze_a3_raw_slices.py`、`rtl/t510_r4_icd_mux8.sv`、`rtl/t510_rfdc_r4_8t8r_engine.sv`、`rtl/t510_rfdc_r4_8t8r_engine_wrap.v`、`rtl/t510_board_r4_8t8r_top.sv`、`tcl/t510_r4_8t8r_build.tcl`、`constraints/t510_r4_8t8r_100g.xdc`、`sim/tb_t510_8t8r.sv`、`HANDOFF.zh-CN.md`、`AGENTS.md`、`docs/a-recovery.zh-CN.md`。
 - **证据**：
   - 60 s 33/33 PASS 正式报告：[8T8R 60s 主机余量与原始切片闭环报告](reports/a-recovery-8t8r-live-60s-slices-20261217.zh-CN.md)；原始产物 `/home/dingjl/apertureforge/build/af-sync-8t8r-60s-20261217-04/{af-sync-8t8r-60s-20261217-04_multich_summary.json,af-sync-8t8r-60s-20261217-04_rx.json,af-sync-8t8r-60s-20261217-04_reader.stderr.log,sysmon_live.jsonl,slices/SHA256SUMS}`
+  - 60 s 连续复测 `af-sync-8t8r-60s-20261217-05`（epoch `408`）：**`33/33 BOARD PASS`**，`4,800,000/4,800,000` 帧守恒、`bridge_drop=0`、**`max_gap_ms = 2.350 ms`（300,000 次读零次 `>= 3.0 ms`，`99.95% < 0.25 ms`）**、`max_user_gap_ms = 0.094 ms`、PL SYSMON `34.66 → 61.58 °C / 0.8243–0.8468 V`、1 s×3 切片 `SHA256SUMS` 齐全；对照证实 `bringup_t510.tcl` 写 `0x1C4` 未清 `XRFDC_DAC_VOP_CTRL_REG_UPDT_MASK`，8 路 DAC 实际一直工作在默认 ~20 mA（非 40.5 mA 满格）。
   - 前序 60 s 诊断失败记录（保留）：`/home/dingjl/apertureforge/build/af-sync-8t8r-60s-20261217-03`（含 `rf_slice_analysis.json`）
   - 主机冻结目录：`/home/dingjl/apertureforge/build/agy-sync-host-20261217-03`（`af_xdma_sync_read` `6f9bafc2...`，`af_a0_verify` `c3a87bfe...`）；D0 全套刷新 `PREFLIGHT_ONLY / blockers: []`；`test_af_sync_multich.py` `72/72 PASS`（`af-sync-multich-offline-8lkmzyjz`）
   - `0xAF510008` XSim 12/12 PASS：`/home/dingjl/apertureforge/build/agy-sim-t510-8t8r-20261217-04/xsim.log`；Vivado 2025.1 运行中：`/home/dingjl/apertureforge/build/agy-t510-8t8r-cmac-diag-20261217-01`（`PID 2331758`）
 - **现场**：81 `boot_id = d7f12283-64c7-4f39-865c-cf180a600863`，`xdma refcnt = 0`（`HOST_IDLE`），KU5P `0xAF000016` 链路 UP，T510 `0xAF510007` 已安全停机降温（`DAC_CTRL=0`、`restart_inhibited=false`）。
-- **同步与审阅**：按用户指令将 81 全部已验改动与 `0xAF510008` 构建中源码分 4 笔本地提交收口于 `codex/linux-migration-20261209`；81 经本地代理 `127.0.0.1:7897` 可达 GitHub（远端仍为 `53c8443`），待用户补充 81 GitHub 推送凭据后执行推送。
+- **同步与审阅**：已于 14:57 完成 GitHub 推送并经 81 `node scripts/agent-brief.mjs --verify-origin` 实时复核一致（`codex/linux-migration-20261209` 本地与远端均同步至 `cbb7586`）；随后追加 `-05` 实测留痕、`tcl/t510_r4_8t8r_bringup.tcl` 与 `--gt-rx-lpm` 选项（待 `0xAF510008` 验证后一并提交推送）。
 - **下一步**：(1) 等 `agy-t510-8t8r-cmac-diag-20261217-01`（`0xAF510008`）完结并复核时序/CDC/DRC/功耗；(2) 上板 60 s 短测读取 T510 RX 4-lane RS-FEC 误码（对比 **DFE vs LPM** 功耗与误码）并实测 **DAC VOP 下调（如 40.5 → 20 mA）** 对 PL 温度、`VCCINT` 与 SNR 的改善；(3) 排查 CH2 `slot 699` 镜像与评估是否需给主机 `xdma` 启用 `poll_mode=1` 进一步压降 `3.96 ms` 内核单 jiffy 尾延迟；300 s 以上长测前向用户申请授权。
 
 ## 历史交接（北京时间 2026-12-17 12:44 · Gemini · 物理 8T8R 正式 1,800 秒中止分析 / 待排查散热与 100GbE 链路）
