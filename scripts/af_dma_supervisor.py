@@ -241,6 +241,8 @@ def run_supervised_capture(
     monitor_cb: Optional[Callable[[float], Optional[str]]] = None,
     monitor_interval_s: float = 1.0,
     monitor_max_stale_s: Optional[float] = None,
+    manual_stop_event: Optional[threading.Event] = None,
+    manual_stop_reason_fn: Optional[Callable[[], Optional[str]]] = None,
     reader_cmd_prefix: Optional[List[str]] = None,
     verifier_cmd_prefix: Optional[List[str]] = None,
     reader_extra_args: Optional[List[str]] = None,
@@ -419,6 +421,17 @@ def run_supervised_capture(
     fault_to_stop_confirmed_s: Optional[float] = None
     monitor_timing_lock = threading.Lock()
 
+    def _manual_stop_sig() -> Optional[str]:
+        if manual_stop_event is not None and manual_stop_event.is_set():
+            sig = None
+            if manual_stop_reason_fn is not None:
+                try:
+                    sig = manual_stop_reason_fn()
+                except Exception:  # noqa: BLE001
+                    sig = None
+            return str(sig or "SIGNAL")
+        return None
+
     def _record_fault_stop_timing(t_detect: float) -> None:
         nonlocal fault_detected_t, fault_to_stop_confirmed_s
         t_done = time.monotonic()
@@ -568,6 +581,10 @@ def run_supervised_capture(
                         if v_rc is not None:
                             abort_reasons.append(f"verifier_exited_before_ready(rc={v_rc})")
                             break
+                        msig = _manual_stop_sig()
+                        if msig is not None:
+                            abort_reasons.append(f"manual_stop_{msig}_before_start")
+                            break
                         if time.monotonic() >= ready_deadline:
                             abort_reasons.append(f"reader_ready_timeout_{eff_ready_timeout:.2f}s")
                             break
@@ -587,10 +604,23 @@ def run_supervised_capture(
                             s_t = threading.Thread(target=_run_start, daemon=True)
                             s_t.start()
                             rem_start = min(eff_start_timeout, max(0.05, deadline - time.monotonic()))
-                            s_t.join(timeout=rem_start)
+                            start_deadline = time.monotonic() + rem_start
+                            manual_during_start: Optional[str] = None
+                            while s_t.is_alive():
+                                msig = _manual_stop_sig()
+                                if msig is not None:
+                                    manual_during_start = msig
+                                    break
+                                rem_now = start_deadline - time.monotonic()
+                                if rem_now <= 0.0:
+                                    break
+                                s_t.join(timeout=min(0.02, rem_now))
                             if s_t.is_alive():
-                                start_alive_at_exit = True
-                                abort_reasons.append(f"start_stream_timeout_{rem_start:.2f}s")
+                                if manual_during_start is not None:
+                                    abort_reasons.append(f"manual_stop_{manual_during_start}_during_start_stream")
+                                else:
+                                    start_alive_at_exit = True
+                                    abort_reasons.append(f"start_stream_timeout_{rem_start:.2f}s")
                                 ct0 = time.monotonic()
                                 c_confirmed = False
                                 if cancel_start_cb is not None:
@@ -651,9 +681,18 @@ def run_supervised_capture(
                                         "error": c_err,
                                         "elapsed_ms": 0.0,
                                     }
-                                if not c_confirmed:
-                                    restart_inhibited = True
-                                invoke_safe_stop("start_stream_timeout")
+                                if manual_during_start is not None:
+                                    s_t.join(timeout=min(0.5, eff_cancel_timeout))
+                                    if s_t.is_alive():
+                                        start_alive_at_exit = True
+                                        restart_inhibited = True
+                                    t_det = time.monotonic()
+                                    invoke_safe_stop(f"manual_stop_{manual_during_start}_during_start_stream")
+                                    _record_fault_stop_timing(t_det)
+                                else:
+                                    if not c_confirmed:
+                                        restart_inhibited = True
+                                    invoke_safe_stop("start_stream_timeout")
                             elif "exc" in sbox:
                                 exc = sbox["exc"]
                                 abort_reasons.append(f"start_stream_error:{type(exc).__name__}:{exc}")
@@ -680,6 +719,16 @@ def run_supervised_capture(
                                 break
 
                             if abort_event.is_set():
+                                break
+
+                            msig = _manual_stop_sig()
+                            if msig is not None:
+                                t_det = time.monotonic()
+                                abort_reasons.append(f"manual_stop_{msig}_during_capture")
+                                mon_stop.set()
+                                abort_event.set()
+                                invoke_safe_stop(f"manual_stop_{msig}_during_capture")
+                                _record_fault_stop_timing(t_det)
                                 break
 
                             if mon_started and monitor_cb is not None and monitor_max_stale_s is not None and monitor_max_stale_s > 0.0:
@@ -716,6 +765,17 @@ def run_supervised_capture(
                                     break
 
                             time.sleep(0.02)
+            except BaseException as exc:
+                t_det = time.monotonic()
+                sig_label = getattr(exc, "sig_name", None) or (
+                    "SIGINT" if isinstance(exc, KeyboardInterrupt) else type(exc).__name__
+                )
+                abort_reasons.append(f"manual_stop_{sig_label}_interrupt")
+                mon_stop.set()
+                abort_event.set()
+                if stream_entered and not safe_stop_records:
+                    invoke_safe_stop(f"manual_stop_{sig_label}_interrupt")
+                    _record_fault_stop_timing(t_det)
             finally:
                 mon_stop.set()
                 if mon_started:

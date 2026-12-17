@@ -8,7 +8,26 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-17 19:45 · Gemini · 8T8R 热测前四项就绪：供电/光模块只读核查、停机保护 15/15 正式入口反例、DMA 相位余量仿真与 600s 热稳诊断方案，停在启动前待 Codex 复核）
+## 最新交接（北京时间 2026-12-17 20:35 · Gemini · 8T8R 600s 热测入口整改、人工停机闭环、D0/预检冻结与一页现场清单，待 Codex 独立复核）
+
+- **目标与状态**：针对 Codex 独立复核（`/home/dingjl/apertureforge/build/cx-8t8r-prethermal-review-20261217-tBJDo9/review.zh-CN.md`，结论 `HOLD`），以已通过的 300 s epoch `450` 为基线，保持 T510 `0xAF510008`、KU5P `0xAF000016`、LPM、同步 XDMA `poll_mode=0` 与 NUMA 1 绑核不变，一次完成四项离线整改与预检冻结；**本轮未启动 600 s 热测、未操作 JTAG/DAP、未改动供电，1,800 s 正式长测继续暂停**（`OFFLINE PASS / D0 PREFLIGHT_ONLY / 600s THERMAL DIAG NOT RUN / 1800s FORMAL HOLD / DETECTOR NOT VERIFIED`）。
+  - **Item 1（600 s 入口射频激励修正）**：在冻结脚本 `field/capture_600s_thermal_diag.sh` 补齐 `--rf-loopback-comb` 与 `--reject-existing-out-dir`；离线假设备回归（`01_entry_600s_rf_comb_regression`）证实 8 个 DAC bank 各装载并核验与 Epoch 450 一致的 `16,384` 字单音波形、槽位 `100–800`、源端限窗 `0x50 == 0x805B8D7F`（样本 `0..5,999,999`、`48,000,000` 帧 / `6,000,000` 完整八路时刻）、起/中/末各 5 秒切片齐全。
+  - **Item 2（值守人人工停机修复）**：在 [af_sync_diag.py](scripts/af_sync_diag.py)、[af_dma_supervisor.py](scripts/af_dma_supervisor.py) 与 [af_sync_multich.py](scripts/af_sync_multich.py) 统一接管 `SIGINT`/`SIGTERM` 及 `BaseException`；[test_a3_600s_entry_and_manual_stop.py](scripts/test_a3_600s_entry_and_manual_stop.py) 覆盖逐路预热、启流、采集三阶段及在途控制命令、停机读回失败共 **8/8 PASS**（核对无迟到启流、`CTRL` 空闲、`DAC_CTRL=0`、子进程全部回收，读回失败写 `sync_diag_lock.json` 且整轮不判通过）；原有 15 项自动停机反例在新目录复跑 **`15/15 PASS`**。
+  - **Item 3（D0 刷新、预检与冻结入口）**：刷新 `guard-test`（`19/19 OFFLINE_PASS`）、`stop-test`（`6/6 OFFLINE_PASS`）、`dma-test`（`OFFLINE_PASS`）；保留 Epoch 450 历史签核（`/home/dingjl/apertureforge/build/agy-t510-8t8r-cmac-diag-20261217-01/a3-short-signoff.json`）不动，新建冻结候选目录 `/home/dingjl/apertureforge/build/gem-t510-8t8r-600s-thermal-cand-20261217-01/` 更新全部脚本/二进制/位流/启动脚本/清单哈希；预检 `node scripts/agent-brief.mjs --before A3-300S` 返回 **`0`**；5 项访问设备前拒绝反例（缺授权、输出目录已存在、缺签核、哈希不符、D0 过期）**`5/5 PASS`**（`device_touched=false`）。
+  - **Item 4（一页可勾选现场清单）**：已冻结 `/home/dingjl/apertureforge/build/gem-t510-8t8r-600s-thermal-cand-20261217-01/field/onsite_600s_thermal_checklist.zh-CN.md`，列明获授权后的 DAP `0x30000021` 恢复与单一 `3146` 串行核对、双端 QSFP28 实物标签与壳温量测/无壳温即暂停、T510 `CMAC_STAT 0x28[4]`（已更正原 `0x18` 笔误）、整板 12 V 功率继续未测、DS926 `0.825–0.876 V` vs `0.8242 V` 及片上 SYSMON 误差下的继续/提前软停条件、值守人与独立断电方式。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，本轮负责文件：`scripts/af_sync_diag.py`、`scripts/af_dma_supervisor.py`、`scripts/af_sync_multich.py`、`scripts/test_a3_600s_entry_and_manual_stop.py`、`reports/a-recovery-8t8r-pre-thermal-readiness-20261217.zh-CN.md`、`HANDOFF.zh-CN.md`、`AGENTS.md`。恢复清单见 [A 恢复清单](docs/a-recovery.zh-CN.md)。
+- **证据与最终启动命令**：
+  - 综合报告：[8T8R 热测前就绪与复核整改报告](reports/a-recovery-8t8r-pre-thermal-readiness-20261217.zh-CN.md)
+  - 冻结候选与清单：`/home/dingjl/apertureforge/build/gem-t510-8t8r-600s-thermal-cand-20261217-01/{a3-short-signoff.json,field/capture_600s_thermal_diag.sh,field/onsite_600s_thermal_checklist.zh-CN.md}`
+  - 预检原始日志：`/home/dingjl/apertureforge/build/gem-600s-preflight-20261217-02/{preflight.log,preflight.exit,source_snapshot.json}`（`exit=0`）
+  - 14 项入口/人工停机/预检反例：`/home/dingjl/apertureforge/build/gem-600s-entry-manual-stop-20261217-02/{summary.json,source_snapshot.json}`（`14/14 PASS`）
+  - 15 项自动停机反例新目录复跑：`/home/dingjl/apertureforge/build/gem-guards-epoch450-20261217-02/{epoch450_guards_summary.json,test_af_sync_multich_clean.log,source_snapshot.json}`（`15/15 PASS`）
+  - 刷新后的 D0：`cx-d0-guard-20261217-202030-dbf4a5be`（`19/19`）、`cx-d0-stop-20261217-202039-eac7861f`（`6/6`）、`cx-d0-dma-20261217-202039-b395bc32`（`OFFLINE_PASS`）
+  - 冻结启动命令（**尚未执行**）：`LIVE_THERMAL_DIAG_AUTHORIZED=1 bash /home/dingjl/apertureforge/build/gem-t510-8t8r-600s-thermal-cand-20261217-01/field/capture_600s_thermal_diag.sh`
+- **现场状态**：本轮未访问 JTAG/板卡，T510 DAP `0x30000021` 仍待授权恢复；Ubuntu 81 `HOST_IDLE`（`xdma poll_mode=0`，`refcnt=0`，`boot_id=d7f12283-64c7-4f39-865c-cf180a600863`）。
+- **下一步**：交由 Codex 独立复核本轮提交与新证据目录；复核通过且现场逐项勾选 `onsite_600s_thermal_checklist.zh-CN.md`（含 DAP 授权恢复、双端 QSFP28 实物型号与可靠壳温量测就位、独立断电就位）后，再决定是否启动 600 s 有人值守热稳定诊断（`epoch 460`）。
+
+### 历史交接（北京时间 2026-12-17 19:45 · Gemini · 8T8R 热测前四项就绪：供电/光模块只读核查、停机保护 15/15 正式入口反例、DMA 相位余量仿真与 600s 热稳诊断方案，停在启动前待 Codex 复核）
 
 - **目标与状态**：按 [A 恢复清单](docs/a-recovery.zh-CN.md)、[两阶段任务书](docs/kids-continuous-milestones.zh-CN.md) 与 Codex 独立复核（`/home/dingjl/apertureforge/build/cx-8t8r-review-20261217-xgVKp4/review.zh-CN.md`，300s `BOARD PASS` / 1,800s `HOLD`），暂停 1,800 s 正式长测，保留 T510 `0xAF510008`（LPM）、KU5P `0xAF000016`、同步 XDMA `poll_mode=0`、NUMA 1 绑核与现有供电/风道不变，以 epoch `450` 为基线一次补齐四项热测前离线证据与方案；**本轮严格停在热测启动前，未执行 600s 热测与 1,800s 长测，待 Codex 复核及现场授权**（`OFFLINE PASS / SIM PASS / BOARD READ-ONLY VERIFIED / 600s THERMAL DIAG NOT RUN / 1800s FORMAL HOLD / DETECTOR NOT VERIFIED`）。
   - **Item 1（供电与光模块测温只读核查）**：

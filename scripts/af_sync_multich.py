@@ -19,6 +19,8 @@ import argparse
 import json
 import math
 import os
+import signal
+import threading
 import subprocess
 import sys
 import time
@@ -275,6 +277,14 @@ def run_host_doctor_check() -> Dict[str, Any]:
         return {"ok": ok, "rc": cp.returncode, "doctor": data, "stderr": cp.stderr.strip()}
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "rc": -1, "error": f"{type(exc).__name__}:{exc}"}
+
+
+class ManualStopInterrupt(BaseException):
+    """Raised on SIGINT/SIGTERM outside supervisor loop to trigger bounded safe-stop cleanup."""
+
+    def __init__(self, sig_name: str) -> None:
+        super().__init__(f"manual_stop_{sig_name}")
+        self.sig_name = sig_name
 
 
 class MultiChLiveBoardAdapter(diag.LiveBoardAdapter):
@@ -612,7 +622,7 @@ class MultiChLiveBoardAdapter(diag.LiveBoardAdapter):
             "after 20",
             f"puts [mrd 0x{diag.T510_REG_BASE:08X} 26]",
         ])
-        rec_rst = self._run_xsdb_cmd("prepare_global_reset", "\n".join(rst_lines), timeout_s=self.cmd_timeout_s)
+        rec_rst = self._run_xsdb_cmd("prepare_global_reset", "\n".join(rst_lines), timeout_s=self.cmd_timeout_s, track_active=True)
         if rec_rst["timed_out"] or rec_rst["rc"] != 0 or rec_rst["still_alive"]:
             err = f"prepare_global_reset_failed:rc={rec_rst['rc']}:timed_out={rec_rst['timed_out']}"
             self._rec("prepare_failed", epoch=epoch, stage="global_reset", error=err)
@@ -646,7 +656,7 @@ class MultiChLiveBoardAdapter(diag.LiveBoardAdapter):
                 f"puts [mrd 0x{eq_addr:08X} 1]",
             ])
             eq_tcl = "\n".join(eq_lines)
-            eq_cmd = self._run_xsdb_cmd("prepare_gt_eq", eq_tcl, timeout_s=self.cmd_timeout_s)
+            eq_cmd = self._run_xsdb_cmd("prepare_gt_eq", eq_tcl, timeout_s=self.cmd_timeout_s, track_active=True)
             eq_rb = diag.parse_mrd_regs(eq_cmd["stdout"]).get(T510_REG_GT_EQ_CTRL)
             if eq_cmd["timed_out"] or eq_cmd["rc"] != 0 or eq_cmd["still_alive"] or eq_rb != eq_mode:
                 return {"ok": False, "modified": True, "error": f"gt_eq_ctrl_readback_failed:got={eq_rb}:exp={eq_mode}", "cmd": eq_cmd}
@@ -662,6 +672,7 @@ class MultiChLiveBoardAdapter(diag.LiveBoardAdapter):
                 "prepare_capture_window",
                 f"mwr 0x{addr:08X} 0x{limit_word:08X}\nputs [mrd 0x{addr:08X} 1]",
                 timeout_s=self.cmd_timeout_s,
+                track_active=True,
             )
             written = diag.parse_mrd_regs(window_cmd["stdout"]).get(T510_REG_WINDOW_LIMIT)
             if window_cmd["timed_out"] or window_cmd["rc"] != 0 or window_cmd["still_alive"] or written != limit_word:
@@ -704,9 +715,11 @@ class MultiChLiveBoardAdapter(diag.LiveBoardAdapter):
                         dac_lines.append(f"mwr 0x{T510_DAC_PAGE_BASE + idx * 4:08X} 0x{w:08X}")
                     dac_lines.append(f"puts [mrd 0x{diag.T510_REG_BASE + T510_REG_DAC_BANK:08X} 1]")
                     dac_lines.append(f"puts [mrd 0x{T510_DAC_PAGE_BASE:08X} {len(words)}]")
-                rec_dac = self._run_xsdb_cmd(f"prepare_dac_bank{ch}", "\n".join(dac_lines), timeout_s=max(self.cmd_timeout_s, 30.0))
-                if bin_tmp is not None:
-                    bin_tmp.unlink(missing_ok=True)
+                try:
+                    rec_dac = self._run_xsdb_cmd(f"prepare_dac_bank{ch}", "\n".join(dac_lines), timeout_s=max(self.cmd_timeout_s, 30.0), track_active=True)
+                finally:
+                    if bin_tmp is not None:
+                        bin_tmp.unlink(missing_ok=True)
                 if rec_dac["timed_out"] or rec_dac["rc"] != 0 or rec_dac["still_alive"]:
                     err = f"dac_bank{ch}_cmd_failed:rc={rec_dac['rc']}:timed_out={rec_dac['timed_out']}"
                     self._rec("prepare_failed", epoch=epoch, stage=f"dac_bank{ch}_cmd", error=err)
@@ -742,7 +755,7 @@ class MultiChLiveBoardAdapter(diag.LiveBoardAdapter):
                 self._sysmon_tcl_snippet(),
             ])
             clk_tcl = "\n".join(clk_lines)
-            rec_clk = self._run_xsdb_cmd(f"prepare_ch{ch}_clk", clk_tcl, timeout_s=self.cmd_timeout_s)
+            rec_clk = self._run_xsdb_cmd(f"prepare_ch{ch}_clk", clk_tcl, timeout_s=self.cmd_timeout_s, track_active=True)
             if rec_clk["timed_out"] or rec_clk["rc"] != 0 or rec_clk["still_alive"]:
                 err = f"prepare_ch{ch}_clk_failed:rc={rec_clk['rc']}:timed_out={rec_clk['timed_out']}"
                 self._rec("prepare_failed", epoch=epoch, stage=f"ch{ch}_clk", error=err)
@@ -769,7 +782,7 @@ class MultiChLiveBoardAdapter(diag.LiveBoardAdapter):
                     tbl_lines.append(f"mwr 0x{diag.T510_REG_BASE + 0x10:08X} 0x{addr_w:08X}")
                     tbl_lines.append(f"mwr 0x{diag.T510_REG_BASE + 0x14:08X} 0x{step_w:08X}")
                 tbl_lines.append(f'puts [format "T510_CTRL=0x%08x" [lindex [mrd -value 0x{diag.T510_REG_BASE:08X} 1] 0]]')
-                rec_tbl = self._run_xsdb_cmd(f"prepare_ch{ch}_table", "\n".join(tbl_lines), timeout_s=max(self.cmd_timeout_s, 15.0))
+                rec_tbl = self._run_xsdb_cmd(f"prepare_ch{ch}_table", "\n".join(tbl_lines), timeout_s=max(self.cmd_timeout_s, 15.0), track_active=True)
                 rb = diag.parse_t510_ctrl_line(rec_tbl["stdout"])
                 if rec_tbl["timed_out"] or rec_tbl["rc"] != 0 or rec_tbl["still_alive"] or rb is None:
                     err = f"prepare_ch{ch}_table_failed:rc={rec_tbl['rc']}:timed_out={rec_tbl['timed_out']}:rb={rb}"
@@ -1293,10 +1306,13 @@ def run_sync_multich(
     rf_loopback_comb: bool = False,
     drain_poll_timeout_s: float = 100.0,
     drain_poll_interval_s: float = KU5P_WINDOW_PERIOD_S,
+    reject_existing_out_dir: bool = False,
 ) -> Dict[str, Any]:
     """Execute a strictly guarded 1..8 CH synchronous capture."""
     if not (1 <= n_ch <= 8):
         raise ValueError(f"n_ch must be 1..8, got {n_ch}")
+    if reject_existing_out_dir and out_dir.exists():
+        raise FileExistsError(f"out_dir_already_exists:{out_dir}")
     out_dir.mkdir(parents=True, exist_ok=True)
     ch_mask = (1 << n_ch) - 1
     live_low = (ch_mask << 8) | 0x89
@@ -1461,6 +1477,38 @@ def run_sync_multich(
         phase_timestamps: Dict[str, Any] = {"prepare_start_utc": diag.utc_now()}
         host_before = capture_host_snapshot() if not dry_run else {"skipped": True}
 
+        # Unified SIGINT / SIGTERM manual-stop handler (main thread only; restored in finally)
+        manual_stop_event = threading.Event()
+        sig_state: Dict[str, Any] = {
+            "in_supervisor": False,
+            "in_cleanup": False,
+            "sig_name": None,
+            "count": 0,
+        }
+        prev_sigint = None
+        prev_sigterm = None
+        installed_signals = False
+        if threading.current_thread() is threading.main_thread():
+            def _handle_manual_stop(signum: int, _frame: Any) -> None:
+                sname = "SIGINT" if signum == signal.SIGINT else (
+                    "SIGTERM" if signum == signal.SIGTERM else f"SIG{signum}"
+                )
+                sig_state["count"] += 1
+                if sig_state["sig_name"] is None:
+                    sig_state["sig_name"] = sname
+                manual_stop_event.set()
+                if sig_state["in_cleanup"]:
+                    return
+                if sig_state["in_supervisor"]:
+                    return
+                raise ManualStopInterrupt(sname)
+
+            prev_sigint = signal.getsignal(signal.SIGINT)
+            prev_sigterm = signal.getsignal(signal.SIGTERM)
+            signal.signal(signal.SIGINT, _handle_manual_stop)
+            signal.signal(signal.SIGTERM, _handle_manual_stop)
+            installed_signals = True
+
         # Gate 4: T510 idle baseline + SYSMON
         baseline = adapter.read_baseline(epoch)
         if (formal_a3 and baseline.get("ok")
@@ -1501,26 +1549,44 @@ def run_sync_multich(
                 extra={"n_ch": n_ch, "baseline": baseline, "ku5p_reset": ku5p_reset},
             )
 
-        # Gate 6: Sequential channel-by-channel START ramp & per-channel LUT programming (exception-safe)
+        # Gate 6: Sequential channel-by-channel START ramp & per-channel LUT programming (exception & signal safe)
         board_modified = False
         prep: Dict[str, Any] = {"ok": False}
         prep_exc: Optional[str] = None
+        prep_manual_sig: Optional[str] = None
         try:
+            if manual_stop_event.is_set():
+                raise ManualStopInterrupt(str(sig_state.get("sig_name") or "SIGINT"))
             prep = adapter.prepare_rf0(epoch)
             board_modified = bool(prep.get("modified", False))
-        except Exception as exc:  # noqa: BLE001
+            if manual_stop_event.is_set():
+                raise ManualStopInterrupt(str(sig_state.get("sig_name") or "SIGINT"))
+        except BaseException as exc:
             board_modified = True
-            prep_exc = f"{type(exc).__name__}:{exc}"
+            if isinstance(exc, ManualStopInterrupt):
+                prep_manual_sig = exc.sig_name
+                prep_exc = f"ManualStopInterrupt:{exc.sig_name}"
+            elif isinstance(exc, KeyboardInterrupt):
+                prep_manual_sig = sig_state.get("sig_name") or "SIGINT"
+                prep_exc = f"KeyboardInterrupt:{prep_manual_sig}"
+            else:
+                prep_exc = f"{type(exc).__name__}:{exc}"
             prep = {"ok": False, "modified": True, "error": f"exception:{prep_exc}"}
 
         phase_timestamps["prepare_end_utc"] = diag.utc_now()
 
         if not prep.get("ok"):
+            sig_state["in_cleanup"] = True
             cleanup_recs: List[Dict[str, Any]] = []
             cleanup_ok = True
+            cleanup_reason = (
+                f"manual_stop_{prep_manual_sig}_during_prepare"
+                if prep_manual_sig is not None
+                else "prep_failed_cleanup"
+            )
             if board_modified:
                 cleanup_ok, rec = diag._run_bounded_cleanup_stop(
-                    controller=controller, epoch=epoch, reason="prep_failed_cleanup",
+                    controller=controller, epoch=epoch, reason=cleanup_reason,
                     timeout_s=eff_stop_cb_timeout,
                 )
                 cleanup_recs.append(rec)
@@ -1528,18 +1594,33 @@ def run_sync_multich(
             if inhibit:
                 diag._write_lock(lock_file, {
                     "locked_at_utc": diag.utc_now(), "tag": tag, "epoch": epoch,
-                    "reason": "prep_cleanup_stop_unconfirmed",
+                    "reason": (
+                        f"manual_stop_{prep_manual_sig}_prepare_stop_unconfirmed"
+                        if prep_manual_sig is not None
+                        else "prep_cleanup_stop_unconfirmed"
+                    ),
                 })
             reason = (
-                f"prepare_channels_exception:{prep_exc}"
-                if prep_exc is not None
-                else f"prepare_channels_failed:{prep.get('error')}"
+                f"manual_stop_{prep_manual_sig}_during_prepare"
+                if prep_manual_sig is not None
+                else (
+                    f"prepare_channels_exception:{prep_exc}"
+                    if prep_exc is not None
+                    else f"prepare_channels_failed:{prep.get('error')}"
+                )
             )
             return diag._write_rejected_summary(
                 tag=tag, out_dir=out_dir, epoch=epoch, duration_s=duration_s,
                 expected_frames=expected_frames, reason=reason,
                 restart_inhibited=inhibit, safe_stop_executed=cleanup_ok,
-                safe_stop_records=cleanup_recs, extra={"n_ch": n_ch, "prep": prep},
+                safe_stop_records=cleanup_recs,
+                extra={
+                    "n_ch": n_ch,
+                    "prep": prep,
+                    "manual_stop_signal": prep_manual_sig,
+                    "manual_stop_phase": "prepare" if prep_manual_sig is not None else None,
+                    "has_unreaped_control_child": adapter.has_unreaped_control_child(),
+                },
             )
 
         # Gate 7: Supervised synchronous capture (exception-safe)
@@ -1563,6 +1644,7 @@ def run_sync_multich(
         reader_cmd_prefix = _build_cmd_prefix(reader_cpus, numa_node)
         verifier_cmd_prefix = _build_cmd_prefix(verifier_cpus, numa_node)
         phase_timestamps["capture_start_utc"] = diag.utc_now()
+        sig_state["in_supervisor"] = True
         try:
             sup = run_supervised_capture(
                 tag=tag,
@@ -1603,6 +1685,8 @@ def run_sync_multich(
                     if monitor_max_stale_s is not None
                     else (FORMAL_A3_MONITOR_MAX_STALE_S if formal_a3 else None)
                 ),
+                manual_stop_event=manual_stop_event,
+                manual_stop_reason_fn=lambda: sig_state.get("sig_name"),
                 reader_cmd_prefix=reader_cmd_prefix or None,
                 verifier_cmd_prefix=verifier_cmd_prefix or None,
                 reader_extra_args=list(reader_extra_args) if reader_extra_args else None,
@@ -1615,12 +1699,19 @@ def run_sync_multich(
                 expected_end_sample_idx=expected_end_sample_idx,
                 expected_rf_signatures=expected_rf_signatures,
             )
-        except Exception as exc:  # noqa: BLE001
+        except BaseException as exc:
+            sig_state["in_supervisor"] = False
+            sig_state["in_cleanup"] = True
+            cap_sig = (
+                exc.sig_name if isinstance(exc, ManualStopInterrupt)
+                else (sig_state.get("sig_name") or "SIGINT" if isinstance(exc, KeyboardInterrupt) else None)
+            )
             cleanup_recs = []
             cleanup_ok = True
             if board_modified:
                 cleanup_ok, rec = diag._run_bounded_cleanup_stop(
-                    controller=controller, epoch=epoch, reason="capture_exception_cleanup",
+                    controller=controller, epoch=epoch,
+                    reason=f"manual_stop_{cap_sig}_capture_cleanup" if cap_sig else "capture_exception_cleanup",
                     timeout_s=eff_stop_cb_timeout,
                 )
                 cleanup_recs.append(rec)
@@ -1628,15 +1719,18 @@ def run_sync_multich(
             if inhibit:
                 diag._write_lock(lock_file, {
                     "locked_at_utc": diag.utc_now(), "tag": tag, "epoch": epoch,
-                    "reason": "capture_exception_cleanup_unconfirmed",
+                    "reason": f"manual_stop_{cap_sig}_capture_stop_unconfirmed" if cap_sig else "capture_exception_cleanup_unconfirmed",
                 })
             return diag._write_rejected_summary(
                 tag=tag, out_dir=out_dir, epoch=epoch, duration_s=duration_s,
                 expected_frames=expected_frames,
-                reason=f"supervised_capture_exception:{type(exc).__name__}:{exc}",
+                reason=f"manual_stop_{cap_sig}_during_capture" if cap_sig else f"supervised_capture_exception:{type(exc).__name__}:{exc}",
                 restart_inhibited=inhibit, safe_stop_executed=cleanup_ok,
-                safe_stop_records=cleanup_recs, extra={"n_ch": n_ch},
+                safe_stop_records=cleanup_recs,
+                extra={"n_ch": n_ch, "manual_stop_signal": cap_sig, "has_unreaped_control_child": adapter.has_unreaped_control_child()},
             )
+        sig_state["in_supervisor"] = False
+        sig_state["in_cleanup"] = True
         phase_timestamps["capture_end_utc"] = diag.utc_now()
 
         # Unwind if supervisor aborted before stream_entered (e.g., READY invalid)
@@ -2247,6 +2341,12 @@ def run_sync_multich(
         (out_dir / f"{tag}_multich_summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
         return summary
     finally:
+        if "installed_signals" in locals() and installed_signals:
+            try:
+                signal.signal(signal.SIGINT, prev_sigint)
+                signal.signal(signal.SIGTERM, prev_sigterm)
+            except Exception:  # noqa: BLE001
+                pass
         diag._release_process_mutex(mutex_fd)
 
 
@@ -2298,6 +2398,7 @@ def main() -> int:
     ap.add_argument("--monitor-max-stale-s", type=float, default=None, help="Max allowed seconds without a valid monitor poll before safe-stop abort; formal-a3 default 15.0s")
     ap.add_argument("--power-meter-spec", default=None, help="External board input V/I/W meter description & sampling cadence")
     ap.add_argument("--external-power-log", default=None, help="Path to external board input power measurement log")
+    ap.add_argument("--reject-existing-out-dir", action="store_true", help="Fail before touching hardware if --out-dir already exists")
     args = ap.parse_args()
 
     adapter = MultiChLiveBoardAdapter(
@@ -2362,6 +2463,7 @@ def main() -> int:
         max_inflight_residual=args.max_inflight_residual,
         auto_tail_drops=args.auto_tail_drops,
         rf_loopback_comb=args.rf_loopback_comb,
+        reject_existing_out_dir=args.reject_existing_out_dir,
     )
     v = (res.get("supervisor_summary") or {}).get("verifier_summary") or {}
     print(json.dumps({

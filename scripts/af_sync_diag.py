@@ -278,6 +278,27 @@ def run_bounded_control_cmd(
                 except subprocess.TimeoutExpired:
                     rec["still_alive"] = proc.poll() is None
                     rec["rc"] = proc.returncode
+        except BaseException:
+            # Manual stop (SIGINT/SIGTERM) or unexpected BaseException while control subprocess is active:
+            # terminate process group with bounded grace and reap before propagating.
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            try:
+                proc.communicate(timeout=grace_s)
+            except BaseException:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                try:
+                    proc.communicate(timeout=0.5)
+                except BaseException:
+                    pass
+            if proc.poll() is None:
+                rec["still_alive"] = True
+            raise
     finally:
         if on_exit is not None:
             on_exit()
@@ -411,6 +432,8 @@ class LiveBoardAdapter(BoardControlAdapter):
         def _on_exit() -> None:
             if track_active:
                 with self._active_proc_lock:
+                    if self._active_proc is not None and self._active_proc.poll() is None:
+                        self._unreaped_control_child = True
                     self._active_proc = None
 
         try:

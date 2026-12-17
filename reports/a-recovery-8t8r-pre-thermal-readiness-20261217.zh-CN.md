@@ -29,7 +29,7 @@
 ### 1.2 T510 与 KU5P 两端光模块型号与 DOM/DDM 温度读法（只读核查）
 - **T510 端（`0xAF510008`）**：
   - 原理图（`ANTSDR_T510_Public.pdf` Pages 6–7）显示 `QSFP0_I2C_SCL`/`SDA` 挂在 `TCA9548APWR`（`0x70`）之后，上游 `I2C0_SCL`（`G12`，Bank 88）、`I2C0_SDA`（`F12`，Bank 88）、`I2C0_RSTn`（`D9`，Bank 89）**仅连至 PL 引脚**。
-  - 核查冻结 RTL/约束（`rtl/t510_board_r4_8t8r_top.sv`、`constraints/t510_r4_8t8r_100g.xdc`）：`0xAF510008` **未引出 `G12`/`F12`/`D9`，且无 I2C 主控制器**；仅 `qsfp_0_modprsl`（`K10`）与 `qsfp_0_intl`（`H11`）可通过 `CMAC_STAT`（`0x18[4:3]`）读取。
+  - 核查冻结 RTL/约束（`rtl/t510_board_r4_8t8r_top.sv`、`constraints/t510_r4_8t8r_100g.xdc`）：`0xAF510008` **未引出 `G12`/`F12`/`D9`，且无 I2C 主控制器**；仅 `qsfp_0_modprsl`（`K10`）与 `qsfp_0_intl`（`H11`）可通过 `CMAC_STAT`（`0x28[4:3]`）读取。
 - **KU5P 端（`0xAF000016`）**：
   - 参考管脚表（`vendor/fnic-ku5p-demo-20261209/fnic_demo/6_corrundum/corundum_25g/.../fpga.xdc`）显示 `qsfp_0_i2c_sda=D11`、`qsfp_0_i2c_scl=E10`、`qsfp_0_modsell=G10`。
   - 核查冻结 RTL（`rtl/af_board_r5_array_tod.sv`）：`0xAF000016` 将 `qsfp_0_modsell` 写死为 `1'b1`（I2C 未选中）且**未引出 `D11`/`E10` 与 I2C 主控制器**；仅 `qsfp_0_modprsl`（`F10`）与 `qsfp_0_intl`（`E11`）可通过 VIO `locks[2:1]` 读取。
@@ -159,3 +159,60 @@
 - **正式 30 分钟（1,800s）长测单独保留的待办（BLOCKED / TODO）**：
   - 补齐 T510 12 V 输入端外置电压/电流/功率连续测量（满足 `11.4..12.6 V`、$I_{\text{in}} \le 5.5\text{ A}$、$P_{\text{in}} \le 66\text{ W}$ 证据）；
   - 依据 600s 诊断的温度收敛斜率、`VCCINT` 最低值与 DMA 最坏读间隔结果，决定是否可直接进入 1,800s 正式长测，或先优化散热/电源/DMA 余量。
+
+
+## 6. 复核整改与离线终验（针对 Codex `cx-8t8r-prethermal-review-20261217-tBJDo9`）
+
+2026-12-17（北京时间 20:35）针对 Codex 独立复核（`/home/dingjl/apertureforge/build/cx-8t8r-prethermal-review-20261217-tBJDo9/review.zh-CN.md`，结论 `HOLD`）完成四项闭环整改与离线回归，**本轮未启动 600 s 热测，未操作 JTAG、未恢复 DAP、未改动供电，1,800 s 正式长测继续暂停**（`OFFLINE PASS / D0 PREFLIGHT_ONLY / 600s THERMAL DIAG NOT RUN / 1800s FORMAL HOLD / DETECTOR NOT VERIFIED`）。
+
+### 6.1 600 秒入口射频激励修正与假设备回归（Item 1）
+- 冻结启动脚本 `/home/dingjl/apertureforge/build/gem-t510-8t8r-600s-thermal-cand-20261217-01/field/capture_600s_thermal_diag.sh` 已补齐漏传的 `--rf-loopback-comb` 与 `--reject-existing-out-dir`，并在访问设备前串联三道门禁：`LIVE_THERMAL_DIAG_AUTHORIZED=1` 授权校验、输出目录非存在校验及 `node scripts/agent-brief.mjs --before A3-300S` 预检。
+- 新增 `scripts/test_a3_600s_entry_and_manual_stop.py` 直接解析冻结启动脚本的实际命令行参数走离线状态机假设备回归（`/home/dingjl/apertureforge/build/gem-600s-entry-manual-stop-20261217-02/summary.json`）：
+  - 8 个 DAC bank（`0..7`）各自经 `dow -data` 装载并读回核验 **`16,384` 字单音波形**，首尾字与 Epoch 450 `build_rf_loopback_tone_words(ch)` 逐字一致；
+  - 八路 RF 签名槽位仍为 **`100–800`**（`0:100:25000..7:800:25000`）；
+  - 源端限窗寄存器 `0x50` 写入与回读均为 **`0x805B8D7F`**（`0x80000000 | 5,999,999`），样本范围 `0..5,999,999`，目标 **`48,000,000` 帧 / `6,000,000` 个完整八路时刻**；
+  - 保留起/中/末各 5 秒切片（`start:0:49999`、`mid:2975000:3024999`、`end:5950000:5999999`）。
+
+### 6.2 值守人人工停机修复与全阶段信号回归（Item 2）
+- 修复 [scripts/af_sync_diag.py](scripts/af_sync_diag.py)（`run_bounded_control_cmd` 捕获 `BaseException` 并在重新抛出前按进程组 `SIGTERM → SIGKILL` 回收在途 `xsdb` 子进程）、[scripts/af_dma_supervisor.py](scripts/af_dma_supervisor.py)（`run_supervised_capture` 在 `READY` 等待、`start_stream` 启流与采集主循环统一响应 `manual_stop_event` 与 `BaseException`）与 [scripts/af_sync_multich.py](scripts/af_sync_multich.py)（主线程统一安装 `SIGINT`/`SIGTERM` 处理器，预热/启流/采集均走同一套有时限安全停机流程；进入清理后屏蔽二次信号干扰，确认 `CTRL` 空闲、`DAC_CTRL=0`、子进程回收，无法确认则写入 `sync_diag_lock.json` 锁定重开且整轮必判 `FAIL`）。
+- 8 项人工停机反例全通（`/home/dingjl/apertureforge/build/gem-600s-entry-manual-stop-20261217-02/summary.json`）：
+  - `02_sigint_prepare_after_ch0`（复现 Codex 第一路预热后 Ctrl+C 反例）：`CTRL=0x01cc0080`、`DAC_CTRL=0x00000000`、`lock=False`、`status=FAIL`；
+  - `03_sigterm_prepare_inflight_cmd`（预热中在途控制命令收到 `SIGTERM`）：在途子进程被立即回收且无迟到写、`CTRL=0x01cc0080`、`DAC_CTRL=0x00000000`；
+  - `04_sigint_prepare_stop_readback_fail`（预热中 `SIGINT` + 停机读回失败）：`restart_inhibited=True`、`sync_diag_lock.json` 已写入；
+  - `05_sigint_start_stream_inflight_cmd`（启流中在途控制命令收到 `SIGINT`）：`cancel_start` 回收在途子进程、无迟到启流、`CTRL=0x01cc0080`、`DAC_CTRL=0x00000000`；
+  - `06_sigterm_start_stream_stop_readback_fail`（启流中 `SIGTERM` + 停机读回失败）：`restart_inhibited=True`、`sync_diag_lock.json` 已写入；
+  - `07_sigint_capture_inflight_monitor_cmd`（采集中监控 `xsdb` 在途收到 `SIGINT`）：监控与 reader/verifier 子进程全部回收、`CTRL=0x01cc0080`、`DAC_CTRL=0x00000000`；
+  - `08_sigterm_capture_normal_stop`（采集中 `SIGTERM`）：安全停机、`CTRL=0x01cc0080`、`DAC_CTRL=0x00000000`；
+  - `09_sigterm_capture_stop_readback_fail`（采集中 `SIGTERM` + 停机读回失败）：`restart_inhibited=True`、`sync_diag_lock.json` 已写入。
+- 原有 15 项自动停机反例在新目录复跑 **`15/15 PASS`**（`/home/dingjl/apertureforge/build/gem-guards-epoch450-20261217-02/epoch450_guards_summary.json`），同时 `test_a3_rf_char_and_guards.py` **`10/10 PASS`**、`test_af_sync_multich.py` **`72/72 PASS`**、`node --test "tests/*.test.mjs"` **`37/37 PASS`**。
+
+### 6.3 D0 刷新、冻结候选签核与访问设备前拒绝反例（Item 3）
+- 已在独立新目录刷新全部受主机代码变更影响的 D0 检查（`python3 -B af.py status`：`PREFLIGHT_ONLY`、`HOST_IDLE`、`refcnt=0`、`blockers=[]`）：
+  - `guard-test`：`19/19 OFFLINE_PASS` → `/home/dingjl/apertureforge/build/cx-d0-guard-20261217-202030-dbf4a5be`
+  - `stop-test`：`6/6 OFFLINE_PASS` → `/home/dingjl/apertureforge/build/cx-d0-stop-20261217-202039-eac7861f`
+  - `dma-test`：`OFFLINE_PASS` → `/home/dingjl/apertureforge/build/cx-d0-dma-20261217-202039-b395bc32`
+- **保留 Epoch 450 历史签核不动**：`/home/dingjl/apertureforge/build/agy-t510-8t8r-cmac-diag-20261217-01/a3-short-signoff.json` 保持原样未修改。
+- **新建本次 600 s 热测冻结候选目录**：`/home/dingjl/apertureforge/build/gem-t510-8t8r-600s-thermal-cand-20261217-01/`，其 `a3-short-signoff.json` 登记本次完整产物哈希：
+  - `t510_board_r4_8t8r_top.bit`：`c5ddbd8d054d0d38d2999a31987b44cca298f3fe0c36b4c18af0a30f622b069e`
+  - `field/capture_600s_thermal_diag.sh`：`5792ee4d3638cc9be9c8ae7df6fb09da0dced7f1e02a920e8a9a64e26596df79`
+  - `field/onsite_600s_thermal_checklist.zh-CN.md`：`3406a5791588bfd7c2e14467c6a2b490ecb273423c253545abf714c4ba391eb4`
+  - `scripts/af_sync_multich.py`：`a68f63e638fa1b65f8b44d5a5b4bfc4fd81b1e89eff8cfe6ab34f3f6fe6efb47`
+  - `scripts/af_sync_diag.py`：`03c121582c4e02cbd2ad663373d180ac08ae533031dd03147ce32fc812696413`
+  - `scripts/af_dma_supervisor.py`：`d8ff951f530b426500d31d4d0b24e79920e7c0a746d7d5ea6ece6f4b71c8aca8`
+  - `af_xdma_sync_read`：`6f9bafc2eeb6808c327785b6f13f9233a251fe248f8423995196d7621feb3ca7`
+  - `af_a0_verify`：`c3a87bfe4b29bbf6c9c0f6b41da64b0f51e955f6fdff282ccd1ebcdc5147c504`
+- **冻结产物预检通过**：`node scripts/agent-brief.mjs --before A3-300S /home/dingjl/apertureforge/build/gem-t510-8t8r-600s-thermal-cand-20261217-01` 退出码 **`0`**（原始输出与退出码保存在 `/home/dingjl/apertureforge/build/gem-600s-preflight-20261217-02/{preflight.log,preflight.exit,source_snapshot.json}`）。
+- **5 项访问设备前拒绝反例全通**（`device_touched=false`，`/home/dingjl/apertureforge/build/gem-600s-entry-manual-stop-20261217-02/summary.json`）：缺授权（`rc=2`）、输出目录已存在（`rc=2`）、缺签核（`rc=3`）、哈希不符（`rc=3`）、D0 过期（`rc=3`）。
+- **最终冻结启动命令（未执行，待 Codex 复核与现场授权）**：
+  ```bash
+  LIVE_THERMAL_DIAG_AUTHORIZED=1 bash /home/dingjl/apertureforge/build/gem-t510-8t8r-600s-thermal-cand-20261217-01/field/capture_600s_thermal_diag.sh
+  ```
+
+### 6.4 一页可勾选现场条件清单（Item 4）
+- 冻结清单文件：`/home/dingjl/apertureforge/build/gem-t510-8t8r-600s-thermal-cand-20261217-01/field/onsite_600s_thermal_checklist.zh-CN.md`（已纳入 `a3-short-signoff.json` 哈希校验）。
+- 明确覆盖：
+  1. 获授权后的 DAP `0x30000021` 恢复步骤与单一 `TCP:127.0.0.1:3146` 串行连续 3 次只读核对（T510 `0xAF510008`、`RFCLK 384 MHz`、`CTRL` 空闲、`DAC_CTRL=0`、LPM `0x64=1`、链路与 `0x58`/`0x5C` 连续读回）；
+  2. 双端 QSFP28 实物标签拍照确认型号、厂家规定壳温测点/上限/仪表误差/高频记录间隔（`<= 15–30 s`）及停机线，明确冻结位流无 DOM/DDM 温度读回、`IntL` 仅为通用告警（T510 对应 **`CMAC_STAT 0x28[4]`**）、禁用笼子温度或未标定裸金属红外替代、**无法可靠取得双端壳温立即暂停**；
+  3. 整板 12 V 输入功率继续标为 `UNMEASURED_EXTERNAL_METER`；
+  4. 结合 DS926 推荐 `0.825–0.876 V`、Epoch 450 最低 `0.8242 V`（22 次 `< 0.825 V`）与片上 SYSMON 误差不确定性写清继续条件与不等 `0.820 V` 的现场人工软停线（持续 `< 0.823 V` 或 `0.820–0.824 V` 单调下滑即停）；
+  5. 值守人登记、统一时钟对齐（预热/起采/PL 温压/光模块壳温/`526 s`）与软件停机失效时的独立物理断电方式。
