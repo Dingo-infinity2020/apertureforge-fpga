@@ -8,7 +8,31 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-17 18:28 · AGY · 0xAF510008 LPM 正式 300s 33/33 BOARD PASS，留交 Codex 复核）
+## 最新交接（北京时间 2026-12-17 19:45 · Gemini · 8T8R 热测前四项就绪：供电/光模块只读核查、停机保护 15/15 正式入口反例、DMA 相位余量仿真与 600s 热稳诊断方案，停在启动前待 Codex 复核）
+
+- **目标与状态**：按 [A 恢复清单](docs/a-recovery.zh-CN.md)、[两阶段任务书](docs/kids-continuous-milestones.zh-CN.md) 与 Codex 独立复核（`/home/dingjl/apertureforge/build/cx-8t8r-review-20261217-xgVKp4/review.zh-CN.md`，300s `BOARD PASS` / 1,800s `HOLD`），暂停 1,800 s 正式长测，保留 T510 `0xAF510008`（LPM）、KU5P `0xAF000016`、同步 XDMA `poll_mode=0`、NUMA 1 绑核与现有供电/风道不变，以 epoch `450` 为基线一次补齐四项热测前离线证据与方案；**本轮严格停在热测启动前，未执行 600s 热测与 1,800s 长测，待 Codex 复核及现场授权**（`OFFLINE PASS / SIM PASS / BOARD READ-ONLY VERIFIED / 600s THERMAL DIAG NOT RUN / 1800s FORMAL HOLD / DETECTOR NOT VERIFIED`）。
+  - **Item 1（供电与光模块测温只读核查）**：
+    - 原理图（`ANTSDR_T510_Public.pdf`）与 `T510_zynqmp_config.tcl` 确认 T510 **无板端 12 V 输入 V/I/W 遥测芯片**，整板输入功率维持 `UNMEASURED_EXTERNAL_METER`（写清缺失直流钳表/串联功率计、测点 `DC-042C-Z-2.0` 上游及待定结论）；
+    - RTL/约束与管脚表确认冻结位流 `0xAF510008`（未接 `G12`/`F12`/`D9` PL I2C）与 `0xAF000016`（`qsfp_0_modsell=1'b1` 且未接 `D11`/`E10` I2C）**均无 QSFP28 I2C 主控**，ConnectX-5 不在直连光路，因此冻结位流下无法软件读取 DOM/DDM 温度与型号；600s 诊断改为开跑前实物标签登记拍照 + 外置热电偶/红外测温 + `qsfp_0_intl`；
+    - 通过常驻 `TCP:127.0.0.1:3146` 完成只读空闲 SYSMON 实测（`xczu47dr_0`: `32.9 °C / 0.847 V`；`xcku5p_0`: `38.4 °C / 0.847 V`），并结合 Epoch 450 `VCCINT` 最低 `0.8242 V`（22 次 `<0.825 V`）与 SYSMON `±1%` / `±3 °C` 误差登记完整告警/停机/继续条件。
+  - **Item 2（停机保护补齐与正式入口自测 `15/15 PASS`）**：
+    - 量化 Epoch 450 实际监控周期 `4.4959..4.6303 s`（中位 `4.5692 s`，因 `2.0 s` 休眠叠加 `~2.57 s` `xsdb` 耗时）；在 [af_dma_supervisor.py](scripts/af_dma_supervisor.py) 与 [af_sync_multich.py](scripts/af_sync_multich.py) 补齐 `monitor_max_stale_s`（`formal_a3` 默认 `15.0 s`）、`monitor_timing`（含实际间隔、最大无有效读数间隔与 `fault_to_stop_confirmed_s`）、`0xAF510008` 缺 `0x58`/`0x5c` 与 LPM→DFE 退回及实时失锁校验，并注明 `0x5c bit[25]`（`0x020040ff` `sticky.gt_txbuf_err`）为基线常驻非致命位；
+    - 新增 [test_a3_epoch450_guards.py](scripts/test_a3_epoch450_guards.py) 用 Epoch 450 真实读回夹具走正式 `run_sync_multich` 入口完成 **15/15 PASS**（正常回归 + 9 类采集中反例自动安全停机 + 4 类仅末次读回异常拒判整轮 + 停机未确认自动生成 `sync_diag_lock.json` 锁定重开；逐一核对 `CTRL` 空闲、`DAC_CTRL=0` 与子进程回收）；同步回归 `test_a3_rf_char_and_guards.py` `10/10 PASS`、`test_af_sync_multich.py` `72/72 PASS`、`node --test "tests/*.test.mjs"` `37/37 PASS`。
+  - **Item 3（DMA 余量仿真 `21/21 SIM PASS` + 实板压力诊断方案）**：
+    - 分离报告 Epoch 450 同步 `read()` 耗时（`max_read_dur_ms=4.457 ms`）、实际读间隔（`max_gap_ms=4.483 ms`，`user_gap_ms=0.026 ms`）与缓存占用（用户态 `ring_occ=16` / `ring_hwm=319`）；
+    - 新增 [tb_af_bridge_phase_sweep.sv](sim/tb_af_bridge_phase_sweep.sv) 在 Vivado 2025.1 XSim 精确仿真 `0xAF000016`（`hybrid_4p5ms`）下 10 kHz × 8 帧突发相位与停顿扫描（`21/21` 场景 `clean_drain=1, trunc=0, perr=0`）：最坏相位（`p99`）空队列无损吸收上限 **`4.400 ms`**（峰值 `358` 帧），**首次丢帧点 `4.410 ms`**（`drop=2`）；纯零-`tready` `4.483 ms` 全 6 相位均丢 `2–3` 帧（说明 Epoch 450 未丢帧得益于已投递的 16 帧 C2H 描述符吸收了约 `200 µs` 窗口，实际余量仅 `~0.12..0.15 ms`）；若含 16 帧初始积压，`4.150 ms` 即丢 `2` 帧；全部越界场景恢复后均整帧排空无残帧；并起草独立受监督实板压力诊断方案（`NOT RUN`）待复核授权。
+  - **Item 4（600s 有人值守热稳定诊断方案，`NOT RUN`）**：
+    - 冻结执行包 `/home/dingjl/apertureforge/build/gem-thermal-600s-plan-20261217-01/{capture_600s_thermal_diag.sh,pre_run_checklist_and_manual_log.md}`（`epoch 460`、`600.0 s` 覆盖旧版 `526 s` 失锁点、`48,000,000` 帧、默认 `LIVE_THERMAL_DIAG_AUTHORIZED=0` 锁保护），写清值守人登记、软/硬两级停机、升温斜率与电压/光模块壳温退出条件、缺功率计可回答的问题与 30 分钟正式长测待办。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，即将提交并推送至 GitHub。本轮新增/修改：`scripts/af_dma_supervisor.py`、`scripts/af_sync_multich.py`、`scripts/test_a3_epoch450_guards.py`、`sim/tb_af_bridge_phase_sweep.sv`、`reports/a-recovery-8t8r-pre-thermal-readiness-20261217.zh-CN.md`、`HANDOFF.zh-CN.md`、`AGENTS.md`。
+- **证据**：
+  - 综合就绪报告：[8T8R 热测前就绪报告](reports/a-recovery-8t8r-pre-thermal-readiness-20261217.zh-CN.md)
+  - Item 2 正式入口反例证据：`/home/dingjl/apertureforge/build/gem-guards-epoch450-20261217-01/{epoch450_guards_summary.json,source_snapshot.json,test_af_sync_multich_clean.log}`
+  - Item 3 DMA 相位/余量仿真证据：`/home/dingjl/apertureforge/build/gem-bridge-margin-sweep-20261217-03/{xsim_phase_sweep.log,source_snapshot.json}`
+  - Item 4 600s 诊断冻结方案包（`NOT RUN`）：`/home/dingjl/apertureforge/build/gem-thermal-600s-plan-20261217-01/{capture_600s_thermal_diag.sh,pre_run_checklist_and_manual_log.md}`
+- **现场状态（重要透明披露）**：T510 `xczu47dr_0/SYSMON`（`32.9 °C / 0.847 V`）与 KU5P `xcku5p_0/SYSMON`（`38.4 °C / 0.847 V`）空闲在线，Ubuntu 81 `HOST_IDLE`（`xdma poll_mode=0`），无后台作业；但本轮只读检查中并行 JTAG 扫描曾导致 T510 `DAP` 报 `AXI AP transaction error (0x30000021)`，未经授权未复位 T510，开跑 600s 诊断前须经用户授权冷上电或执行 `t510_r4_8t8r_bringup.tcl` 恢复 DAP，并严格串行通过 `TCP:127.0.0.1:3146` 访问。
+- **下一步**：交由 Codex 独立复核本报告与离线/仿真证据；复核通过且用户完成 DAP 复位授权、光模块实物标签拍照及外置测温就位后，再决定是否启动 600s 有人值守热稳定诊断（`epoch 460`），待 600s 诊断结果与外置功率计就绪后再评估正式 30 分钟长测。
+
+## 历史交接（北京时间 2026-12-17 18:28 · AGY · 0xAF510008 LPM 正式 300s 33/33 BOARD PASS，留交 Codex 复核）
 
 - **目标与状态**：按 [A 恢复清单](docs/a-recovery.zh-CN.md) 与 [两阶段任务书](docs/kids-continuous-milestones.zh-CN.md)，在完成三项前置签核/限窗复验/严化停机门槛与预检（`A3-300S` 退出 `0`）并获用户现场授权（T510 置于 81 服务器出风口加强散热）后，已完成 **一次正式 300 秒**物理 8T8R 实板验收；按约定本轮停在 300 秒结果，留交 Codex 复核后再安排 1,800 秒。
   - **已证实（`33/33 BOARD PASS`）**：`af-sync-8t8r-300s-20261217-01`（epoch `450`，T510 `0xAF510008` LPM + KU5P `0xAF000016` + 冻结主机 `agy-sync-host-20261217-03`，`xdma poll_mode=0`，NUMA 1 绑核）：

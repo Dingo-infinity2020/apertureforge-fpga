@@ -240,6 +240,7 @@ def run_supervised_capture(
     safe_stop_cb: Optional[Callable[[str], Dict[str, Any]]] = None,
     monitor_cb: Optional[Callable[[float], Optional[str]]] = None,
     monitor_interval_s: float = 1.0,
+    monitor_max_stale_s: Optional[float] = None,
     reader_cmd_prefix: Optional[List[str]] = None,
     verifier_cmd_prefix: Optional[List[str]] = None,
     reader_extra_args: Optional[List[str]] = None,
@@ -409,16 +410,36 @@ def run_supervised_capture(
     reader_ready_seen = False
     restart_inhibited = False
     cancel_start_record: Optional[Dict[str, Any]] = None
+    monitor_poll_timestamps: List[float] = []
+    monitor_poll_durations_s: List[float] = []
+    monitor_intervals_s: List[float] = []
+    last_valid_monitor_t: float = t_run_start
+    max_gap_without_valid_s: float = 0.0
+    fault_detected_t: Optional[float] = None
+    fault_to_stop_confirmed_s: Optional[float] = None
+    monitor_timing_lock = threading.Lock()
+
+    def _record_fault_stop_timing(t_detect: float) -> None:
+        nonlocal fault_detected_t, fault_to_stop_confirmed_s
+        t_done = time.monotonic()
+        with monitor_timing_lock:
+            if fault_detected_t is None:
+                fault_detected_t = t_detect
+            if safe_stop_records and all(r.get("ok") for r in safe_stop_records):
+                fault_to_stop_confirmed_s = round(max(0.0, t_done - fault_detected_t), 6)
 
     def mon_loop() -> None:
-        nonlocal monitor_alive_at_exit
+        nonlocal monitor_alive_at_exit, last_valid_monitor_t, max_gap_without_valid_s
         if monitor_cb is None:
             return
+        with monitor_timing_lock:
+            last_valid_monitor_t = time.monotonic()
         while not mon_stop.wait(monitor_interval_s):
             if abort_event.is_set():
                 break
             box: Dict[str, Any] = {}
-            elapsed_now = time.monotonic() - t_run_start
+            poll_t0 = time.monotonic()
+            elapsed_now = poll_t0 - t_run_start
 
             def _run_mon() -> None:
                 try:
@@ -430,15 +451,19 @@ def run_supervised_capture(
             m_t.start()
             m_t.join(timeout=eff_monitor_timeout)
             if m_t.is_alive():
+                t_det = time.monotonic()
                 monitor_alive_at_exit = True
                 abort_reasons.append(f"monitor_timeout_{eff_monitor_timeout:.2f}s")
                 invoke_safe_stop("monitor_timeout")
+                _record_fault_stop_timing(t_det)
                 abort_event.set()
                 break
             if "exc" in box:
+                t_det = time.monotonic()
                 mon_exc = box["exc"]
                 abort_reasons.append(f"monitor_exception:{mon_exc}")
                 invoke_safe_stop(f"monitor_exception:{mon_exc}")
+                _record_fault_stop_timing(t_det)
                 abort_event.set()
                 break
             err = box.get("res")
@@ -453,10 +478,22 @@ def run_supervised_capture(
                 if is_normal_stop_cancel:
                     monitor_cancelled_on_normal_stop.append(err_s)
                     break
+                t_det = time.monotonic()
                 abort_reasons.append(f"monitor_abort:{err}")
                 invoke_safe_stop(f"monitor_abort:{err}")
+                _record_fault_stop_timing(t_det)
                 abort_event.set()
                 break
+            poll_t1 = time.monotonic()
+            with monitor_timing_lock:
+                gap_s = poll_t1 - last_valid_monitor_t
+                if gap_s > max_gap_without_valid_s:
+                    max_gap_without_valid_s = gap_s
+                if monitor_poll_timestamps:
+                    monitor_intervals_s.append(round(poll_t1 - monitor_poll_timestamps[-1], 6))
+                monitor_poll_timestamps.append(poll_t1)
+                monitor_poll_durations_s.append(round(poll_t1 - poll_t0, 6))
+                last_valid_monitor_t = poll_t1
 
     mon_thread = threading.Thread(target=mon_loop, daemon=True)
     timed_out_supervisor = False
@@ -645,6 +682,21 @@ def run_supervised_capture(
                             if abort_event.is_set():
                                 break
 
+                            if mon_started and monitor_cb is not None and monitor_max_stale_s is not None and monitor_max_stale_s > 0.0:
+                                with monitor_timing_lock:
+                                    stale_s = now - last_valid_monitor_t
+                                if stale_s > monitor_max_stale_s:
+                                    with monitor_timing_lock:
+                                        if stale_s > max_gap_without_valid_s:
+                                            max_gap_without_valid_s = stale_s
+                                    abort_reasons.append(
+                                        f"monitor_stale:{stale_s:.3f}s>max_{monitor_max_stale_s:.3f}s"
+                                    )
+                                    invoke_safe_stop("monitor_stale")
+                                    _record_fault_stop_timing(now)
+                                    abort_event.set()
+                                    break
+
                             if now >= deadline:
                                 timed_out_supervisor = True
                                 abort_reasons.append(f"supervisor_wall_timeout_{duration_s + wall_grace_s:.2f}s")
@@ -728,6 +780,23 @@ def run_supervised_capture(
     }
     overall_pass = all(checks.values())
 
+    with monitor_timing_lock:
+        _intervals_sorted = sorted(monitor_intervals_s)
+        _poll_durs = list(monitor_poll_durations_s)
+        monitor_timing = {
+            "configured_interval_s": monitor_interval_s,
+            "max_stale_s": monitor_max_stale_s,
+            "eff_monitor_timeout_s": eff_monitor_timeout,
+            "valid_polls": len(monitor_poll_timestamps),
+            "actual_interval_min_s": _intervals_sorted[0] if _intervals_sorted else None,
+            "actual_interval_median_s": _intervals_sorted[len(_intervals_sorted) // 2] if _intervals_sorted else None,
+            "actual_interval_max_s": _intervals_sorted[-1] if _intervals_sorted else None,
+            "actual_interval_mean_s": round(sum(_intervals_sorted) / len(_intervals_sorted), 6) if _intervals_sorted else None,
+            "poll_duration_max_s": max(_poll_durs) if _poll_durs else None,
+            "max_gap_without_valid_reading_s": round(max_gap_without_valid_s, 6) if (monitor_poll_timestamps or max_gap_without_valid_s > 0.0) else None,
+            "fault_to_stop_confirmed_s": fault_to_stop_confirmed_s,
+        }
+
     summary = {
         "tag": tag,
         "status": "PASS" if overall_pass else "FAIL",
@@ -742,6 +811,7 @@ def run_supervised_capture(
         "checks": checks,
         "failed_checks": [k for k, v in checks.items() if not v],
         "abort_reasons": abort_reasons,
+        "monitor_timing": monitor_timing,
         "reader_cmd": reader_cmd,
         "verifier_cmd": verifier_cmd,
         "reader_term": reader_term,

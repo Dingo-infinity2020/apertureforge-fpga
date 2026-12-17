@@ -46,6 +46,7 @@ FORMAL_A3_MAX_TEMP_C = 75.0
 FORMAL_A3_TEMP_WARN_C = 70.0
 FORMAL_A3_MIN_VCCINT_V = 0.820
 FORMAL_A3_VCCINT_WARN_V = 0.825
+FORMAL_A3_MONITOR_MAX_STALE_S = 15.0
 
 DEFAULT_PREFLIGHT_V2 = Path("/home/dingjl/apertureforge/build/cx-sync-preflight-20261215-v2")
 DEFAULT_MAINT_DIR = Path("/home/dingjl/apertureforge/build/cx-sync-maintenance-20261215-5v2qPf")
@@ -229,6 +230,11 @@ def decode_t510_rx_diag(regs: Dict[int, int]) -> Optional[Dict[str, Any]]:
             "gt_txbuf_err": bool(sticky & (1 << 9)),
             "rsfec_lane_err_mask": (sticky >> 10) & 0xF,
         },
+        "txbuf_sticky_note": (
+            "0x5c bit[25] (sticky.gt_txbuf_err, 0x02000000) is baseline-constant in AF510008 "
+            "(0x020040ff from idle baseline through stop) due to CMAC TX buffer status bit[1]; "
+            "treated as non-fatal baseline state rather than a mid-run fault indicator."
+        ),
     }
 
 
@@ -529,11 +535,37 @@ class MultiChLiveBoardAdapter(diag.LiveBoardAdapter):
                     ), info
                 if not info.get("cmac_rx_aligned", True):
                     return False, f"t510_cmac_rx_unlocked:0x{cur_lfs:08x}", info
-                rx_diag_live = info.get("t510_rx_diag")
-                if isinstance(rx_diag_live, dict):
-                    uncorr_v = rx_diag_live.get("rx_fec_uncorr")
-                    if isinstance(uncorr_v, int) and uncorr_v > 0:
-                        return False, f"t510_rx_fec_uncorr_nonzero:{uncorr_v}", info
+        has_cmac_diag = (
+            regs.get(0x0C) == T510_VERSION_CMAC_DIAG
+            or self.expected_version == T510_VERSION_CMAC_DIAG
+        )
+        if has_cmac_diag:
+            if T510_REG_RX_FEC_UNCORR not in regs:
+                return False, "missing_t510_rx_fec_uncorr_0x58", info
+            if T510_REG_RX_DIAG_STAT not in regs:
+                return False, "missing_t510_rx_diag_stat_0x5c", info
+            rx_diag_live = info.get("t510_rx_diag")
+            if not isinstance(rx_diag_live, dict):
+                return False, "invalid_t510_rx_diag_0x5c", info
+            if not require_idle:
+                ref_regs = self.pre_start_regs or self.baseline_regs
+                base_uncorr = ref_regs.get(T510_REG_RX_FEC_UNCORR, 0)
+                uncorr_v = regs[T510_REG_RX_FEC_UNCORR]
+                delta_uncorr = (uncorr_v - base_uncorr) if isinstance(base_uncorr, int) else uncorr_v
+                info["rx_fec_uncorr_delta"] = delta_uncorr
+                if not isinstance(uncorr_v, int) or uncorr_v < 0:
+                    return False, f"invalid_t510_rx_fec_uncorr_0x58:{uncorr_v}", info
+                if uncorr_v > 0 or (isinstance(delta_uncorr, int) and delta_uncorr > 0):
+                    return False, f"t510_rx_fec_uncorr_nonzero:{uncorr_v}:delta={delta_uncorr}", info
+                live_d = rx_diag_live.get("live") or {}
+                if self.gt_rx_lpm and not live_d.get("gt_rxlpmen", False):
+                    return False, f"t510_gt_rx_lpm_regressed_to_dfe:0x{regs[T510_REG_RX_DIAG_STAT]:08x}", info
+                if (
+                    not live_d.get("rx_aligned", False)
+                    or not live_d.get("rx_status", False)
+                    or not live_d.get("block_lock_all20", False)
+                ):
+                    return False, f"t510_rx_diag_unlocked:0x{regs[T510_REG_RX_DIAG_STAT]:08x}", info
         return True, None, info
 
     def read_baseline(self, epoch: int) -> Dict[str, Any]:
@@ -1228,6 +1260,7 @@ def run_sync_multich(
     wall_grace_s: float = 15.0,
     stop_grace_s: Optional[float] = None,
     monitor_interval_s: float = 2.0,
+    monitor_max_stale_s: Optional[float] = None,
     t510_serial: str = diag.DEFAULT_T510_SERIAL,
     reader_cpus: Optional[str] = None,
     verifier_cpus: Optional[str] = None,
@@ -1565,6 +1598,11 @@ def run_sync_multich(
                 safe_stop_cb=controller.safe_stop,
                 monitor_cb=controller.monitor,
                 monitor_interval_s=monitor_interval_s,
+                monitor_max_stale_s=(
+                    monitor_max_stale_s
+                    if monitor_max_stale_s is not None
+                    else (FORMAL_A3_MONITOR_MAX_STALE_S if formal_a3 else None)
+                ),
                 reader_cmd_prefix=reader_cmd_prefix or None,
                 verifier_cmd_prefix=verifier_cmd_prefix or None,
                 reader_extra_args=list(reader_extra_args) if reader_extra_args else None,
@@ -2183,6 +2221,7 @@ def run_sync_multich(
             "ku5p_reset": ku5p_reset,
             "ku5p_after": ku5p_after,
             "sysmon_summary": sysmon_summary,
+            "monitor_timing": sup.get("monitor_timing"),
             "thermal_power_guard": {
                 "on_chip_sysmon_thresholds": {
                     "min_vccint_v": float(adapter.min_vccint_v) if isinstance(getattr(adapter, "min_vccint_v", None), (int, float)) else SYSMON_MIN_VCCINT_V,
@@ -2256,6 +2295,7 @@ def main() -> int:
     ap.add_argument("--max-temp-c", type=float, default=None, help="Hard auto-abort PL die temperature maximum (C); formal-a3 default 75.0C")
     ap.add_argument("--vccint-warn-v", type=float, default=None, help="Live telemetry VCCINT warning level (V); default 0.825V")
     ap.add_argument("--temp-warn-c", type=float, default=None, help="Live telemetry temperature warning level (C); default 70.0C")
+    ap.add_argument("--monitor-max-stale-s", type=float, default=None, help="Max allowed seconds without a valid monitor poll before safe-stop abort; formal-a3 default 15.0s")
     ap.add_argument("--power-meter-spec", default=None, help="External board input V/I/W meter description & sampling cadence")
     ap.add_argument("--external-power-log", default=None, help="Path to external board input power measurement log")
     args = ap.parse_args()
@@ -2296,6 +2336,7 @@ def main() -> int:
         adapter=adapter,
         ku5p_check_py=Path(args.ku5p_check_py) if not args.dry_run else None,
         monitor_interval_s=args.monitor_interval_s,
+        monitor_max_stale_s=args.monitor_max_stale_s,
         reader_cpus=eff_reader_cpus,
         verifier_cpus=args.verifier_cpus,
         numa_node=args.numa_node,
