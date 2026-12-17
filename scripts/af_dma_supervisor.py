@@ -39,11 +39,247 @@ def parse_kv_line(line: str) -> Dict[str, str]:
     return out
 
 
+def _safe_float(v: Any, default: float = 0.0) -> float:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def _safe_int(v: Any, default: int = 0) -> int:
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def classify_reader_host_stalls(
+    reader_parsed: Dict[str, Any],
+    *,
+    stall_threshold_ms: float = 3.0,
+    ring_backpressure_occ: int = 512,
+) -> Dict[str, Any]:
+    gap_events = list(reader_parsed.get("gap_events") or [])
+    telem_stalls = list(reader_parsed.get("telem_stalls") or [])
+    stats = reader_parsed.get("stats") or {}
+
+    telem_matched_points = reader_parsed.get("telem_matched_points") or {}
+    telem_stall_seqs = {
+        _safe_int(ts.get("seq0"), -1) + 1
+        for ts in telem_stalls
+        if _safe_int(ts.get("seq0"), -1) >= 0
+    }
+    telem_stall_t1s = [_safe_float(ts.get("t1"), -1.0) for ts in telem_stalls]
+
+    inter_read_pause_events: List[Dict[str, Any]] = []
+    slow_read_events: List[Dict[str, Any]] = []
+    writer_backpressure_events: List[Dict[str, Any]] = []
+    seq_gap_missing_total = 0
+
+    for g in gap_events:
+        user_gap_ms = _safe_float(g.get("user_gap_ms"), 0.0)
+        read_dur_ms = _safe_float(g.get("read_dur_ms"), 0.0)
+        gap_ms = _safe_float(g.get("gap_ms"), 0.0)
+        ring_occ = _safe_int(g.get("ring_occ"), 0)
+        seq_lo = _safe_int(g.get("seq_lo"), -1)
+        seq_missing = _safe_int(g.get("seq_missing"), 0)
+        writer_stall_ms = _safe_float(g.get("writer_stall_ms"), 0.0)
+        t_mono = _safe_float(g.get("t"), -1.0)
+        if seq_missing > 0:
+            seq_gap_missing_total += seq_missing
+
+        t_enter_f = _safe_float(g.get("t_enter"), -1.0)
+        prev_seq = seq_lo - 1
+        prev_telem_t = telem_matched_points.get(prev_seq) if prev_seq >= 0 else None
+        post_telem = (
+            (seq_lo in telem_stall_seqs)
+            or any(t_mono >= 0.0 and abs(t_mono - t1) <= 0.005 for t1 in telem_stall_t1s)
+            or (
+                prev_telem_t is not None
+                and t_enter_f >= 0.0
+                and abs((t_enter_f - float(prev_telem_t)) * 1000.0 - user_gap_ms) <= 2.0
+            )
+        )
+        ev_brief = {
+            "idx": _safe_int(g.get("idx"), -1),
+            "kind": g.get("kind"),
+            "t_enter": _safe_float(g.get("t_enter"), 0.0),
+            "gap_ms": gap_ms,
+            "read_dur_ms": read_dur_ms,
+            "user_gap_ms": user_gap_ms,
+            "ring_occ": ring_occ,
+            "seq_lo": seq_lo,
+            "seq_missing": seq_missing,
+            "post_telem_flush_correlated": post_telem,
+        }
+        if ring_occ >= ring_backpressure_occ or writer_stall_ms >= stall_threshold_ms:
+            writer_backpressure_events.append(ev_brief)
+        if user_gap_ms >= stall_threshold_ms and user_gap_ms > read_dur_ms:
+            inter_read_pause_events.append(ev_brief)
+        elif read_dur_ms >= stall_threshold_ms and read_dur_ms >= user_gap_ms:
+            slow_read_events.append(ev_brief)
+
+    overruns = _safe_int(stats.get("overruns"), 0)
+    writer_failed = _safe_int(stats.get("writer_failed"), 0)
+    ring_hwm = _safe_int(stats.get("ring_hwm"), 0)
+    max_user_gap_ms = _safe_float(stats.get("max_user_gap_ms"), 0.0)
+    max_read_dur_ms = _safe_float(stats.get("max_read_dur_ms"), 0.0)
+    max_gap_ms = _safe_float(stats.get("max_gap_ms"), 0.0)
+
+    has_writer_bp = bool(writer_backpressure_events) or overruns > 0 or writer_failed != 0 or ring_hwm >= ring_backpressure_occ
+    has_inter_read = bool(inter_read_pause_events)
+    has_slow_read = bool(slow_read_events)
+
+    classes = []
+    if has_writer_bp:
+        classes.append("writer_backpressure")
+    if has_inter_read:
+        classes.append("inter_read_pause")
+    if has_slow_read:
+        classes.append("slow_read")
+    if not classes:
+        primary_class = "none"
+    elif len(classes) == 1:
+        primary_class = classes[0]
+    else:
+        primary_class = "mixed"
+
+    return {
+        "primary_host_stall_class": primary_class,
+        "detected_classes": classes,
+        "stall_threshold_ms": stall_threshold_ms,
+        "ring_backpressure_occ": ring_backpressure_occ,
+        "inter_read_pause_count": len(inter_read_pause_events),
+        "inter_read_pause_post_telem_count": sum(1 for e in inter_read_pause_events if e["post_telem_flush_correlated"]),
+        "slow_read_count": len(slow_read_events),
+        "writer_backpressure_count": len(writer_backpressure_events),
+        "telem_stall_count": len(telem_stalls),
+        "seq_gap_missing_total": seq_gap_missing_total,
+        "max_user_gap_ms": max_user_gap_ms,
+        "max_read_dur_ms": max_read_dur_ms,
+        "max_gap_ms": max_gap_ms,
+        "ring_hwm": ring_hwm,
+        "overruns": overruns,
+        "writer_failed": writer_failed,
+        "inter_read_pause_events": inter_read_pause_events[:16],
+        "slow_read_events": slow_read_events[:16],
+        "writer_backpressure_events": writer_backpressure_events[:16],
+    }
+
+
+class HostProcTracer:
+    def __init__(self, pid: int, out_jsonl: Path, interval_s: float = 1.0):
+        self.pid = int(pid)
+        self.out_jsonl = Path(out_jsonl)
+        self.interval_s = max(0.05, float(interval_s))
+        self._stop = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+        self.samples: int = 0
+        self.max_nr_dirty: int = 0
+        self.max_nr_writeback: int = 0
+        self.max_rq_wait_ns: int = 0
+        self.wchan_seen: Dict[str, int] = {}
+
+    @staticmethod
+    def _read_vmstat() -> Dict[str, int]:
+        out: Dict[str, int] = {}
+        try:
+            for ln in Path("/proc/vmstat").read_text(encoding="utf-8", errors="replace").splitlines():
+                parts = ln.split()
+                if len(parts) == 2 and parts[0] in ("nr_dirty", "nr_writeback", "nr_dirty_threshold", "nr_dirty_background_threshold"):
+                    out[parts[0]] = int(parts[1])
+        except Exception:
+            pass
+        return out
+
+    def _sample_once(self) -> Optional[Dict[str, Any]]:
+        p_root = Path(f"/proc/{self.pid}")
+        if not p_root.exists():
+            return None
+        tasks_out: List[Dict[str, Any]] = []
+        tdir = p_root / "task"
+        try:
+            tids = sorted(tdir.iterdir(), key=lambda x: x.name)
+        except Exception:
+            return None
+        for td in tids:
+            tid_rec: Dict[str, Any] = {"tid": td.name}
+            try:
+                ss = (td / "schedstat").read_text(encoding="utf-8", errors="replace").strip().split()
+                if len(ss) >= 3:
+                    tid_rec["run_ns"] = int(ss[0])
+                    tid_rec["rq_wait_ns"] = int(ss[1])
+                    tid_rec["slices"] = int(ss[2])
+                    if tid_rec["rq_wait_ns"] > self.max_rq_wait_ns:
+                        self.max_rq_wait_ns = tid_rec["rq_wait_ns"]
+            except Exception:
+                pass
+            try:
+                wc = (td / "wchan").read_text(encoding="utf-8", errors="replace").strip()
+                tid_rec["wchan"] = wc
+                if wc and wc != "0":
+                    self.wchan_seen[wc] = self.wchan_seen.get(wc, 0) + 1
+            except Exception:
+                pass
+            try:
+                for ln in (td / "status").read_text(encoding="utf-8", errors="replace").splitlines():
+                    if ln.startswith("voluntary_ctxt_switches:"):
+                        tid_rec["nvcsw"] = int(ln.split(":", 1)[1].strip())
+                    elif ln.startswith("nonvoluntary_ctxt_switches:"):
+                        tid_rec["nivcsw"] = int(ln.split(":", 1)[1].strip())
+            except Exception:
+                pass
+            tasks_out.append(tid_rec)
+        vm = self._read_vmstat()
+        if vm.get("nr_dirty", 0) > self.max_nr_dirty:
+            self.max_nr_dirty = vm["nr_dirty"]
+        if vm.get("nr_writeback", 0) > self.max_nr_writeback:
+            self.max_nr_writeback = vm["nr_writeback"]
+        return {
+            "t_mono": round(time.monotonic(), 6),
+            "pid": self.pid,
+            "vmstat": vm,
+            "tasks": tasks_out,
+        }
+
+    def _run(self) -> None:
+        try:
+            with self.out_jsonl.open("w", encoding="utf-8") as fh:
+                while not self._stop.is_set():
+                    rec = self._sample_once()
+                    if rec is None:
+                        break
+                    fh.write(json.dumps(rec, separators=(",", ":")) + "\n")
+                    self.samples += 1
+                    self._stop.wait(self.interval_s)
+        except Exception:
+            pass
+
+    def start(self) -> None:
+        self._thread = threading.Thread(target=self._run, name=f"host-trace-{self.pid}", daemon=True)
+        self._thread.start()
+
+    def stop(self, timeout_s: float = 0.5) -> Dict[str, Any]:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=timeout_s)
+        return {
+            "enabled": True,
+            "path": str(self.out_jsonl),
+            "samples": self.samples,
+            "max_nr_dirty": self.max_nr_dirty,
+            "max_nr_writeback": self.max_nr_writeback,
+            "max_rq_wait_ns": self.max_rq_wait_ns,
+            "wchan_seen": dict(self.wchan_seen),
+        }
+
+
 def parse_reader_log(log_path: Path) -> Dict[str, Any]:
     res: Dict[str, Any] = {
         "ready_line": None,
         "telem_count": 0,
         "telem_last": None,
+        "telem_stalls": [],
         "gap_events": [],
         "errors": [],
         "warns": [],
@@ -51,15 +287,35 @@ def parse_reader_log(log_path: Path) -> Dict[str, Any]:
         "raw_tail": [],
     }
     if not log_path.exists():
+        res["host_stall_classification"] = classify_reader_host_stalls(res)
         return res
     lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
     res["raw_tail"] = lines[-30:]
+    prev_telem: Optional[Dict[str, Any]] = None
+    telem_points: Dict[int, float] = {}
     for ln in lines:
         if ln.startswith("READY "):
             res["ready_line"] = ln
         elif ln.startswith("TELEM "):
             res["telem_count"] += 1
-            res["telem_last"] = parse_kv_line(ln)
+            cur_t = parse_kv_line(ln)
+            if prev_telem is not None:
+                t0 = _safe_float(prev_telem.get("t_mono"), -1.0)
+                t1 = _safe_float(cur_t.get("t_mono"), -1.0)
+                if t0 >= 0.0 and t1 >= 0.0 and (t1 - t0) > 0.65:
+                    res["telem_stalls"].append({
+                        "t0": t0,
+                        "t1": t1,
+                        "dt_s": round(t1 - t0, 6),
+                        "seq0": _safe_int(prev_telem.get("last_seq"), -1),
+                        "seq1": _safe_int(cur_t.get("last_seq"), -1),
+                    })
+            _seq_cur = _safe_int(cur_t.get("last_seq"), -1)
+            _t_cur = _safe_float(cur_t.get("t_mono"), -1.0)
+            if _seq_cur >= 0 and _t_cur >= 0.0:
+                telem_points[_seq_cur] = _t_cur
+            prev_telem = cur_t
+            res["telem_last"] = cur_t
         elif ln.startswith("GAP_EVENT "):
             res["gap_events"].append(parse_kv_line(ln))
         elif ln.startswith("ERROR:"):
@@ -68,6 +324,12 @@ def parse_reader_log(log_path: Path) -> Dict[str, Any]:
             res["warns"].append(ln)
         elif ln.startswith("STATS "):
             res["stats"] = parse_kv_line(ln)
+    if telem_points and res["gap_events"]:
+        needed = {_safe_int(g.get("seq_lo"), -1) - 1 for g in res["gap_events"]}
+        matched = {k: v for k, v in telem_points.items() if k in needed}
+        if matched:
+            res["telem_matched_points"] = matched
+    res["host_stall_classification"] = classify_reader_host_stalls(res)
     return res
 
 
@@ -254,6 +516,8 @@ def run_supervised_capture(
     expected_start_sample_idx: Optional[int] = None,
     expected_end_sample_idx: Optional[int] = None,
     expected_rf_signatures: Optional[str] = None,
+    enable_host_trace: bool = True,
+    host_trace_interval_s: float = 1.0,
 ) -> Dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     reader_log = out_dir / f"{tag}_reader.stderr.log"
@@ -510,6 +774,7 @@ def run_supervised_capture(
 
     mon_thread = threading.Thread(target=mon_loop, daemon=True)
     timed_out_supervisor = False
+    host_trace_summary: Dict[str, Any] = {"enabled": False}
     reader_term = _not_spawned_term()
     verifier_term = _not_spawned_term()
     p_reader: Optional[subprocess.Popen] = None
@@ -532,6 +797,15 @@ def run_supervised_capture(
                 except Exception as exc:  # noqa: BLE001
                     abort_reasons.append(f"reader_spawn_error:{type(exc).__name__}:{exc}")
                     p_reader = None
+
+                host_tracer: Optional[HostProcTracer] = None
+                if p_reader is not None and enable_host_trace and isinstance(getattr(p_reader, "pid", None), int) and p_reader.pid > 0:
+                    host_tracer = HostProcTracer(
+                        p_reader.pid,
+                        out_dir / f"{tag}_host_trace.jsonl",
+                        interval_s=host_trace_interval_s,
+                    )
+                    host_tracer.start()
 
                 if p_reader is not None:
                     try:
@@ -589,6 +863,11 @@ def run_supervised_capture(
                             abort_reasons.append(f"reader_ready_timeout_{eff_ready_timeout:.2f}s")
                             break
                         time.sleep(0.01)
+
+                    if reader_ready_seen and not abort_reasons:
+                        msig = _manual_stop_sig()
+                        if msig is not None:
+                            abort_reasons.append(f"manual_stop_{msig}_before_start")
 
                     if reader_ready_seen and not abort_reasons:
                         stream_entered = True
@@ -784,6 +1063,8 @@ def run_supervised_capture(
                     invoke_safe_stop("normal_finish" if stream_entered else "pre_start_abort")
                 if mon_started:
                     mon_thread.join(timeout=0.5)
+                if host_tracer is not None:
+                    host_trace_summary = host_tracer.stop(timeout_s=0.5)
                 if p_reader is not None:
                     reader_term = terminate_bounded(p_reader, grace_s=stop_grace_s, kill_wait_s=1.0)
                 if p_verifier is not None:
@@ -887,6 +1168,8 @@ def run_supervised_capture(
         "rx_json_error": rx_json_error,
         "rx_raw_snippet": rx_raw_snippet,
         "reader_parsed": reader_parsed,
+        "host_stall_classification": reader_parsed.get("host_stall_classification"),
+        "host_trace_summary": host_trace_summary,
         "verifier_summary": rx_summary,
     }
     summary_json.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")

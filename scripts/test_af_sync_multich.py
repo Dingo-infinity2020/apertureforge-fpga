@@ -1248,7 +1248,10 @@ def main() -> int:
     rec("task3_early_abort_uncovered_duration_and_nonneg_tail", (
         wvt39.get("early_abort") is True
         and (wvt39.get("uncovered_duration_s") or 0) > 0
-        and (wvt39.get("estimated_post_stop_tail_drops") or -1) >= 0
+        and wvt39.get("tail_drop_attribution_status") == "unknown"
+        and wvt39.get("estimated_post_stop_tail_drops") is None
+        and wvt39.get("unattributable_drops") == 200
+        and wvt39.get("early_stop_uncovered_frames") == 7800
         and "stop_source_evidence" in rec_ev39
         and "drain_evidence" in rec_ev39
         and "residual_evidence" in rec_ev39

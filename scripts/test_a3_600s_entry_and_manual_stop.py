@@ -27,6 +27,7 @@ import threading
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
@@ -498,6 +499,7 @@ def _run_manual_stop_case(
     signal_mode: str,
     fail_stop_readback: bool = False,
     capture_signal_delay_s: Optional[float] = None,
+    signal_at_handoff: bool = False,
 ) -> Dict[str, Any]:
     case_dir = out_root / case_name
     case_dir.mkdir(parents=True, exist_ok=True)
@@ -544,34 +546,45 @@ def _run_manual_stop_case(
             monitor_timeout_s=2.0,
             grace_s=0.3,
         )
-        res = mc.run_sync_multich(
-            tag=case_name,
-            n_ch=8,
-            out_dir=run_out,
-            dev_path=str(case_dir / "fake_dev"),
-            reader_bin=fake_reader,
-            verifier_bin=fake_verifier,
-            epoch=EPOCH_460,
-            duration_s=10.0,
-            dry_run=True,
-            live_authorized=True,
-            adapter=adapter,
-            state_dir=state_dir,
-            physical_dac_banks=8,
-            formal_a3=True,
-            enforce_source_window=True,
-            ku5p_check_py=fake_ku5p,
-            min_duration_s=9.0,
-            max_duration_s=11.0,
-            min_rate_pps=78000.0,
-            max_rate_pps=82000.0,
-            expected_start_sample_idx=0,
-            expected_end_sample_idx=99999,
-            expected_rf_signatures="0:100:25000,1:200:25000,2:300:25000,3:400:25000,4:500:25000,5:600:25000,6:700:25000,7:800:25000",
-            monitor_interval_s=0.15,
-            monitor_max_stale_s=10.0,
-            stop_grace_s=0.5,
-        )
+        def signal_during_slice_setup(*args, **kwargs):
+            state = json.loads(state_file.read_text(encoding="utf-8"))
+            assert state["regs"][str(0x34)] == 0xff, "handoff must follow the full DAC ramp"
+            os.kill(os.getpid(), sig)
+            return plan_slices(*args, **kwargs)
+
+        plan_slices = mc.build_a3_slice_ranges
+        with patch.object(
+            mc, "build_a3_slice_ranges",
+            signal_during_slice_setup if signal_at_handoff else plan_slices,
+        ):
+            res = mc.run_sync_multich(
+                tag=case_name,
+                n_ch=8,
+                out_dir=run_out,
+                dev_path=str(case_dir / "fake_dev"),
+                reader_bin=fake_reader,
+                verifier_bin=fake_verifier,
+                epoch=EPOCH_460,
+                duration_s=10.0,
+                dry_run=True,
+                live_authorized=True,
+                adapter=adapter,
+                state_dir=state_dir,
+                physical_dac_banks=8,
+                formal_a3=True,
+                enforce_source_window=True,
+                ku5p_check_py=fake_ku5p,
+                min_duration_s=9.0,
+                max_duration_s=11.0,
+                min_rate_pps=78000.0,
+                max_rate_pps=82000.0,
+                expected_start_sample_idx=0,
+                expected_end_sample_idx=99999,
+                expected_rf_signatures="0:100:25000,1:200:25000,2:300:25000,3:400:25000,4:500:25000,5:600:25000,6:700:25000,7:800:25000",
+                monitor_interval_s=0.15,
+                monitor_max_stale_s=10.0,
+                stop_grace_s=0.5,
+            )
     finally:
         if timer is not None:
             timer.cancel()
@@ -591,7 +604,7 @@ def _run_manual_stop_case(
     assert res.get("status") != "PASS", f"{case_name}: must NOT pass on manual stop"
     reason_blob = json.dumps({"reason": res.get("reason"), "abort_reasons": res.get("abort_reasons")})
     assert "manual_stop_" in reason_blob, f"{case_name}: expected manual_stop_ in reason/abort_reasons, got {reason_blob}"
-    if capture_signal_delay_s is None:
+    if capture_signal_delay_s is None and not signal_at_handoff:
         assert st.get("signal_fired") is True, f"{case_name}: signal never fired on {signal_on_op}! cmds={[c['op'] for c in st.get('cmds', [])]}"
     if fail_stop_readback:
         assert any(c.get("phase") == "fail_stop_readback" for c in st.get("cmds", [])), f"{case_name}: safe_stop was never invoked!"
@@ -610,6 +623,11 @@ def _run_manual_stop_case(
         assert dac_val == 0, f"{case_name}: DAC_CTRL not zero: 0x{dac_val:08x}"
         assert res.get("restart_inhibited") is False, f"{case_name}: unexpected restart_inhibited=True"
         assert not lock_exists, f"{case_name}: unexpected lockfile on confirmed stop"
+
+    if signal_at_handoff:
+        assert res.get("manual_stop_phase") == "capture"
+        assert res.get("supervisor_summary") is None
+        assert not any(c["op"] == "start_stream" for c in st.get("cmds", []))
 
     return {
         "case": case_name,
@@ -778,6 +796,15 @@ def main() -> int:
         )
         results.append(r)
         print(f"[PASS] {name}: sig={r['signal']} ctrl={r['ctrl_final']} dac={r['dac_ctrl_final']} lock={r['lock_exists']}")
+
+    for sig, fail_readback in ((signal.SIGINT, False), (signal.SIGTERM, False), (signal.SIGTERM, True)):
+        name = f"handoff_{sig.name.lower()}_{'unconfirmed' if fail_readback else 'confirmed'}"
+        r = _run_manual_stop_case(
+            out_root, name, sig=sig, signal_on_op="", signal_mode="after_write",
+            signal_at_handoff=True, fail_stop_readback=fail_readback,
+        )
+        results.append(r)
+        print(f"[PASS] {name}: ctrl={r['ctrl_final']} dac={r['dac_ctrl_final']} lock={r['lock_exists']}")
 
     # Part 3: Frozen launch script pre-device rejection gates (5 cases)
     p3_res = run_part3_predevice_gates(out_root, frozen_cand)

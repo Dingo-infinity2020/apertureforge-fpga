@@ -245,10 +245,10 @@ def run_bounded_control_cmd(
         start_new_session=True,
     )
     rec["pid"] = proc.pid
-    if on_spawn is not None:
-        on_spawn(proc)
     try:
         try:
+            if on_spawn is not None:
+                on_spawn(proc)
             out_b, err_b = proc.communicate(timeout=timeout_s)
             rec["rc"] = proc.returncode
             rec["stdout"] = out_b.decode("utf-8", errors="replace")[-4000:]

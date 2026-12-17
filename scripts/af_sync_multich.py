@@ -1311,9 +1311,7 @@ def run_sync_multich(
     """Execute a strictly guarded 1..8 CH synchronous capture."""
     if not (1 <= n_ch <= 8):
         raise ValueError(f"n_ch must be 1..8, got {n_ch}")
-    if reject_existing_out_dir and out_dir.exists():
-        raise FileExistsError(f"out_dir_already_exists:{out_dir}")
-    out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=not reject_existing_out_dir)
     ch_mask = (1 << n_ch) - 1
     live_low = (ch_mask << 8) | 0x89
     expected_frames = max(1, int(round(n_ch * diag.FIXED_FS_TOD_HZ * duration_s)))
@@ -1497,11 +1495,8 @@ def run_sync_multich(
                 if sig_state["sig_name"] is None:
                     sig_state["sig_name"] = sname
                 manual_stop_event.set()
-                if sig_state["in_cleanup"]:
-                    return
-                if sig_state["in_supervisor"]:
-                    return
-                raise ManualStopInterrupt(sname)
+                if sig_state["count"] == 1 and not sig_state["in_cleanup"] and not sig_state["in_supervisor"]:
+                    raise ManualStopInterrupt(sname)
 
             prev_sigint = signal.getsignal(signal.SIGINT)
             prev_sigterm = signal.getsignal(signal.SIGTERM)
@@ -1549,188 +1544,148 @@ def run_sync_multich(
                 extra={"n_ch": n_ch, "baseline": baseline, "ku5p_reset": ku5p_reset},
             )
 
-        # Gate 6: Sequential channel-by-channel START ramp & per-channel LUT programming (exception & signal safe)
+        # Keep ramp and supervisor handoff in one stop-protected region.
         board_modified = False
-        prep: Dict[str, Any] = {"ok": False}
-        prep_exc: Optional[str] = None
-        prep_manual_sig: Optional[str] = None
+        prep: Dict[str, Any] = {}
+        stage = "prepare"
+        exc_detail: Optional[str] = None
+        manual_sig: Optional[str] = None
         try:
             if manual_stop_event.is_set():
-                raise ManualStopInterrupt(str(sig_state.get("sig_name") or "SIGINT"))
+                raise ManualStopInterrupt(str(sig_state["sig_name"]))
+            board_modified = True  # A prepare call can fail after issuing a write.
             prep = adapter.prepare_rf0(epoch)
             board_modified = bool(prep.get("modified", False))
-            if manual_stop_event.is_set():
-                raise ManualStopInterrupt(str(sig_state.get("sig_name") or "SIGINT"))
+            phase_timestamps["prepare_end_utc"] = diag.utc_now()
+            if prep.get("ok"):
+                stage = "capture"
+                eff_verifier_extra_args = list(verifier_extra_args) if verifier_extra_args else []
+                planned_slices = build_a3_slice_ranges(
+                    expected_frames=expected_frames,
+                    n_ch=n_ch,
+                    slice_sec=slice_sec,
+                    start_sample_idx=expected_start_sample_idx,
+                )
+                slice_dir: Optional[Path] = None
+                if planned_slices:
+                    slice_dir = out_dir / "slices"
+                    slice_dir.mkdir(parents=True, exist_ok=True)
+                    ranges_spec = ",".join(f"{nm}:{s0}:{s1}" for nm, s0, s1 in planned_slices)
+                    eff_verifier_extra_args.extend([
+                        "--slice-dir", str(slice_dir),
+                        "--slice-ranges", ranges_spec,
+                        "--slice-no-hash",
+                    ])
+                reader_cmd_prefix = _build_cmd_prefix(reader_cpus, numa_node)
+                verifier_cmd_prefix = _build_cmd_prefix(verifier_cpus, numa_node)
+                phase_timestamps["capture_start_utc"] = diag.utc_now()
+                sig_state["in_supervisor"] = True
+                if manual_stop_event.is_set():
+                    raise ManualStopInterrupt(str(sig_state["sig_name"]))
+                sup = run_supervised_capture(
+                    tag=tag,
+                    out_dir=out_dir,
+                    dev_path=dev_path,
+                    rx_mode="sync",
+                    verifier_mode="c",
+                    reader_bin=reader_bin,
+                    verifier_bin=verifier_bin,
+                    n_ch=n_ch,
+                    duration_s=duration_s,
+                    expected_frames=expected_frames,
+                    epoch=epoch,
+                    fs_tod_hz=diag.FIXED_FS_TOD_HZ,
+                    frame_len=diag.FIXED_FRAME_BYTES,
+                    content_mode="nonzero_nonfrozen",
+                    idle_timeout_s=idle_timeout_s,
+                    flush_s=0.0,
+                    telem_s=0.5,
+                    wall_grace_s=wall_grace_s,
+                    stop_grace_s=eff_stop_grace,
+                    stop_cb_timeout_s=eff_stop_cb_timeout,
+                    cancel_cb_timeout_s=0.5,
+                    start_timeout_s=eff_start_timeout,
+                    monitor_timeout_s=eff_monitor_timeout,
+                    expected_ctrl_low=diag.CTRL_IDLE_LOW,
+                    expected_ctrl_low_mask=diag.CTRL_LOW_MASK,
+                    allow_offline_noop=False,
+                    require_strict_align=True,
+                    reader_extra_env={"AF_SYNC_STRICT_ALIGN": "1"},
+                    start_stream_cb=controller.start_stream,
+                    cancel_start_cb=controller.cancel_start,
+                    safe_stop_cb=controller.safe_stop,
+                    monitor_cb=controller.monitor,
+                    monitor_interval_s=monitor_interval_s,
+                    monitor_max_stale_s=(
+                        monitor_max_stale_s
+                        if monitor_max_stale_s is not None
+                        else (FORMAL_A3_MONITOR_MAX_STALE_S if formal_a3 else None)
+                    ),
+                    manual_stop_event=manual_stop_event,
+                    manual_stop_reason_fn=lambda: sig_state.get("sig_name"),
+                    reader_cmd_prefix=reader_cmd_prefix or None,
+                    verifier_cmd_prefix=verifier_cmd_prefix or None,
+                    reader_extra_args=list(reader_extra_args) if reader_extra_args else None,
+                    verifier_extra_args=eff_verifier_extra_args or None,
+                    min_duration_s=min_duration_s,
+                    max_duration_s=max_duration_s,
+                    min_rate_pps=min_rate_pps,
+                    max_rate_pps=max_rate_pps,
+                    expected_start_sample_idx=expected_start_sample_idx,
+                    expected_end_sample_idx=expected_end_sample_idx,
+                    expected_rf_signatures=expected_rf_signatures,
+                )
         except BaseException as exc:
-            board_modified = True
             if isinstance(exc, ManualStopInterrupt):
-                prep_manual_sig = exc.sig_name
-                prep_exc = f"ManualStopInterrupt:{exc.sig_name}"
+                manual_sig = exc.sig_name
             elif isinstance(exc, KeyboardInterrupt):
-                prep_manual_sig = sig_state.get("sig_name") or "SIGINT"
-                prep_exc = f"KeyboardInterrupt:{prep_manual_sig}"
-            else:
-                prep_exc = f"{type(exc).__name__}:{exc}"
-            prep = {"ok": False, "modified": True, "error": f"exception:{prep_exc}"}
-
-        phase_timestamps["prepare_end_utc"] = diag.utc_now()
-
-        if not prep.get("ok"):
+                manual_sig = sig_state["sig_name"] or "SIGINT"
+            exc_detail = f"{type(exc).__name__}:{exc}"
+            if stage == "prepare":
+                prep = {"ok": False, "modified": board_modified, "error": f"exception:{exc_detail}"}
+        finally:
             sig_state["in_cleanup"] = True
+            sig_state["in_supervisor"] = False
+
+        if exc_detail is not None or not prep.get("ok"):
+            cleanup_reason = f"{stage}_exception_cleanup" if stage == "capture" else "prep_failed_cleanup"
+            if manual_sig is not None:
+                cleanup_reason = f"manual_stop_{manual_sig}_during_{stage}"
+                reason = cleanup_reason
+            elif stage == "capture":
+                reason = f"supervised_capture_exception:{exc_detail}"
+            elif exc_detail is not None:
+                reason = f"prepare_channels_exception:{exc_detail}"
+            else:
+                reason = f"prepare_channels_failed:{prep.get('error')}"
+
             cleanup_recs: List[Dict[str, Any]] = []
             cleanup_ok = True
-            cleanup_reason = (
-                f"manual_stop_{prep_manual_sig}_during_prepare"
-                if prep_manual_sig is not None
-                else "prep_failed_cleanup"
-            )
             if board_modified:
                 cleanup_ok, rec = diag._run_bounded_cleanup_stop(
                     controller=controller, epoch=epoch, reason=cleanup_reason,
                     timeout_s=eff_stop_cb_timeout,
                 )
                 cleanup_recs.append(rec)
-            inhibit = (not cleanup_ok) or adapter.has_unreaped_control_child()
+            unreaped = adapter.has_unreaped_control_child()
+            inhibit = (not cleanup_ok) or unreaped
             if inhibit:
                 diag._write_lock(lock_file, {
                     "locked_at_utc": diag.utc_now(), "tag": tag, "epoch": epoch,
-                    "reason": (
-                        f"manual_stop_{prep_manual_sig}_prepare_stop_unconfirmed"
-                        if prep_manual_sig is not None
-                        else "prep_cleanup_stop_unconfirmed"
-                    ),
+                    "reason": f"{cleanup_reason}_stop_unconfirmed",
                 })
-            reason = (
-                f"manual_stop_{prep_manual_sig}_during_prepare"
-                if prep_manual_sig is not None
-                else (
-                    f"prepare_channels_exception:{prep_exc}"
-                    if prep_exc is not None
-                    else f"prepare_channels_failed:{prep.get('error')}"
-                )
-            )
             return diag._write_rejected_summary(
                 tag=tag, out_dir=out_dir, epoch=epoch, duration_s=duration_s,
-                expected_frames=expected_frames, reason=reason,
-                restart_inhibited=inhibit, safe_stop_executed=cleanup_ok,
-                safe_stop_records=cleanup_recs,
+                expected_frames=expected_frames, reason=reason, restart_inhibited=inhibit,
+                safe_stop_executed=cleanup_ok, safe_stop_records=cleanup_recs,
                 extra={
                     "n_ch": n_ch,
                     "prep": prep,
-                    "manual_stop_signal": prep_manual_sig,
-                    "manual_stop_phase": "prepare" if prep_manual_sig is not None else None,
-                    "has_unreaped_control_child": adapter.has_unreaped_control_child(),
+                    "manual_stop_signal": manual_sig,
+                    "manual_stop_phase": stage if manual_sig is not None else None,
+                    "has_unreaped_control_child": unreaped,
                 },
             )
-
-        # Gate 7: Supervised synchronous capture (exception-safe)
-        eff_verifier_extra_args = list(verifier_extra_args) if verifier_extra_args else []
-        planned_slices = build_a3_slice_ranges(
-            expected_frames=expected_frames,
-            n_ch=n_ch,
-            slice_sec=slice_sec,
-            start_sample_idx=expected_start_sample_idx,
-        )
-        slice_dir: Optional[Path] = None
-        if planned_slices:
-            slice_dir = out_dir / "slices"
-            slice_dir.mkdir(parents=True, exist_ok=True)
-            ranges_spec = ",".join(f"{nm}:{s0}:{s1}" for nm, s0, s1 in planned_slices)
-            eff_verifier_extra_args.extend([
-                "--slice-dir", str(slice_dir),
-                "--slice-ranges", ranges_spec,
-                "--slice-no-hash",
-            ])
-        reader_cmd_prefix = _build_cmd_prefix(reader_cpus, numa_node)
-        verifier_cmd_prefix = _build_cmd_prefix(verifier_cpus, numa_node)
-        phase_timestamps["capture_start_utc"] = diag.utc_now()
-        sig_state["in_supervisor"] = True
-        try:
-            sup = run_supervised_capture(
-                tag=tag,
-                out_dir=out_dir,
-                dev_path=dev_path,
-                rx_mode="sync",
-                verifier_mode="c",
-                reader_bin=reader_bin,
-                verifier_bin=verifier_bin,
-                n_ch=n_ch,
-                duration_s=duration_s,
-                expected_frames=expected_frames,
-                epoch=epoch,
-                fs_tod_hz=diag.FIXED_FS_TOD_HZ,
-                frame_len=diag.FIXED_FRAME_BYTES,
-                content_mode="nonzero_nonfrozen",
-                idle_timeout_s=idle_timeout_s,
-                flush_s=0.0,
-                telem_s=0.5,
-                wall_grace_s=wall_grace_s,
-                stop_grace_s=eff_stop_grace,
-                stop_cb_timeout_s=eff_stop_cb_timeout,
-                cancel_cb_timeout_s=0.5,
-                start_timeout_s=eff_start_timeout,
-                monitor_timeout_s=eff_monitor_timeout,
-                expected_ctrl_low=diag.CTRL_IDLE_LOW,
-                expected_ctrl_low_mask=diag.CTRL_LOW_MASK,
-                allow_offline_noop=False,
-                require_strict_align=True,
-                reader_extra_env={"AF_SYNC_STRICT_ALIGN": "1"},
-                start_stream_cb=controller.start_stream,
-                cancel_start_cb=controller.cancel_start,
-                safe_stop_cb=controller.safe_stop,
-                monitor_cb=controller.monitor,
-                monitor_interval_s=monitor_interval_s,
-                monitor_max_stale_s=(
-                    monitor_max_stale_s
-                    if monitor_max_stale_s is not None
-                    else (FORMAL_A3_MONITOR_MAX_STALE_S if formal_a3 else None)
-                ),
-                manual_stop_event=manual_stop_event,
-                manual_stop_reason_fn=lambda: sig_state.get("sig_name"),
-                reader_cmd_prefix=reader_cmd_prefix or None,
-                verifier_cmd_prefix=verifier_cmd_prefix or None,
-                reader_extra_args=list(reader_extra_args) if reader_extra_args else None,
-                verifier_extra_args=eff_verifier_extra_args or None,
-                min_duration_s=min_duration_s,
-                max_duration_s=max_duration_s,
-                min_rate_pps=min_rate_pps,
-                max_rate_pps=max_rate_pps,
-                expected_start_sample_idx=expected_start_sample_idx,
-                expected_end_sample_idx=expected_end_sample_idx,
-                expected_rf_signatures=expected_rf_signatures,
-            )
-        except BaseException as exc:
-            sig_state["in_supervisor"] = False
-            sig_state["in_cleanup"] = True
-            cap_sig = (
-                exc.sig_name if isinstance(exc, ManualStopInterrupt)
-                else (sig_state.get("sig_name") or "SIGINT" if isinstance(exc, KeyboardInterrupt) else None)
-            )
-            cleanup_recs = []
-            cleanup_ok = True
-            if board_modified:
-                cleanup_ok, rec = diag._run_bounded_cleanup_stop(
-                    controller=controller, epoch=epoch,
-                    reason=f"manual_stop_{cap_sig}_capture_cleanup" if cap_sig else "capture_exception_cleanup",
-                    timeout_s=eff_stop_cb_timeout,
-                )
-                cleanup_recs.append(rec)
-            inhibit = (not cleanup_ok) or adapter.has_unreaped_control_child()
-            if inhibit:
-                diag._write_lock(lock_file, {
-                    "locked_at_utc": diag.utc_now(), "tag": tag, "epoch": epoch,
-                    "reason": f"manual_stop_{cap_sig}_capture_stop_unconfirmed" if cap_sig else "capture_exception_cleanup_unconfirmed",
-                })
-            return diag._write_rejected_summary(
-                tag=tag, out_dir=out_dir, epoch=epoch, duration_s=duration_s,
-                expected_frames=expected_frames,
-                reason=f"manual_stop_{cap_sig}_during_capture" if cap_sig else f"supervised_capture_exception:{type(exc).__name__}:{exc}",
-                restart_inhibited=inhibit, safe_stop_executed=cleanup_ok,
-                safe_stop_records=cleanup_recs,
-                extra={"n_ch": n_ch, "manual_stop_signal": cap_sig, "has_unreaped_control_child": adapter.has_unreaped_control_child()},
-            )
-        sig_state["in_supervisor"] = False
-        sig_state["in_cleanup"] = True
         phase_timestamps["capture_end_utc"] = diag.utc_now()
 
         # Unwind if supervisor aborted before stream_entered (e.g., READY invalid)
@@ -2123,25 +2078,89 @@ def run_sync_multich(
             in_window_missing = max(0, expected_frames - frames_good) if isinstance(frames_good, int) else None
         ku_obj = (ku5p_after.get("ku5p") or {}) if isinstance(ku5p_after, dict) else {}
         br_dropped = (ku_obj.get("bridge_drop") if ku_obj.get("bridge_drop") is not None else ku_obj.get("bridge_dropped")) if isinstance(ku_obj, dict) else None
-        if isinstance(br_dropped, int):
-            if isinstance(source_tx_pkts, int) and isinstance(frames_good, int):
-                br_out = ku_obj.get("bridge_out") if isinstance(ku_obj.get("bridge_out"), int) else frames_good
-                tail_frames_cnt = max(0, br_out - frames_good)
-                in_win_loss = max(0, source_tx_pkts - frames_good - br_dropped - tail_frames_cnt)
-                tail_drops = max(0, br_dropped - in_win_loss)
-            else:
-                tail_drops = max(0, br_dropped)
+        fcs_udp_err = ku_obj.get("fcs_and_udp_errors") if isinstance(ku_obj, dict) else None
+        reader_parsed_obj = sup.get("reader_parsed") if isinstance(sup.get("reader_parsed"), dict) else {}
+        host_stall_cls = sup.get("host_stall_classification") or reader_parsed_obj.get("host_stall_classification")
+        if not isinstance(host_stall_cls, dict):
+            from af_dma_supervisor import classify_reader_host_stalls
+            host_stall_cls = classify_reader_host_stalls(reader_parsed_obj)
+        reader_seq_gap_missing = int(host_stall_cls.get("seq_gap_missing_total") or 0)
+        if reader_seq_gap_missing > 0:
+            confirmed_mid_capture_drops: Optional[int] = (
+                min(in_window_missing, reader_seq_gap_missing)
+                if isinstance(in_window_missing, int)
+                else reader_seq_gap_missing
+            )
+        elif isinstance(fcs_udp_err, int) and fcs_udp_err > 0:
+            confirmed_mid_capture_drops = (
+                min(in_window_missing, fcs_udp_err)
+                if isinstance(in_window_missing, int)
+                else fcs_udp_err
+            )
         else:
+            confirmed_mid_capture_drops = 0
+
+        zero_tail_lossless_ok = (
+            (not early_abort)
+            and (br_dropped == 0)
+            and (in_window_missing == 0)
+            and (confirmed_mid_capture_drops == 0)
+        )
+        if zero_tail_lossless_ok:
+            tail_drop_attribution_status = "verified_zero"
+            verified_post_stop_tail_drops: Optional[int] = 0
+            tail_drops: Optional[int] = 0
+            unattributable_drops: Optional[int] = 0
+        elif split_window_boundary_ok and isinstance(post_stop_tail_tx, int) and post_stop_tail_tx >= 0:
+            if (
+                isinstance(br_dropped, int)
+                and br_dropped <= post_stop_tail_tx
+                and confirmed_mid_capture_drops == 0
+                and (in_window_missing is None or in_window_missing <= post_stop_tail_tx)
+            ):
+                tail_drop_attribution_status = "verified_split_boundary"
+                verified_post_stop_tail_drops = br_dropped
+                tail_drops = br_dropped
+                unattributable_drops = 0
+            else:
+                tail_drop_attribution_status = "partial_unattributable"
+                verified_post_stop_tail_drops = min(br_dropped, post_stop_tail_tx) if isinstance(br_dropped, int) else None
+                tail_drops = None
+                if isinstance(in_window_missing, int):
+                    unattributable_drops = max(
+                        0,
+                        in_window_missing - (confirmed_mid_capture_drops or 0) - (verified_post_stop_tail_drops or 0),
+                    )
+                else:
+                    unattributable_drops = None
+        else:
+            tail_drop_attribution_status = "unknown"
+            verified_post_stop_tail_drops = None
             tail_drops = None
+            if isinstance(in_window_missing, int) and isinstance(br_dropped, int):
+                unattributable_drops = max(0, max(in_window_missing, br_dropped) - (confirmed_mid_capture_drops or 0))
+            elif isinstance(in_window_missing, int):
+                unattributable_drops = max(0, in_window_missing - (confirmed_mid_capture_drops or 0))
+            elif isinstance(br_dropped, int):
+                unattributable_drops = max(0, br_dropped - (confirmed_mid_capture_drops or 0))
+            else:
+                unattributable_drops = None
+
         window_vs_tail_drops = {
             "expected_frames": expected_frames,
             "frames_good": frames_good,
             "early_abort": early_abort,
             "source_tx_packets": source_tx_pkts,
             "uncovered_frames": uncovered_frames,
+            "early_stop_uncovered_frames": uncovered_frames,
             "uncovered_duration_s": uncovered_duration_s,
             "in_window_missing_frames": in_window_missing,
             "ku5p_bridge_dropped_total": br_dropped,
+            "ku5p_fcs_and_udp_errors": fcs_udp_err,
+            "confirmed_mid_capture_drops": confirmed_mid_capture_drops,
+            "unattributable_drops": unattributable_drops,
+            "tail_drop_attribution_status": tail_drop_attribution_status,
+            "verified_post_stop_tail_drops": verified_post_stop_tail_drops,
             "estimated_post_stop_tail_drops": tail_drops,
         }
         cons_obj = (ku5p_after.get("conservation") or (ku_obj.get("_conservation") if isinstance(ku_obj, dict) else None) or {})
@@ -2219,7 +2238,12 @@ def run_sync_multich(
                 "bridge_out_vs_host_tail": cons_obj.get("bridge_out_vs_host_tail"),
                 "allow_tail_drops_effective": eff_tail_drops,
                 "tail_drop_attribution_verified": split_window_boundary_ok,
+                "tail_drop_attribution_status": tail_drop_attribution_status,
+                "verified_post_stop_tail_drops": verified_post_stop_tail_drops,
+                "confirmed_mid_capture_drops": confirmed_mid_capture_drops,
+                "unattributable_drops": unattributable_drops,
                 "uncovered_frames": uncovered_frames,
+                "early_stop_uncovered_frames": uncovered_frames,
                 "uncovered_duration_s": uncovered_duration_s,
                 "estimated_post_stop_tail_drops": tail_drops,
                 "ku5p_granularity": "end_of_run",
@@ -2272,6 +2296,11 @@ def run_sync_multich(
             slices_evidence["anomaly_slice"] = (sup.get("verifier_summary") or {}).get("anomaly_slice")
             checks["slices_verified"] = all_slices_ok
 
+        if manual_stop_event.is_set():
+            checks["no_supervisor_abort"] = False
+            aborts = sup.setdefault("abort_reasons", [])
+            if not any(str(reason).startswith("manual_stop_") for reason in aborts):
+                aborts.append(f"manual_stop_{sig_state['sig_name']}_during_finalization")
         failed_checks = [k for k, v in checks.items() if not v]
         overall_pass = (sup.get("status") == "PASS") and (not failed_checks) and (not restart_inhibited)
 
@@ -2293,6 +2322,8 @@ def run_sync_multich(
             },
             "phase_timestamps": phase_timestamps,
             "window_vs_tail_drops": window_vs_tail_drops,
+            "host_stall_classification": host_stall_cls,
+            "host_trace_summary": sup.get("host_trace_summary"),
             "slices_evidence": slices_evidence,
             "reconciliation_evidence": reconciliation_evidence,
             "host_before": host_before,

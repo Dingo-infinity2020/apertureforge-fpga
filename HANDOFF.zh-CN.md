@@ -8,7 +8,34 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-17 20:35 · Gemini · 8T8R 600s 热测入口整改、人工停机闭环、D0/预检冻结与一页现场清单，待 Codex 独立复核）
+## 最新交接（北京时间 2026-12-17 23:25 · Gemini · Epoch 460 失败独立复算、归因、对账修复与离线复验 — 离线完成，等待现场）
+
+- **当前状态**：**离线完成，等待现场**。本轮未动 JTAG／板卡／供电，未跑 60 s 或 600 s 实板；1,800 s 正式长测继续暂停；`DETECTOR NOT VERIFIED`。保留 Epoch 450 300 s `BOARD PASS`（`/home/dingjl/apertureforge/build/af-sync-8t8r-300s-20261217-01`）与 Epoch 460 失败原始数据（`/home/dingjl/apertureforge/build/cx-thermal-600s-epoch460-20261217-RlcyQQ`）未动。恢复总纲见 `docs/a-recovery.zh-CN.md`，完整复算与验收报告见 `reports/a-recovery-8t8r-epoch460-forensics-20261217.zh-CN.md`。
+- **三条时间线原始复算结论**（`/home/dingjl/apertureforge/build/gem-epoch460-forensics-20261217-01/forensics_report.json`）：
+  1. **`ch=3` / `slot 400` 偏弱实为共轭镜像翻转至 `slot 599`（`999 - 400`）**：`slot 400` 首帧 `21,878.6`、起段中位 `21,331.0`、前 1.5 s 平滑降至 `~12,084`、`mid.bin` 中位 `12,481.3`；而全槽扫描显示 `slot 599` 幅度达 `872,012.6`（`start.bin`）／`811,665.4`（`mid.bin`）。两轮 DAC 波形与 8 路加载回读 100% 一致，唯一显著冷启动差异为 Epoch 460 `bringup.log` 在 `LMK reg182=0x00 (PLL1=0)` 下执行了 RFDC 启动校准。保留 `25,000` 冻结门槛；下一步现场先确认 `LMK 0x182=0x06` 后重跑 RFDC tile restart，观察 `slot 400` vs `slot 599`，必要时对调 `ch=3` 与 `ch=0` 同轴。
+  2. **主机第 60.52 s 首个 199,162 帧大缺口与 `TELEM` `fflush(stderr)` 写 `/dev/sda4 (ext4)` 4/4 精确对齐**：全部 4 次 `user_gap_ms` 停顿（`2,493.952 / 135.441 / 10.545 / 35.934 ms`）均紧接 `TELEM` 输出（误差 `< 1 µs`），`ring_occ=16`、`overruns=0`、`nivcsw` 不变，且同期 `sysmon_live.jsonl` 间隔拉长至全轮最大 `6.1511 s`。另 2 次 `3.052 / 3.429 ms` 为内核 `read()` 毛刺。已加入低扰动 `HostProcTracer`（`{tag}_host_trace.jsonl`）与 `classify_reader_host_stalls()`，离线注入验证可区分 `inter_read_pause`、`slow_read` 与 `writer_backpressure`。
+  3. **第 352.6842 s 失锁提前停机**：原始寄存器复算 `FAULT_FIRST_SIDX=3,526,842`、失锁 `3.738401 ms`（`1,204,758` 拍）、T510/KU5P 不可纠 FEC `7/3`、源 FIFO 丢弃 `264`、`dp_rst_sticky=0`；告警到停机确认 `5.218819 s`，`CTRL=0x01CC0080`、`DAC_CTRL=0`、`HOST_IDLE`、`refcnt=0`。QSFP28 壳温与整板 12 V 功率仍标为未测，不作为短诊断前置条件，也不据此推断失锁成因。
+- **对账修复与离线验证（全部 `OFFLINE PASS`）**：
+  - 修复 `scripts/af_sync_multich.py` 无有效停流边界时误报 `estimated_post_stop_tail_drops=212649` 的缺陷：无边界时固定报告 `tail_drop_attribution_status="unknown"`、`estimated_post_stop_tail_drops=None`，并拆分报告 `confirmed_mid_capture_drops`、`unattributable_drops`、`early_stop_uncovered_frames`。
+  - 独立反例与回归全通：`test_a3_epoch460_reconciliation.py` **9/9 PASS**、`test_af_sync_multich.py` **PASS**、`test_a3_rf_char_and_guards.py` **10/10 PASS**、`test_a3_epoch450_guards.py` **15/15 PASS**、`test_a3_600s_entry_and_manual_stop.py` **17/17 PASS**、D0 (`guard-test` / `stop-test` / `dma-test`) 全部刷新通过、`node --test "tests/*.test.mjs"` **37/37 PASS**。
+  - 新冻结候选包：`/home/dingjl/apertureforge/build/gem-t510-8t8r-post460-cand-20261217-01`（含 `field/capture_60s_short_diag.sh` 与 `field/capture_600s_thermal_diag.sh` 及更新后 `a3-short-signoff.json`）；`agent-brief.mjs --before A3-60S` / `--before A3-300S` 预检日志保存在 `/home/dingjl/apertureforge/build/gem-post460-preflight-20261217-01`。
+
+---
+
+## 历史交接（北京时间 2026-12-17 22:15 · Codex · 实板 600 秒热测结果）
+
+- 用户现场值守。加载原签核 T510 位流 `0xAF510008` 后三次 DAP 读回成功；KU5P `0xAF000016`、LPM 和同步 XDMA 原配置。只启动一次 epoch 460。**BOARD DIAGNOSTIC FAIL**，T510 RX 在样点 3,526,842（352.6842 秒）锁存失锁，数据采至约 359.51 秒并自动停机。双向不可纠 FEC 分别为 T510 RX 7 和 KU5P RX 3。最高片上温度 68.05 °C，最低核心电压读回 0.8237 V。光模块壳温、整板输入功率未测。未覆盖旧 526 秒故障点，1,800 秒暂停。
+- 与停机故障分开追查两项。第 4 条射频链从首帧起低于验收门槛，slot 400 起段抽样中位 21,331（基准 948,464）；约 60.52 秒时缺帧 199,162，伴随 2.494 秒 reader 读间停顿。总实收 28,547,905，源端实际发出 28,760,568，差 212,663 已对上桥丢弃与入口错误计数，正式排空未签核。
+- 已确认停流 `CTRL=0x01cc0080`、DAC 归零，主机 `HOST_IDLE`、XDMA 引用 0、无读进程。保留 300 秒 epoch 450 对照与本轮起/中切片及首错。下一步先离线对照 RF 幅度和秒级读间停顿；下次现场短诊断另行授权。数据目录 `/home/dingjl/apertureforge/build/cx-thermal-600s-epoch460-20261217-RlcyQQ`，详见 [热测复核报告](reports/a-recovery-8t8r-pre-thermal-readiness-20261217.zh-CN.md#2026-12-17-2215-codex--实板-600-秒热测提前停止epoch-460)。本轮工作树未提交或推送。
+
+## 历史交接（北京时间 2026-12-17 21:42 · Codex · 600 秒热测入口人工停机收尾）
+
+- 用户指定 Codex 直接完成修复。预热、切片准备及移交采集监督器置于同一段停机保护内。软件在可确认时读回 CTRL 空闲、DAC 归零，无法确认时锁定重开。新增预热交接时段 SIGINT、SIGTERM 及停机读回失败反例。入口 17/17、多路 72/72、自动停机 15/15、Node 37/37、D0 离线套件均通过。新候选的 A3-300S 预检退出 0。
+- 热测入口 `/home/dingjl/apertureforge/build/cx-t510-8t8r-600s-thermal-20261217-RlcyQQ/field/capture_600s_thermal_diag.sh`，现场清单 `/home/dingjl/apertureforge/build/cx-t510-8t8r-600s-thermal-20261217-RlcyQQ/field/onsite_600s_thermal_checklist.zh-CN.md`，证据在 `verification/`。继续按 [A 恢复清单](docs/a-recovery.zh-CN.md) 和 [热测复核报告](reports/a-recovery-8t8r-pre-thermal-readiness-20261217.zh-CN.md) 接手。
+- 600 秒仅作有人值守诊断。两端光模块壳温与整板 12 V 输入功率记未测。已核对冻结入口携带 8T8R 标准激励、LPM、现有 XDMA 绑核和 600 秒限窗。现场先获授权，经单一 3146 服务串行确认 DAP 已可稳定读回，必要时按同版本恢复流程处理。确认停机人员与独立断电方式后可安排一次 600 秒。1,800 秒暂停。未操作板卡，未启动热测。
+- 本轮改动保留在 81 工作树，未提交或推送。
+
+## 历史交接（北京时间 2026-12-17 20:35 · Gemini · 8T8R 600s 热测入口整改、人工停机闭环、D0/预检冻结与一页现场清单，待 Codex 独立复核）
 
 - **目标与状态**：针对 Codex 独立复核（`/home/dingjl/apertureforge/build/cx-8t8r-prethermal-review-20261217-tBJDo9/review.zh-CN.md`，结论 `HOLD`），以已通过的 300 s epoch `450` 为基线，保持 T510 `0xAF510008`、KU5P `0xAF000016`、LPM、同步 XDMA `poll_mode=0` 与 NUMA 1 绑核不变，一次完成四项离线整改与预检冻结；**本轮未启动 600 s 热测、未操作 JTAG/DAP、未改动供电，1,800 s 正式长测继续暂停**（`OFFLINE PASS / D0 PREFLIGHT_ONLY / 600s THERMAL DIAG NOT RUN / 1800s FORMAL HOLD / DETECTOR NOT VERIFIED`）。
   - **Item 1（600 s 入口射频激励修正）**：在冻结脚本 `field/capture_600s_thermal_diag.sh` 补齐 `--rf-loopback-comb` 与 `--reject-existing-out-dir`；离线假设备回归（`01_entry_600s_rf_comb_regression`）证实 8 个 DAC bank 各装载并核验与 Epoch 450 一致的 `16,384` 字单音波形、槽位 `100–800`、源端限窗 `0x50 == 0x805B8D7F`（样本 `0..5,999,999`、`48,000,000` 帧 / `6,000,000` 完整八路时刻）、起/中/末各 5 秒切片齐全。
