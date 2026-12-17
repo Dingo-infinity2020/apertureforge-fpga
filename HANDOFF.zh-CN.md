@@ -8,7 +8,28 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-17 17:45 · AGY · 0xAF510008 CDC 签核 + 四档射频精确复验 PASS + 300s 预检通过待现场授权）
+## 最新交接（北京时间 2026-12-17 18:28 · AGY · 0xAF510008 LPM 正式 300s 33/33 BOARD PASS，留交 Codex 复核）
+
+- **目标与状态**：按 [A 恢复清单](docs/a-recovery.zh-CN.md) 与 [两阶段任务书](docs/kids-continuous-milestones.zh-CN.md)，在完成三项前置签核/限窗复验/严化停机门槛与预检（`A3-300S` 退出 `0`）并获用户现场授权（T510 置于 81 服务器出风口加强散热）后，已完成 **一次正式 300 秒**物理 8T8R 实板验收；按约定本轮停在 300 秒结果，留交 Codex 复核后再安排 1,800 秒。
+  - **已证实（`33/33 BOARD PASS`）**：`af-sync-8t8r-300s-20261217-01`（epoch `450`，T510 `0xAF510008` LPM + KU5P `0xAF000016` + 冻结主机 `agy-sync-host-20261217-03`，`xdma poll_mode=0`，NUMA 1 绑核）：
+    - **全链路严格守恒**：实测 `299.999564 s`、`80,000.12 pps`（`612.79 MiB/s` = `642.56 MB/s`），**`24,000,000 == 24,000,000 == 24,000,000 == 24,000,000`**（T510 TX / KU5P UDP / 入桥 / 出桥 / 主机实收），`3,000,000` 个完整八路时刻（`0..2,999,999`），`0x50 = 0x802dc6bf`，`bridge_drop = 0`，`residual = 0`，`frames_bad = 0`，`seq_gaps = 0`，`fcs_udp_err = 0`；
+    - **八路射频签名全通过**：`24,000,000 / 24,000,000`（`0` 失败，CH0..7 对应 slot `100..800`），300 s 起→末幅度漂移 `-0.02` 至 `-1.16 dB`（`0` 削顶）；
+    - **双向零 RS-FEC 误码**：T510 RX `fec_corr=0 / fec_uncorr=0 / align_lost_cnt=0 / align_lost_max_us=0.0`（66 次实时采样恒 0，LPM `0x5c=0x020040ff`）；KU5P RX `fec_corr=0 / fec_uncorr=0 / locks=0xf00fffff`；
+    - **起/中/末各 5 s 原始切片**：`start.bin` / `mid.bin` / `end.bin` 各 `400,000` 帧 / `3,212,800,000 B`（共 `9.0 GiB`，`slice_ring_drops=0`），`slices/SHA256SUMS` 全部校验通过；
+    - **热电与停机恢复**：置于 81 出风口后 PL 结温 `33.58 → 66.40 °C`（后 45 s 仅升 `+0.47 °C`，远低于 `75.0 °C` 停机线）；PL `VCCINT` `0.8242–0.8475 V`（`22` 次 `<0.825 V` 轻微提示、`0` 次 `<0.820 V` 急停）；停机回读 `0x34=0x00000000`（DAC 归零）、`0x00=0x01c20080`、`post_doctor=HOST_IDLE`（`xdma refcnt=0`）。
+  - **关键风险提示（1,800 s 前须 Codex 与用户共同决策）**：
+    1. **主机 `xdma poll_mode=0` 核态尾延迟**：1,500,000 次读中 `99.961% < 0.25 ms`、`max_user_gap_ms = 0.130 ms`，但出现 1 次核态峰值 **`max_read_dur_ms = 4.457 ms`（`max_gap_ms = 4.483 ms`）**，已紧贴 KU5P `0xAF000016` 约 `4.49 ms` 缓冲上限（仅余 `~0.03 ms`）。正式 1,800 s（6 倍时长）前建议启用 `xdma poll_mode=1`（须 `sudo` 授权）或扩容 KU5P 桥接 FIFO；
+    2. **外置整板输入功率未测**：本次无外部功率计（已标注 `UNMEASURED_EXTERNAL_METER`）；
+    3. **目录复核透明披露**：`af-sync-8t8r-300s-20261217-01` 曾存当日 11:35 的旧 epoch `404` `run.log` 及 `sysmon_live.jsonl` 前缀行，已单独提取纯 epoch `450` 遥测至 `sysmon_live_epoch450.jsonl`（68 行）供 Codex 独立核对；`DETECTOR NOT VERIFIED`。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，即将提交并推送至 GitHub。本轮新增/更新：`reports/a-recovery-8t8r-0xaf510008-live-300s-20261217.zh-CN.md`、`HANDOFF.zh-CN.md`、`AGENTS.md`。
+- **证据**：
+  - 300 s 正式验收报告：[0xAF510008 LPM 正式 300s 实板验收报告](reports/a-recovery-8t8r-0xaf510008-live-300s-20261217.zh-CN.md)
+  - 300 s 原始产物：`/home/dingjl/apertureforge/build/af-sync-8t8r-300s-20261217-01/{af-sync-8t8r-300s-20261217-01_multich_summary.json,af-sync-8t8r-300s-20261217-01_rx.json,af-sync-8t8r-300s-20261217-01_reader.stderr.log,rf_slice_analysis.json,sysmon_live_epoch450.jsonl,slices/SHA256SUMS}`
+  - 前置签核与预检：[0xAF510008 CDC 签核与 300s 预检报告](reports/a-recovery-8t8r-0xaf510008-preflight-300s-20261217.zh-CN.md)（`agy-8t8r-signoff-20261217-01`、`A3-300S` 退出 `0`）；四档 2 s 精确复验 `af-a3-rf-char-20261217-02` + `af-a3-rf-char-20261217-03-sparse`（`4/4 BOARD PASS`）
+- **现场状态**：T510 运行 `0xAF510008`（idle、`DAC_CTRL=0`、LPM、停机回落中），KU5P `0xAF000016` 在线，Ubuntu 81 `HOST_IDLE`（`xdma refcnt=0`、`poll_mode=0`），无后台作业。
+- **下一步**：交由 Codex 独立复核 `0xAF510008` CDC 签核、四档 2 s 复验与本次 300 s 原始证据；复核后与用户确认（1）`xdma poll_mode=1` 或 KU5P 缓冲扩容方案以消除 `4.457 ms` 核态尾延迟风险，（2）外置整板功率量测安排，再授权执行正式 1,800 s 窗口。
+
+## 历史交接（北京时间 2026-12-17 17:45 · AGY · 0xAF510008 CDC 签核 + 四档射频精确复验 PASS + 300s 预检通过待现场授权）
 
 - **目标与状态**：按 [A 恢复清单](docs/a-recovery.zh-CN.md) 与 [两阶段任务书](docs/kids-continuous-milestones.zh-CN.md) 一次补齐 `0xAF510008` CDC 签核与正式预检、四档射频限窗精确复验、严化 `VCCINT`/温度停机门槛与反例自测；**按“现场量测/值守/授权未就绪先停在预检”规则，当前停在正式 300 s 放行门禁前等待用户确认与授权**。
   - **Item 1（`OFFLINE PASS`）**：基于 `agy-t510-8t8r-cmac-diag-20261217-01/checkpoints/post_route.dcp` 完成全量 18 项 CDC 与 `ASYNC_REG` 实测（`/home/dingjl/apertureforge/build/agy-8t8r-signoff-20261217-01/audit.exit = 0`，`BLACK_BOXES=0`，`bus_skew` 18/18 `MET` 最小余量 `+1.217 ns`）：339-bit `status_data` `+9.155 ns`、15 条 `epoch` `CDC-10`（`r3_cfg_epoch_out` 零保护 LUT）全部命中 `4.0 ns`（`+2.556 ns`）且 16 对 `epoch_m1→epoch_sync` 全带 `ASYNC_REG`（`+2.415 ns`）、复位树 `FDRE_PER_N→rf_rst_m1` 命中 `False Path` 且 2 级 `ASYNC_REG`（`+2.775 ns`）、新增 `gt_eq_sys/tx`、`diag_rst`、`gt_rxbuf` 全通过；写出机器可读签核 `a3-short-signoff.json`（含位流、DCP、报告、冻结脚本与 `agy-sync-host-20261217-03` 二进制 SHA-256）。[agent-brief.mjs](scripts/agent-brief.mjs) 更新兼容 `0xAF510007` 并接受已签核 `0xAF510008`（`A3-60S` / `A3-300S`），实际构建目录双预检均退出 `0`，[agent-brief.test.mjs](tests/agent-brief.test.mjs) 补齐缺签核/错版本/哈希篡改拒绝反例（`37/37 PASS`）。
