@@ -8,7 +8,22 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-17 16:45 · AGY · 0xAF510008 签核与 LPM 60s 33/33 PASS + 8 路 4 档射频表征完成）
+## 最新交接（北京时间 2026-12-17 17:45 · AGY · 0xAF510008 CDC 签核 + 四档射频精确复验 PASS + 300s 预检通过待现场授权）
+
+- **目标与状态**：按 [A 恢复清单](docs/a-recovery.zh-CN.md) 与 [两阶段任务书](docs/kids-continuous-milestones.zh-CN.md) 一次补齐 `0xAF510008` CDC 签核与正式预检、四档射频限窗精确复验、严化 `VCCINT`/温度停机门槛与反例自测；**按“现场量测/值守/授权未就绪先停在预检”规则，当前停在正式 300 s 放行门禁前等待用户确认与授权**。
+  - **Item 1（`OFFLINE PASS`）**：基于 `agy-t510-8t8r-cmac-diag-20261217-01/checkpoints/post_route.dcp` 完成全量 18 项 CDC 与 `ASYNC_REG` 实测（`/home/dingjl/apertureforge/build/agy-8t8r-signoff-20261217-01/audit.exit = 0`，`BLACK_BOXES=0`，`bus_skew` 18/18 `MET` 最小余量 `+1.217 ns`）：339-bit `status_data` `+9.155 ns`、15 条 `epoch` `CDC-10`（`r3_cfg_epoch_out` 零保护 LUT）全部命中 `4.0 ns`（`+2.556 ns`）且 16 对 `epoch_m1→epoch_sync` 全带 `ASYNC_REG`（`+2.415 ns`）、复位树 `FDRE_PER_N→rf_rst_m1` 命中 `False Path` 且 2 级 `ASYNC_REG`（`+2.775 ns`）、新增 `gt_eq_sys/tx`、`diag_rst`、`gt_rxbuf` 全通过；写出机器可读签核 `a3-short-signoff.json`（含位流、DCP、报告、冻结脚本与 `agy-sync-host-20261217-03` 二进制 SHA-256）。[agent-brief.mjs](scripts/agent-brief.mjs) 更新兼容 `0xAF510007` 并接受已签核 `0xAF510008`（`A3-60S` / `A3-300S`），实际构建目录双预检均退出 `0`，[agent-brief.test.mjs](tests/agent-brief.test.mjs) 补齐缺签核/错版本/哈希篡改拒绝反例（`37/37 PASS`）。
+  - **Item 2（离线 `5/5 PASS` + 实板 `4/4 BOARD PASS`）**：修复 [af_sync_multich.py](scripts/af_sync_multich.py) 在非 `formal_a3` 时清空 `capture_last_sample_idx` 的缺陷（新增 `--enforce-source-window` / `require_source_window`），重构 [af_a3_rf_char.py](scripts/af_a3_rf_char.py) 为统一入口 `run_rf_char_suite()`。离线反例覆盖四档正常、缺窗/错读、超窗续发、KU5P 残余非零全部通过；实板 2 s 复验（`af-a3-rf-char-20261217-02` `dark_noise`/`single_tone`/`comb_1000` + `af-a3-rf-char-20261217-03-sparse` `sparse_multitone`，保留旧 `-01` `FAIL` 及 `e432` 预检拒跑）四档均精确收齐 `0–19,999` / **`160,000` 帧**，`T510 TX == KU5P 入 == KU5P 出 == 主机实收`，`0x50=0x80004e1f`，`drop=0`，`residual=0`，切片 SHA-256 与 `DAC=0` 停机回读全通过，千音梳命中 `7,494/8,000 (93.675%)`（506 未达标槽位保留）。
+  - **Item 3（离线反例 `5/5 PASS`；现场量测待登记）**：`formal_a3` 默认硬停机门槛收紧至 **`PL VCCINT < 0.820 V`**（`< 0.825 V` 实时告警，兼顾 DS926 `0.825 V` 下限与 SYSMON `±1%` 误差）与 **`PL Tj > 75.0 °C`**（`≥ 70.0 °C` 实时告警），并增加 `rx_fec_uncorr > 0` 实时急停；保留现用电源与 `xdma poll_mode=0`。[test_a3_rf_char_and_guards.py](scripts/test_a3_rf_char_and_guards.py) 实证 `0.8181 V`、`76.76 °C`、缺 `SYSMON_V_RAW`、链路失锁、不可纠 FEC 均触发自动安全停机且回读 `DAC_CTRL=0`。整板 12 V 输入 V/I/W 仪表与风道/光模块散热状态待开跑前登记；**`DETECTOR NOT VERIFIED`**。
+- **版本与改动**：分支 `codex/linux-migration-20261209`，即将提交并推送至 GitHub。本轮修改：`scripts/agent-brief.mjs`、`tests/agent-brief.test.mjs`、`scripts/af_sync_multich.py`、`scripts/af_a3_rf_char.py`、`scripts/test_a3_rf_char_and_guards.py`、`reports/a-recovery-8t8r-0xaf510008-preflight-300s-20261217.zh-CN.md`、`HANDOFF.zh-CN.md`、`AGENTS.md`。
+- **证据**：
+  - 本轮正式报告：[0xAF510008 CDC 签核、四档射频精确复验与 300s 预检报告](reports/a-recovery-8t8r-0xaf510008-preflight-300s-20261217.zh-CN.md)
+  - 独立 CDC 审计与签核：`/home/dingjl/apertureforge/build/agy-8t8r-signoff-20261217-01/{review.zh-CN.md,audit.log,cdc_diff.txt,candidate-signoff.json,a3_60s_preflight_final.log,a3_300s_preflight_final.log}`；候选根 `/home/dingjl/apertureforge/build/agy-t510-8t8r-cmac-diag-20261217-01/a3-short-signoff.json`
+  - 实板 4 档精确复验：`/home/dingjl/apertureforge/build/af-a3-rf-char-20261217-02/a3_rf_char_summary.json`、`af-a3-rf-char-20261217-03-sparse/a3_rf_char_summary.json`
+  - 全量离线回归：`node --test "tests/*.test.mjs"` `37/37 PASS`；`test_a3_rf_char_and_guards.py` `10/10 PASS`（`agy-a3-rfchar-guards-offline-_ktbhyo1`）；`test_af_sync_multich.py` `72/72 PASS`（`af-sync-multich-offline-s_pxf9_z`）；`agent-brief.mjs --before A3-60S` & `A3-300S` 均退出 `0`
+- **现场状态**：T510 运行 `0xAF510008` 空载冷态（`33.65 °C / 0.8472 V`、`DAC_CTRL=0`、LPM），KU5P `0xAF000016` 在线，Ubuntu 81 `HOST_IDLE`（`xdma refcnt = 0`、`poll_mode=0`），无后台作业。
+- **下一步**：请用户确认（1）板端 12 V 输入 V/I/W 仪表与记录方式及风道/光模块散热状态，（2）是否明确授予本次正式 300 s 现场执行权（冻结脚本 `field/capture_300s.sh`，epoch `450`，`24,000,000` 帧，`--slice-sec 5`，`--min-vccint-v 0.820 --max-temp-c 75.0`）。
+
+## 历史交接（北京时间 2026-12-17 16:45 · AGY · 0xAF510008 签核与 LPM 60s 33/33 PASS + 8 路 4 档射频表征完成）
 
 - **目标与状态**：按 [A 恢复清单](docs/a-recovery.zh-CN.md) 与 [两阶段任务书](docs/kids-continuous-milestones.zh-CN.md) 完成 Stage A3 关键前置根因加固与射频实测，当前已具备进入正式 300 s / 1,800 s 长测授权评审的条件。
   - **已证实（`ROUTED PASS`）**：T510 `0xAF510008`（`/home/dingjl/apertureforge/build/agy-t510-8t8r-cmac-diag-20261217-01`，`build.exit=0`）完整收敛：`WNS=+0.004 ns / WHS=+0.010 ns / WPWS=+0.454 ns`（`0` 违例），`484,694` 全布通 `0` 路由错误，`drc.rpt` `0` Errors / `0` Critical Warnings，`760 BRAM36 (+0)`，`29.374 W`，全部新增诊断与控制 CDC 为 `CDC-3 Safe`；位流 `t510_board_r4_8t8r_top.bit` SHA-256 `c5ddbd8d054d0d38d2999a31987b44cca298f3fe0c36b4c18af0a30f622b069e`。
