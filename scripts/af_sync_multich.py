@@ -45,6 +45,7 @@ DEFAULT_PREFLIGHT_V2 = Path("/home/dingjl/apertureforge/build/cx-sync-preflight-
 DEFAULT_MAINT_DIR = Path("/home/dingjl/apertureforge/build/cx-sync-maintenance-20261215-5v2qPf")
 DEFAULT_KU5P_USR_ACCESS = "0xaf000016"
 DEFAULT_KU5P_CHECK_PY = SCRIPT_DIR / "ku5p_vio_check.py"
+DEFAULT_KU5P_RESET_TCL = REPO_ROOT / "tcl" / "ku5p_vio_helper.tcl"
 
 T510_VERSION_2T8R = 0xAF510004
 T510_VERSION_8T8R_BASE = 0xAF510005
@@ -296,6 +297,7 @@ class MultiChLiveBoardAdapter(diag.LiveBoardAdapter):
         dac_waveforms: Optional[Dict[int, List[int]]] = None,
         dac_bank_words: int = 16,
         rf_loopback_comb: bool = False,
+        gt_rx_lpm: bool = False,
     ) -> None:
         if not (1 <= n_ch <= 8):
             raise ValueError(f"n_ch must be in 1..8, got {n_ch}")
@@ -337,6 +339,7 @@ class MultiChLiveBoardAdapter(diag.LiveBoardAdapter):
         self.dac_waveforms = dac_waveforms
         self.dac_bank_words = dac_bank_words
         self.rf_loopback_comb = bool(rf_loopback_comb)
+        self.gt_rx_lpm = bool(gt_rx_lpm)
         self.capture_last_sample_idx: Optional[int] = None
         self.dac_banks_verified: List[int] = []
         self.pre_start_regs: Dict[int, int] = {}
@@ -467,6 +470,9 @@ class MultiChLiveBoardAdapter(diag.LiveBoardAdapter):
                 info["align_lost_cnt"] = (lfs >> 16) & 0xFFFF
             if T510_REG_FAULT_FIRST_SIDX in regs:
                 info["fault_first_sidx"] = regs[T510_REG_FAULT_FIRST_SIDX]
+            rx_diag = decode_t510_rx_diag(regs)
+            if rx_diag is not None:
+                info["t510_rx_diag"] = rx_diag
         if not ok:
             return False, err, info
         if missing_src or invalid_src:
@@ -563,6 +569,30 @@ class MultiChLiveBoardAdapter(diag.LiveBoardAdapter):
             err = f"prepare_dac_ctrl_not_zero:got=0x{regs_rst.get(T510_REG_DAC_CTRL, 0):08x}"
             self._rec("prepare_failed", epoch=epoch, stage="global_reset_dac_ctrl", error=err)
             return {"ok": False, "modified": True, "error": err, "cmd": rec_rst}
+        if regs_rst.get(0x0C) == T510_VERSION_CMAC_DIAG:
+            eq_addr = diag.T510_REG_BASE + T510_REG_GT_EQ_CTRL
+            eq_mode = 0x00000001 if self.gt_rx_lpm else 0x00000000
+            cur_eq = regs_rst.get(T510_REG_GT_EQ_CTRL, 0) & 0x1
+            eq_lines: List[str] = []
+            if cur_eq != (eq_mode & 0x1):
+                eq_lines.extend([
+                    f"mwr 0x{eq_addr:08X} 0x{eq_mode | 0x2:08X}",
+                    "after 50",
+                    f"mwr 0x{eq_addr:08X} 0x{eq_mode:08X}",
+                    "after 600",
+                ])
+            eq_lines.extend([
+                f"mwr 0x{eq_addr:08X} 0x{eq_mode | 0x4:08X}",
+                "after 20",
+                f"mwr 0x{eq_addr:08X} 0x{eq_mode:08X}",
+                "after 50",
+                f"puts [mrd 0x{eq_addr:08X} 1]",
+            ])
+            eq_tcl = "\n".join(eq_lines)
+            eq_cmd = self._run_xsdb_cmd("prepare_gt_eq", eq_tcl, timeout_s=self.cmd_timeout_s)
+            eq_rb = diag.parse_mrd_regs(eq_cmd["stdout"]).get(T510_REG_GT_EQ_CTRL)
+            if eq_cmd["timed_out"] or eq_cmd["rc"] != 0 or eq_cmd["still_alive"] or eq_rb != eq_mode:
+                return {"ok": False, "modified": True, "error": f"gt_eq_ctrl_readback_failed:got={eq_rb}:exp={eq_mode}", "cmd": eq_cmd}
         if regs_rst.get(0x0C) in T510_VERSIONS_WINDOW:
             last = self.capture_last_sample_idx
             limit_word = (0x80000000 | last) if last is not None else 0
@@ -589,9 +619,10 @@ class MultiChLiveBoardAdapter(diag.LiveBoardAdapter):
             )
             for ch in range(self.n_ch):
                 bin_tmp = None
-                if self.rf_loopback_comb and self.dac_waveforms is None:
-                    full_words = build_rf_loopback_tone_words(ch)
-                    words = full_words[:16]
+                custom_words = wf_map.get(ch) if self.dac_waveforms is not None else None
+                if (self.rf_loopback_comb and custom_words is None) or (custom_words is not None and len(custom_words) > 64):
+                    full_words = custom_words if custom_words is not None else build_rf_loopback_tone_words(ch)
+                    words = list(full_words[:16])
                     import struct as _struct
                     bin_tmp = Path(f"/tmp/af_dac_bank{ch}_{os.getpid()}.bin")
                     bin_tmp.write_bytes(b"".join(_struct.pack("<I", w) for w in full_words))
@@ -1286,7 +1317,7 @@ def run_sync_multich(
             adapter = MultiChLiveBoardAdapter(
                 n_ch=n_ch,
                 t510_serial=t510_serial,
-                ku5p_reset_tcl=str(DEFAULT_PREFLIGHT_V2 / "ku5p_vio_helper.tcl") if not dry_run else None,
+                ku5p_reset_tcl=str(DEFAULT_KU5P_RESET_TCL) if not dry_run else None,
                 expected_ku5p_usr_access=DEFAULT_KU5P_USR_ACCESS,
                 physical_dac_banks=physical_dac_banks,
                 rf_loopback_comb=rf_loopback_comb,
@@ -2099,7 +2130,7 @@ def main() -> int:
     ap.add_argument("--duration-s", type=float, required=True)
     ap.add_argument("--dry-run", action="store_true", help="Offline dry-run (never touches live hardware)")
     ap.add_argument("--live-authorized", action="store_true", help="Explicit live hardware authorization")
-    ap.add_argument("--ku5p-reset-tcl", default=str(DEFAULT_PREFLIGHT_V2 / "ku5p_vio_helper.tcl"))
+    ap.add_argument("--ku5p-reset-tcl", default=str(DEFAULT_KU5P_RESET_TCL))
     ap.add_argument("--ku5p-check-py", default=str(DEFAULT_KU5P_CHECK_PY))
     ap.add_argument("--expected-ku5p-usr-access", default=DEFAULT_KU5P_USR_ACCESS)
     ap.add_argument("--monitor-interval-s", type=float, default=2.0)
@@ -2112,6 +2143,7 @@ def main() -> int:
     ap.add_argument("--watchdog-thread", action="store_true", help="Enable background watchdog thread in sync reader")
     ap.add_argument("--mlock", action="store_true", help="Enable mlockall in sync reader")
     ap.add_argument("--slice-sec", type=float, default=0.0, help="A3 start/mid/end raw slice duration in seconds (e.g. 5)")
+    ap.add_argument("--gt-rx-lpm", action="store_true", help="Enable GTY RX LPM mode (CSR 0x64 bit[0]=1) on AF510008")
     ap.add_argument("--min-duration-s", type=float, default=None, help="A3 min monotonic capture duration (s)")
     ap.add_argument("--max-duration-s", type=float, default=None, help="A3 max monotonic capture duration (s)")
     ap.add_argument("--min-rate-pps", type=float, default=None, help="A3 min monotonic frame rate (pps)")
@@ -2134,6 +2166,7 @@ def main() -> int:
         physical_dac_banks=args.physical_dac_banks,
         expected_t510_version=args.expected_t510_version,
         rf_loopback_comb=args.rf_loopback_comb,
+        gt_rx_lpm=args.gt_rx_lpm,
     )
     eff_reader_extra = list(args.reader_extra_arg or [])
     if args.watchdog_thread and "--watchdog-thread" not in eff_reader_extra:
