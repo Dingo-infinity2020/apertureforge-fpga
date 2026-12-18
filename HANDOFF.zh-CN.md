@@ -15,6 +15,7 @@
   1. **射频异常（证伪单纯 LMK 冷启动假设，锁定整个 Tile 1 `ch=2/ch=3` `f_s/2` 镜像折叠）**：Epoch 461 与 Epoch 462 在链路/FEC/失锁上均全零异常（Epoch 461 达 `4,800,000 / 4,800,000` 全零丢帧），但 **RFDC 重启后 `ch=3` 仍位于镜像槽 `slot 599`（`505k`）且 `slot 400` 进一步从 `19.5k` 收敛跌至 `3.8k`**。跨 4 轮（450/460/461/462）全槽重算发现：**同属 Tile 1（唯一 `ADC1_PLL_Enable=true` 节点）的 `ch=2` 在 Epoch 450 基线就已镜像主峰（`slot 699=1,073k` vs `slot 300=552k`），`ch=3` 在 Epoch 450 也仅 9.3 dB 抑镜像（`950k` vs `326k`）**，其余 Tile 0/2/3 六路均保持 `32–53 dB` 抑镜像。
   2. **主机脏页风暴实测坐实**：`HostProcTracer` 在两轮 60 s 实测中均抓到 5 s 切片写 `/dev/sda4 (ext4)` 使 `nr_dirty` 飙至 **`1,540,375` 页（`5.88 GiB`）**、30 s 后触发 20 s 持续刷盘；Epoch 462 在 `t+59.51 s`（写 `end.bin` 时）出现 `22.119 ms` `slow_read` 与 `1,402` 帧桥丢弃（与 D0 模型估算 `1,410` 帧误差 `< 0.6%`）。建议将采集期 `TELEM` 日志与 5 s 切片先写 `/dev/shm`、停流后落盘 `/dev/sda4`。
   3. **现场恢复注意**：Epoch 461/462 均已安全停机（`CTRL=0x01CE0080`、`DAC_CTRL=0`、`HOST_IDLE`、`refcnt=0`）。但在 Epoch 462 后的只读寄存器排查中，临时脚本误读未映射地址 `0xB001400C` 导致 T510 `DAP` 锁存 `0x30000021`（`xcku5p` 与单一 `hw_server :3146` 正常）。**下次实板操作前请先对 T510 冷上下电，再运行 `tcl/t510_r4_8t8r_bringup.tcl` 恢复 `0xAF510008`**，并做 `ch=3` 与 `ch=0` 同轴交叉验证以区分 `ADC_T1` 与 `DAC_T1`。
+  4. **已落地防 DAP `0x30000021` 四层硬护栏**：新增 `scripts/t510_safe_xsdb.py`（`flock /tmp/af_jtag_3146.lock` + 单 `hw_server :3146` 进程检查 + T510 AXI 地址白名单静态拦截 + 内置 `status`/`rfdc-dump` 只读命令）及离线单测 `scripts/test_t510_safe_xsdb.py`（**6/6 PASS**），并已写入 `AGENTS.md` 强制规范。
 
 ---
 
