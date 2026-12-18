@@ -19,10 +19,13 @@ import argparse
 import json
 import math
 import os
+import re
+import shutil
 import signal
-import threading
 import subprocess
 import sys
+import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -1254,6 +1257,165 @@ def build_a3_slice_ranges(
     ]
 
 
+
+DEFAULT_CAPTURE_STAGE_ROOT = Path("/dev/shm")
+CAPTURE_STAGE_LOG_RESERVE_BYTES = 256 * 1024 * 1024  # 256 MiB for TELEM/host_trace/JSON
+
+
+def _setup_capture_stage(
+    *,
+    tag: str,
+    planned_slices: List[Tuple[str, int, int]],
+    n_ch: int,
+    formal_a3: bool,
+    stage_capture: Optional[bool],
+    stage_capture_root: Optional[Path],
+) -> Dict[str, Any]:
+    """Create an optional RAM-backed (/dev/shm) staging dir for capture-time writes.
+
+    Eliminates multi-GiB ext4 dirty-page writeback storms on the host root disk
+    while XDMA streaming is active, then flushes staged logs and raw slices to
+    out_dir after streaming stops.
+    """
+    want_stage = bool(stage_capture) if stage_capture is not None else (bool(planned_slices) or bool(formal_a3))
+    info: Dict[str, Any] = {
+        "enabled": False,
+        "requested": want_stage,
+        "stage_root": str(stage_capture_root or DEFAULT_CAPTURE_STAGE_ROOT),
+        "stage_dir": None,
+        "reason": "disabled_or_not_needed" if not want_stage else "pending",
+        "est_required_bytes": 0,
+        "avail_bytes_before": None,
+        "moved_files": [],
+        "move_errors": [],
+        "move_elapsed_s": None,
+        "stage_dir_cleaned": True,
+        "flushed": False,
+    }
+    if not want_stage:
+        return info
+
+    slice_bytes = sum((s1 - s0 + 1) * n_ch * diag.FIXED_FRAME_BYTES for _, s0, s1 in planned_slices)
+    anomaly_reserve = (
+        max((s1 - s0 + 1) for _, s0, s1 in planned_slices) * n_ch * diag.FIXED_FRAME_BYTES
+        if planned_slices else 0
+    )
+    est_required = slice_bytes + anomaly_reserve + CAPTURE_STAGE_LOG_RESERVE_BYTES
+    info["est_required_bytes"] = est_required
+
+    root = Path(stage_capture_root) if stage_capture_root is not None else DEFAULT_CAPTURE_STAGE_ROOT
+    if not (root.is_dir() and os.access(root, os.W_OK | os.X_OK)):
+        info["reason"] = f"stage_root_unavailable:{root}"
+        return info
+
+    try:
+        avail = int(shutil.disk_usage(root).free)
+    except OSError as exc:
+        info["reason"] = f"stage_root_stat_error:{exc}"
+        return info
+    info["avail_bytes_before"] = avail
+    if avail < est_required:
+        info["reason"] = f"insufficient_space:avail={avail}<req={est_required}"
+        return info
+
+    safe_tag = re.sub(r"[^A-Za-z0-9._-]+", "_", str(tag))[:48] or "run"
+    try:
+        stage_dir = Path(tempfile.mkdtemp(prefix=f"af_stage_{safe_tag}_", dir=str(root)))
+    except OSError as exc:
+        info["reason"] = f"stage_mkdtemp_error:{exc}"
+        return info
+
+    info["enabled"] = True
+    info["stage_dir"] = str(stage_dir)
+    info["reason"] = "custom_stage_root" if stage_capture_root is not None else "default_dev_shm"
+    info["stage_dir_cleaned"] = False
+    return info
+
+
+def _rewrite_staged_path(path_val: Any, stage_dir: Path, out_dir: Path) -> Any:
+    if not isinstance(path_val, str) or not path_val:
+        return path_val
+    try:
+        rel = Path(path_val).relative_to(stage_dir)
+        return str(out_dir / rel)
+    except ValueError:
+        return path_val
+
+
+def _flush_capture_stage(
+    stage_info: Dict[str, Any],
+    out_dir: Path,
+    tag: str,
+    sup: Optional[Dict[str, Any]] = None,
+) -> None:
+    """Move all staged capture artifacts into out_dir and remove the tmpfs dir."""
+    if (not stage_info.get("enabled")) or stage_info.get("flushed"):
+        return
+    stage_dir_str = stage_info.get("stage_dir")
+    if not stage_dir_str:
+        stage_info["flushed"] = True
+        stage_info["stage_dir_cleaned"] = True
+        return
+    stage_dir = Path(stage_dir_str)
+    t0 = time.monotonic()
+    moved: List[str] = []
+    errors: List[str] = []
+
+    if stage_dir.exists():
+        # Collect files deterministically before moving
+        files_to_move = sorted(
+            (p for p in stage_dir.rglob("*") if p.is_file() or p.is_symlink()),
+            key=lambda x: str(x.relative_to(stage_dir)),
+        )
+        for src_p in files_to_move:
+            rel = src_p.relative_to(stage_dir)
+            dst_p = out_dir / rel
+            try:
+                dst_p.parent.mkdir(parents=True, exist_ok=True)
+                if dst_p.exists():
+                    dst_p.unlink()
+                shutil.move(str(src_p), str(dst_p))
+                moved.append(str(rel))
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"move_failed:{rel}:{type(exc).__name__}:{exc}")
+
+        if not errors:
+            try:
+                shutil.rmtree(stage_dir)
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"rmtree_failed:{type(exc).__name__}:{exc}")
+
+    if isinstance(sup, dict):
+        for k in ("reader_log_path", "verifier_log_path", "rx_json_path"):
+            if k in sup:
+                sup[k] = _rewrite_staged_path(sup.get(k), stage_dir, out_dir)
+        ht = sup.get("host_trace_summary")
+        if isinstance(ht, dict):
+            for hk in ("path", "jsonl_path"):
+                if hk in ht:
+                    ht[hk] = _rewrite_staged_path(ht.get(hk), stage_dir, out_dir)
+        vs = sup.get("verifier_summary")
+        if isinstance(vs, dict):
+            for srec in (vs.get("slices") or []):
+                if isinstance(srec, dict) and "path" in srec:
+                    srec["path"] = _rewrite_staged_path(srec.get("path"), stage_dir, out_dir)
+            anom = vs.get("anomaly_slice")
+            if isinstance(anom, dict) and "path" in anom:
+                anom["path"] = _rewrite_staged_path(anom.get("path"), stage_dir, out_dir)
+        sup_json = out_dir / f"{tag}_summary.json"
+        if sup_json.is_file():
+            try:
+                sup_json.write_text(json.dumps(sup, indent=2) + "\n", encoding="utf-8")
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"rewrite_summary_failed:{type(exc).__name__}:{exc}")
+
+    stage_info["moved_files"] = moved
+    stage_info["move_errors"] = errors
+    stage_info["move_elapsed_s"] = round(time.monotonic() - t0, 4)
+    stage_info["stage_dir_cleaned"] = not stage_dir.exists()
+    stage_info["flushed"] = True
+
+
 def run_sync_multich(
     *,
     tag: str,
@@ -1307,6 +1469,8 @@ def run_sync_multich(
     drain_poll_timeout_s: float = 100.0,
     drain_poll_interval_s: float = KU5P_WINDOW_PERIOD_S,
     reject_existing_out_dir: bool = False,
+    stage_capture: Optional[bool] = None,
+    stage_capture_root: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Execute a strictly guarded 1..8 CH synchronous capture."""
     if not (1 <= n_ch <= 8):
@@ -1550,6 +1714,20 @@ def run_sync_multich(
         stage = "prepare"
         exc_detail: Optional[str] = None
         manual_sig: Optional[str] = None
+        capture_stage_info: Dict[str, Any] = {
+            "enabled": False,
+            "requested": False,
+            "stage_root": str(stage_capture_root or DEFAULT_CAPTURE_STAGE_ROOT),
+            "stage_dir": None,
+            "reason": "not_reached",
+            "est_required_bytes": 0,
+            "avail_bytes_before": None,
+            "moved_files": [],
+            "move_errors": [],
+            "move_elapsed_s": None,
+            "stage_dir_cleaned": True,
+            "flushed": False,
+        }
         try:
             if manual_stop_event.is_set():
                 raise ManualStopInterrupt(str(sig_state["sig_name"]))
@@ -1566,9 +1744,18 @@ def run_sync_multich(
                     slice_sec=slice_sec,
                     start_sample_idx=expected_start_sample_idx,
                 )
+                capture_stage_info = _setup_capture_stage(
+                    tag=tag,
+                    planned_slices=planned_slices,
+                    n_ch=n_ch,
+                    formal_a3=formal_a3,
+                    stage_capture=stage_capture,
+                    stage_capture_root=stage_capture_root,
+                )
+                cap_out_dir = Path(capture_stage_info["stage_dir"]) if capture_stage_info["enabled"] else out_dir
                 slice_dir: Optional[Path] = None
                 if planned_slices:
-                    slice_dir = out_dir / "slices"
+                    slice_dir = cap_out_dir / "slices"
                     slice_dir.mkdir(parents=True, exist_ok=True)
                     ranges_spec = ",".join(f"{nm}:{s0}:{s1}" for nm, s0, s1 in planned_slices)
                     eff_verifier_extra_args.extend([
@@ -1584,7 +1771,7 @@ def run_sync_multich(
                     raise ManualStopInterrupt(str(sig_state["sig_name"]))
                 sup = run_supervised_capture(
                     tag=tag,
-                    out_dir=out_dir,
+                    out_dir=cap_out_dir,
                     dev_path=dev_path,
                     rx_mode="sync",
                     verifier_mode="c",
@@ -1674,6 +1861,7 @@ def run_sync_multich(
                     "locked_at_utc": diag.utc_now(), "tag": tag, "epoch": epoch,
                     "reason": f"{cleanup_reason}_stop_unconfirmed",
                 })
+            _flush_capture_stage(capture_stage_info, out_dir, tag, sup=None)
             return diag._write_rejected_summary(
                 tag=tag, out_dir=out_dir, epoch=epoch, duration_s=duration_s,
                 expected_frames=expected_frames, reason=reason, restart_inhibited=inhibit,
@@ -1684,9 +1872,14 @@ def run_sync_multich(
                     "manual_stop_signal": manual_sig,
                     "manual_stop_phase": stage if manual_sig is not None else None,
                     "has_unreaped_control_child": unreaped,
+                    "capture_staging": capture_stage_info,
                 },
             )
         phase_timestamps["capture_end_utc"] = diag.utc_now()
+        if capture_stage_info.get("enabled"):
+            _flush_capture_stage(capture_stage_info, out_dir, tag, sup=sup)
+            if planned_slices:
+                slice_dir = out_dir / "slices"
 
         # Unwind if supervisor aborted before stream_entered (e.g., READY invalid)
         all_stop_recs = list(sup.get("safe_stop_records", []))
@@ -2295,6 +2488,11 @@ def run_sync_multich(
             slices_evidence["slice_ring_drops"] = v_ring_drops
             slices_evidence["anomaly_slice"] = (sup.get("verifier_summary") or {}).get("anomaly_slice")
             checks["slices_verified"] = all_slices_ok
+        if capture_stage_info.get("enabled"):
+            checks["capture_staging_flushed"] = (
+                len(capture_stage_info.get("move_errors") or []) == 0
+                and bool(capture_stage_info.get("stage_dir_cleaned"))
+            )
 
         if manual_stop_event.is_set():
             checks["no_supervisor_abort"] = False
@@ -2324,6 +2522,7 @@ def run_sync_multich(
             "window_vs_tail_drops": window_vs_tail_drops,
             "host_stall_classification": host_stall_cls,
             "host_trace_summary": sup.get("host_trace_summary"),
+            "capture_staging": capture_stage_info,
             "slices_evidence": slices_evidence,
             "reconciliation_evidence": reconciliation_evidence,
             "host_before": host_before,
@@ -2372,6 +2571,8 @@ def run_sync_multich(
         (out_dir / f"{tag}_multich_summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
         return summary
     finally:
+        if "capture_stage_info" in locals():
+            _flush_capture_stage(capture_stage_info, out_dir, tag, sup=None)
         if "installed_signals" in locals() and installed_signals:
             try:
                 signal.signal(signal.SIGINT, prev_sigint)
@@ -2430,6 +2631,9 @@ def main() -> int:
     ap.add_argument("--power-meter-spec", default=None, help="External board input V/I/W meter description & sampling cadence")
     ap.add_argument("--external-power-log", default=None, help="Path to external board input power measurement log")
     ap.add_argument("--reject-existing-out-dir", action="store_true", help="Fail before touching hardware if --out-dir already exists")
+    ap.add_argument("--stage-capture", dest="stage_capture", action="store_true", default=None, help="Force RAM-backed capture staging (/dev/shm) during live streaming")
+    ap.add_argument("--no-stage-capture", dest="stage_capture", action="store_false", help="Disable capture staging and write directly to --out-dir")
+    ap.add_argument("--stage-capture-root", default=None, help="Override capture staging root directory (default: /dev/shm)")
     args = ap.parse_args()
 
     adapter = MultiChLiveBoardAdapter(
@@ -2495,6 +2699,8 @@ def main() -> int:
         auto_tail_drops=args.auto_tail_drops,
         rf_loopback_comb=args.rf_loopback_comb,
         reject_existing_out_dir=args.reject_existing_out_dir,
+        stage_capture=args.stage_capture,
+        stage_capture_root=Path(args.stage_capture_root) if args.stage_capture_root else None,
     )
     v = (res.get("supervisor_summary") or {}).get("verifier_summary") or {}
     print(json.dumps({

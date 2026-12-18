@@ -141,3 +141,65 @@
 2. **剩余待收口项**：
    - **`ch=2` 固定 `0.50` 镜像比（`480k` vs `975k`）与 `ch=3` `~9 dB` 残余镜像**：六轮测试（450/460/461/462/463/464/465）下 `ch=2` 比值始终锁定在 `0.48–0.52`，提示 Tile 1 可能存在固定板级/子 ADC 偏斜或前端差分不对称；当前 `ch=2 (474k–521k)` 与 `ch=3 (804k–863k)` 均远高于 `25,000` 门槛（19×–34×），后续可做一次 `ch=3` 与 `ch=0` 同轴对调确认是否源自 `ADC_T1` 还是 `DAC_T1`。
    - **主机 `ext4` 切片脏页峰值（Epoch 465 仍达 `1,540,327` 页 = `5.88 GiB`）**：60 s 内虽零停顿，但 600 s / 1,800 s 长测仍存在 `dirty_expire_centisecs=30 s` 刷盘叠加 `stderr` 阻塞风险，建议下一步将采集期 `TELEM` 日志与 5 s 切片暂存 `/dev/shm`、停流后再落盘 `/dev/sda4`。
+
+---
+
+## 九、主机 `ext4` 脏页隔离（`/dev/shm` 采集期暂存）与 Epoch 466 60 s 实板验收（2026-12-18）
+
+### 9.1 改动内容与不变量
+针对 Epoch 461/462/465 中 `HostProcTracer` 均捕获到 5 s 切片直写 `/dev/sda4` 产生 `~1.54×10^6` 页（`5.88 GiB`）`ext4` 脏页风暴的问题，在 `scripts/af_sync_multich.py` 中实现了采集期 RAM 暂存（`_setup_capture_stage` / `_flush_capture_stage`）：
+
+- **默认策略**：当 `slice_sec > 0` 或 `--formal-a3` 启用（且未显式传 `--no-stage-capture`）时，自动检查 `/dev/shm` 可写性与可用空间（须满足所有计划切片 + 异常切片预留 + `256 MiB` 日志裕度；当前 `/dev/shm` 可用 `126 GiB`），创建独立临时目录 `/dev/shm/af_stage_<tag>_<rand>`。
+- **采集期零磁盘写入**：采集期间将 `af_a0_verify --slice-dir` 与 `run_supervised_capture` 的 `out_dir`（含 `reader.stderr.log`、`verifier.stderr.log`、`rx.json`、`host_trace.jsonl`、`summary.json`）统一指向该 tmpfs 暂存目录；仅保留约 `200 B / 4.6 s` 的 `sysmon_live.jsonl` 直写 `--out-dir` 以防极端断电丢热保护日志。
+- **停流后搬迁、路径重写与异常保底清理**：
+  - 正常停流后，将暂存目录内全部文件搬迁至 `--out-dir`，重写 `sup` 与 `<tag>_summary.json` 中指向暂存目录的路径字段（`reader_log_path`、`verifier_log_path`、`rx_json_path`、`host_trace_summary.path/jsonl_path`、`verifier_summary.slices[*].path`、`anomaly_slice.path`），随后在持久化的 `--out-dir/slices/` 上计算 `SHA256SUMS`（同步校验跨文件系统搬迁完整性），并删除 `/dev/shm` 临时目录。
+  - 若搬迁发生任何 I/O 错误，保留暂存目录不删并将 `checks["capture_staging_flushed"] = False`（拒绝判 `PASS`）。
+  - 在 `except`（含 `ManualStopInterrupt` / `SIGINT` / `SIGTERM`）及外层 `finally` 均挂载幂等 `_flush_capture_stage`，确保异常中断时既不丢失故障日志/切片，也不在 `/dev/shm` 残留临时目录。
+- **保持不变项**：`T510 0xAF510008`、`KU5P 0xAF000016`、`LPM (0x64=1)`、同步 XDMA `poll_mode=0`、NUMA 1 绑核（reader `24,26` / verifier `28,30`）、`af_xdma_sync_read` 与 `af_a0_verify` 二进制、以及 `25,000` 冻结 RF 门槛和 8 路独立签名检查均未改动。
+
+### 9.2 离线回归与反例验证（84/84 PASS）
+在实板测试前，对改动后的 `scripts/af_sync_multich.py` 运行了全部 6 个离线测试套件，均 100% 通过且 `/dev/shm` 零残留：
+
+| 套件 | 结果 | 说明 / 证据目录 |
+| --- | --- | --- |
+| `scripts/test_capture_staging.py`（新增） | **5/5 PASS** | 覆盖正常搬迁与路径重写、不可用/禁用回退、空间不足回退、搬迁失败保留暂存拒绝 PASS、以及 `ManualStopInterrupt` 中断路径搬迁与清理 |
+| `scripts/test_t510_safe_xsdb.py` | **6/6 PASS** | 四层防 DAP `0x30000021` 护栏回归 |
+| `scripts/test_a3_epoch450_guards.py` | **15/15 PASS** | `/home/dingjl/apertureforge/build/gem-guards-epoch450-20261217-01`（自动经 `/dev/shm` 暂存路径） |
+| `scripts/test_a3_epoch460_reconciliation.py` | **9/9 PASS** | `/home/dingjl/apertureforge/build/gem-reconcile-ep460-stage-20261218-01` |
+| `scripts/test_a3_600s_entry_and_manual_stop.py` | **17/17 PASS** | `/home/dingjl/apertureforge/build/gem-600s-entry-stage-20261218-01` |
+| `scripts/test_af_sync_multich.py` | **32/32 PASS** | 全套多通道同步守护与反例回归（0 FAIL） |
+
+### 9.3 Epoch 466 60 s 实板短诊断验收（vs Epoch 465 同参数对比）
+- **原始证据目录**：`/home/dingjl/apertureforge/build/gem-diag-60s-epoch466-shmstage-20261218-01`
+- **关键对比**：
+
+| 指标 | Epoch 465（直写 `/dev/sda4`） | Epoch 466（自动 `/dev/shm` 暂存） | 变化 |
+| --- | --- | --- | --- |
+| 整轮结论 | `BOARD PASS` (`failed_checks=[]`) | **`BOARD PASS`** (`failed_checks=[]`) | 连续 2 轮 60 s 通过 |
+| 四段守恒（T510 → UDP → Bridge → Host） | `4,800,000` 全等，`0` drop | **`4,800,000` 全等，`0` drop** | 零丢帧 |
+| 双向 FEC（corr / uncorr）与失锁 | `0 / 0`，`0` 失锁 | **`0 / 0`，`0` 失锁** | 零误码 |
+| **`HostProcTracer.max_nr_dirty`** | **`1,540,327` 页（`5.88 GiB`）** | **`287` 页（`1.12 MiB`）** | **下降 99.981%** |
+| `HostProcTracer.max_nr_writeback` | — | **`3` 页（`12 KiB`）** | 零写回拥塞 |
+| `host_stall_classification` | `none`（`max_read_dur=2.355 ms`, `max_gap=2.377 ms`） | **`none`**（`max_user_gap=0.136 ms`, `max_read_dur=2.758 ms`, `max_gap=2.784 ms`, `ring_hwm=289`） | 无停顿 |
+| 停流后搬迁耗时与清理 | 不适用 | **`5.4408 s`**（8 文件，含 3×3 GiB 切片），`move_errors=[]`，`stage_dir_cleaned=true`，`slices_verified=true` | `/dev/shm` 零残留 |
+| PL SYSMON (`max_temp_c` / `min_vccint_v`) | — | **`58.56 °C` / `0.8252 V`**（全程 ≥ `0.825 V`） | 正常 |
+| `ch=3` (slot 400) 均值（起→中→末） | `862.8k → 817.2k → 804.4k` | **`834.9k → 817.5k → 806.4k`**（最小帧 `805.2k`，漂移 `-0.30 dB`） | 稳定 > 32× 门槛 |
+
+- **8 路切片 `SHA256SUMS`**（已落盘 `/dev/sda4` 并验完）：
+  - `start.bin`: `04c5a51751dba2e754f2e55e372fe8e3b85dcd170b36bf716307ba52c0cbce97`
+  - `mid.bin`: `42b712085ea2b022ed1f109282b29960e0be62781d47aec08024aea7c477ba33`
+  - `end.bin`: `36d96b531b389e767615636a55f2fc8e13ba46f043699de6e007f23195af1b68`
+- **停测后板卡终态**（`scripts/t510_safe_xsdb.py status`）：`0x0C=0xAF510008`、`0x00=0x01D20080`（空闲）、`0x34=0x00000000` (`DAC_CTRL=0`)、`0x64=0x00000001` (`LPM`)、`0x54/0x58/0x60=0`、`dap_locked=false`、`/dev/shm` 无残留。
+
+### 9.4 提请 Codex 独立审阅清单
+1. **代码审阅**：
+   - `scripts/t510_safe_xsdb.py` 与 `scripts/test_t510_safe_xsdb.py`（四层防 DAP `0x30000021` 护栏）
+   - `tcl/t510_r4_8t8r_bringup.tcl`（LMK `PLL1/PLL2` 轮询、PLL 主从序重启、Gen3 Nyquist Zone 2 `0x154 |= 0x4` + `CAL_MODE1 0x168=0x2` 写入与回读校验）
+   - `scripts/af_sync_multich.py` 与 `scripts/test_capture_staging.py`（`/dev/shm` 采集期暂存、路径重写、异常保底清理与 `capture_staging_flushed` 门禁）
+2. **独立复算与回归**：
+   - 核对 Epoch 465（`gem-diag-60s-epoch465-calmode1-20261217-01`）与 Epoch 466（`gem-diag-60s-epoch466-shmstage-20261218-01`）原始日志、四段计数、8 路切片 `SHA256SUMS` 与 `HostProcTracer` 脏页曲线。
+   - 复核上述 6 套离线测试（84/84）。
+3. **600 s 正式热测前仍须完成的前置项**（本轮未越权执行）：
+   - Codex 审阅通过后，刷新因 `af_sync_multich.py` 改动而需更新的 D0 与 600 s 冻结候选签核哈希；
+   - 按 `onsite_600s_thermal_checklist.zh-CN.md` 落实双端 QSFP28 壳温监控与独立授权后再跑 600 s 热测（1,800 s 正式长测继续暂停；`DETECTOR NOT VERIFIED`）；
+   - （可选现场排查）方便时对调 `ch=3` 与 `ch=0` 同轴线跑一次 5 s 短测，确认 Tile 1 残余固定镜像（`ch=2` `0.50` 比值、`ch=3` `~9 dB` 抑制）归属 `ADC_T1` 还是 `DAC_T1`。

@@ -8,6 +8,19 @@
 
 ---
 
+## 最新交接（北京时间 2026-12-18 10:40 · Gemini · `/dev/shm` 脏页隔离、Epoch 466 60 s `BOARD PASS` 与提请 Codex 独立审阅）
+
+- **当前状态**：**连续两轮 60 s 物理 8T8R 正式短诊断 `BOARD PASS`（Epoch 465 & Epoch 466）**，已完成 RFDC `CAL_MODE1` 根因修复、四层防 DAP `0x30000021` 护栏与主机 `/dev/shm` 采集期脏页隔离，**现提请 Codex 独立审阅**。1,800 s 正式长测继续暂停；600 s 正式热测须等 Codex 审阅通过、刷新 D0/候选签核哈希并落实双端 QSFP28 现场测温与独立授权后再执行；`DETECTOR NOT VERIFIED`；双端 QSFP28 壳温与整板 12 V 功率继续记为未测。恢复总纲见 `docs/a-recovery.zh-CN.md`，详报见 `reports/a-recovery-8t8r-epoch460-forensics-20261217.zh-CN.md` 第八、九节。当前板卡处于安全空闲态：`CTRL=0x01D20080`、`DAC_CTRL=0`、`GT_EQ=1 (LPM)`、`0x54/0x58/0x60=0`、`dap_locked=false`、`/dev/shm` 零残留。
+- **本轮新增完成项（主机 `ext4` 脏页风暴消除）**：
+  1. 在 `scripts/af_sync_multich.py` 中实现采集期 `/dev/shm` 自动暂存（`_setup_capture_stage` / `_flush_capture_stage`，`slice_sec > 0` 或 `--formal-a3` 时默认启用，带空间校验、停流后搬迁回 `--out-dir`、路径重写、跨盘搬迁后 `SHA256SUMS` 校验、异常/`SIGINT`/`SIGTERM` 保底清理及 `capture_staging_flushed` 门禁）；新增单元测试 `scripts/test_capture_staging.py`（5/5 PASS）。
+  2. 全套 6 组离线回归 **84/84 全部 PASS**（`test_capture_staging 5/5`、`test_t510_safe_xsdb 6/6`、`test_a3_epoch450_guards 15/15`、`test_a3_epoch460_reconciliation 9/9`、`test_a3_600s_entry_and_manual_stop 17/17`、`test_af_sync_multich 32/32`）。
+  3. **Epoch 466 60 s 实板短诊断验收**（`/home/dingjl/apertureforge/build/gem-diag-60s-epoch466-shmstage-20261218-01`）：**`BOARD PASS`**（`failed_checks=[]`、`4,800,000` 四段零丢帧守恒、双向 `0` FEC、`0` 失锁、`max_temp_c=58.56 °C`、`min_vccint_v=0.8252 V`、`ch=3` `834.9k → 817.5k → 806.4k`）。`HostProcTracer.max_nr_dirty` 由 Epoch 465 的 **`1,540,327` 页（`5.88 GiB`）降至 `287` 页（`1.12 MiB`，降幅 99.981%）**，`max_nr_writeback=3` 页，`host_stall_classification=none`（`max_user_gap_ms=0.136 ms`、`max_read_dur_ms=2.758 ms`、`max_gap_ms=2.784 ms`）；停流后 8 文件（含 3×3 GiB 切片）在 `5.4408 s` 内搬迁完成且 `/dev/shm` 彻底清空。
+- **待 Codex 独立审阅与后续步骤**：
+  1. 审阅提交 `d634048`..`HEAD`（`t510_safe_xsdb.py`、`t510_r4_8t8r_bringup.tcl`、`af_sync_multich.py`、`test_capture_staging.py`）并独立复核 Epoch 465/466 原始证据与 84 项离线回归。
+  2. 审阅通过后刷新 D0 与 600 s 候选脚本/签核哈希，待现场落实 QSFP28 壳温监控与授权后执行 600 s 热测；可选现场对调 `ch=3` 与 `ch=0` 同轴线 5 s 定位 Tile 1 残余固定镜像归属。
+
+---
+
 ## 最新交接（北京时间 2026-12-18 10:12 · Gemini · `CAL_MODE1` 根因定位与 Epoch 465 60 s 8T8R `BOARD PASS`）
 
 - **当前状态**：**60 s 物理 8T8R 正式短诊断已恢复 `BOARD PASS`（Epoch 465）**；1,800 s 正式长测继续暂停；`DETECTOR NOT VERIFIED`；双端 QSFP28 壳温与整板 12 V 功率继续记为未测。恢复总纲见 `docs/a-recovery.zh-CN.md`，详报见 `reports/a-recovery-8t8r-epoch460-forensics-20261217.zh-CN.md` 第八节。当前板卡处于安全空闲态：`CTRL=0x01D10080`、`DAC_CTRL=0`、`GT_EQ=1 (LPM)`、`HOST_IDLE`、`refcnt=0`、零 DAP 锁死。
