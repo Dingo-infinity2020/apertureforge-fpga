@@ -582,6 +582,98 @@ def main() -> int:
     )
     rec("07_runtime_loss_of_lock_safe_stop", ok7, {"status": r7.get("status"), "aborts": r7.get("abort_reasons"), "stop_source_confirmed": r7.get("checks", {}).get("stop_source_confirmed"), "t510_fault_regs_ok": r7.get("checks", {}).get("t510_fault_regs_ok"), "stop_dac_zero": r7.get("checks", {}).get("stop_dac_ctrl_zeroed")})
 
+    # ------------------------------------------------------------------
+    # Case 8 (S4): Real Epoch 468 source-drop window accounting counterexample
+    #   expected=48,000,000, last_sample_idx=5,579,956 -> sample_based_uncovered=3,360,344
+    #   source_fifo_drops=240, source_tx_packets=44,639,416, ku5p_fcs_and_udp_errors=4
+    #   frames_good=44,639,412 -> generated_but_lost=244, sent_packet_uncovered=3,360,584
+    #   244 + 3,360,344 == 3,360,588 == 48,000,000 - 44,639,412 (no double-counting!)
+    # ------------------------------------------------------------------
+    c8_dir = out_root / "08_epoch468_source_drop_reconciliation"
+    c8_dir.mkdir(parents=True, exist_ok=True)
+    ku_after_468 = {
+        "ok": False,
+        "ku5p": {
+            "usr_access": "0xaf000016",
+            "udp_rx_ok": 44639412,
+            "fcs_and_udp_errors": 4,
+            "fec_corr": 0,
+            "fec_uncorr": 3,
+            "bridge_in": 44639412,
+            "bridge_out": 44639412,
+            "bridge_drop": 0,
+            "seq_gap": 0,
+            "bad_frames": 0,
+            "active_rf_mask": 0x00FF,
+        },
+        "conservation": {
+            "bridge_inflight_residual": 0,
+            "bridge_out_vs_host_tail": 0,
+        },
+        "error": "ku5p_counter_check_failed:epoch468_fixture",
+    }
+    adap8 = _make_mock_adapter(
+        epoch=468,
+        pre_stop_tx=None,
+        stop_tx=44639416,
+        stop_drops=240,
+        stop_fault_reg=0x0001000D,
+        stop_rx_uncorr=7,
+        ku5p_after=ku_after_468,
+    )
+    sup_468 = {
+        "status": "FAIL",
+        "stream_entered": True,
+        "abort_reasons": ["monitor_abort:t510_latched_fault:0x0001000d:align_lost=True:first_sidx=5510222"],
+        "checks": {"safe_stop_executed": True, "safe_stop_confirmed": True, "stop_ctrl_idle": True},
+        "safe_stop_records": [{"readback": {"ctrl_readback": "0x01d40080", "dac_ctrl_readback": "0x00000000"}}],
+        "reader_term": {"returncode": 0, "still_alive": False},
+        "verifier_term": {"returncode": 0, "still_alive": False},
+        "reader_parsed": {"frames_written": 44639412, "max_gap_ms": 3430.388},
+        "verifier_summary": {
+            "status": "FAIL",
+            "frames_good": 44639412,
+            "frames_bad": 0,
+            "first_sample_idx": 0,
+            "last_sample_idx": 5579956,
+            "rf_signature_per_ch": _rf_sig_map(True, 5579926),
+        },
+    }
+    (c8_dir / "stage_root").mkdir(parents=True, exist_ok=True)
+    with mock.patch.object(mch, "run_supervised_capture", return_value=sup_468):
+        r8 = mch.run_sync_multich(
+            tag="c08_epoch468", n_ch=8, out_dir=c8_dir, state_dir=c8_dir / "state", dev_path="/dev/null",
+            reader_bin=fake_reader, verifier_bin=fake_verifier,
+            epoch=468, duration_s=600.0, dry_run=True, adapter=adap8,
+            physical_dac_banks=8, formal_a3=True, require_ku5p_check=True,
+            expected_start_sample_idx=0, expected_end_sample_idx=5999999,
+            min_duration_s=582.0, max_duration_s=618.0, min_rate_pps=78000.0, max_rate_pps=82000.0,
+            expected_rf_signatures="0:100:25000,1:200:25000,2:300:25000,3:400:25000,4:500:25000,5:600:25000,6:700:25000,7:800:25000",
+            stage_capture=True, stage_capture_root=c8_dir / "stage_root",
+        )
+    wvt8 = r8.get("window_vs_tail_drops") or {}
+    ok8 = (
+        r8.get("status") == "FAIL"
+        and wvt8.get("source_fifo_drops") == 240
+        and wvt8.get("in_window_missing_frames") == 4
+        and wvt8.get("generated_but_lost_frames") == 244
+        and wvt8.get("sent_packet_uncovered_frames") == 3360584
+        and wvt8.get("sample_based_uncovered_frames") == 3360344
+        and wvt8.get("total_missing_from_expected_frames") == 3360588
+        and wvt8.get("source_drop_accounting_balanced") is True
+        and wvt8.get("tail_drop_attribution_status") == "unknown"
+    )
+    rec("08_epoch468_source_drop_reconciliation", ok8, {
+        "source_fifo_drops": wvt8.get("source_fifo_drops"),
+        "in_window_missing_frames": wvt8.get("in_window_missing_frames"),
+        "generated_but_lost_frames": wvt8.get("generated_but_lost_frames"),
+        "sent_packet_uncovered_frames": wvt8.get("sent_packet_uncovered_frames"),
+        "sample_based_uncovered_frames": wvt8.get("sample_based_uncovered_frames"),
+        "total_missing_from_expected_frames": wvt8.get("total_missing_from_expected_frames"),
+        "source_drop_accounting_balanced": wvt8.get("source_drop_accounting_balanced"),
+        "tail_drop_attribution_status": wvt8.get("tail_drop_attribution_status"),
+    })
+
     passed = sum(1 for x in results if x["ok"])
     summary = {"total": len(results), "passed": passed, "failed": len(results) - passed, "cases": results}
     (out_root / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")

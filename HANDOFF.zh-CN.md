@@ -8,7 +8,69 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-18 10:40 · Gemini · `/dev/shm` 脏页隔离、Epoch 466 60 s `BOARD PASS` 与提请 Codex 独立审阅）
+## 最新交接（北京时间 2026-12-18 13:05 · Gemini · Epoch 468 后 S1–S4 软件收尾、H0 供电散热方案与 V0 DAC VOP 降功耗离线验收 — `OFFLINE PASS / WAIT FIELD`）
+
+- **当前状态**：**`OFFLINE PASS / WAIT FIELD`**。用户尚未进行新的硬件改动，本轮已完成执行书要求的全部可执行离线开发、自测、D0 刷新与新冻结候选预检；未在无硬件改善条件下重复跑 600 s 实板；1,800 s 继续暂停；`DETECTOR NOT VERIFIED`；双端 QSFP28 壳温与整板 12 V 功率允许记录未测。板卡/主机保持安全空闲（`HOST_IDLE / refcnt=0 / CTRL=0x01D40080 / DAC_CTRL=0 / LPM=1 / dap_locked=false`、`/dev/shm` 清空）。恢复总纲见 [docs/a-recovery.zh-CN.md](docs/a-recovery.zh-CN.md)，本轮详报见 [Epoch 468 后软件收尾、供电散热与 DAC VOP 离线验收报告](reports/a-recovery-8t8r-epoch468-closure-and-vop-20261218.zh-CN.md)。
+- **S1–S4 软件收尾与全量离线回归（全部退出 `0`）**：
+  1. **S1 入口与参数保护**：冻结入口移除任意 `"$@"` 透传（仅允许 `--epoch <正整数>`，默认 `469`）；`af_sync_multich.py`（`45291fa0…`）在 `formal_a3` 接触设备前拒绝 `stage_capture=False` 及 live `require_tmpfs=False`。
+  2. **S2 RAM 暂存原子搬迁**：`_flush_capture_stage` 改为 `copy2` 临时文件 → 校验大小与源/目标 SHA-256 → `os.replace` → 最后 `unlink`，异常/满盘/SHA 失配均保留 `/dev/shm` 源字节，派生 JSON 哈希单列 `derived_json_hashes`，重复 flush 幂等（`test_capture_staging.py` **9/9 PASS**）。
+  3. **S3 JTAG 跨进程持久化故障锁**：`t510_safe_xsdb.py`（`6b932a92…`）新增 `<lock_path>.fault.json` 与 `fault-status` / `clear-fault-lock`，未回收子进程导致父进程退出后仍跨进程拦截所有 JTAG 工具与正式采集 `Gate 0a`（`test_t510_safe_xsdb.py` **11/11 PASS**）。
+  4. **S4 源端丢帧显式对账**：补齐 `source_fifo_drops`、`generated_but_lost_frames`、`sent_packet_uncovered_frames`、`sample_based_uncovered_frames`、`source_drop_accounting_balanced`，Epoch 468 实数 `240 + 4 = 244`、`3,360,344`、`3,360,588` 完全守恒（`test_a3_epoch460_reconciliation.py` **10/10 PASS**）。
+  5. **全套回归 + D0 + 新冻结候选**：`test_t510_dac_vop.py` **5/5**、`test_a3_epoch450_guards.py` **15/15**、`test_a3_600s_entry_and_manual_stop.py` **19/19**（含 `pre_06/07` 覆盖拒绝）、`test_af_sync_multich.py` **72/72**、`node --test tests/*.test.mjs` **37/37**、D0 五件套 **19/19 `OFFLINE_PASS`**（`blockers: []`）；新冻结候选 `/home/dingjl/apertureforge/build/gem-t510-8t8r-600s-thermal-cand-20261218-02` 通过 `agent-brief.mjs --before A3-60S` 与 `--before A3-300S`（均退出 `0`）。
+- **H0 供电/散热与 V0 DAC VOP 结论**：
+  - 厂家资料确认 T510 为 `12 V / 6 A`（`72 W`），**禁用 `3 A` 实验室直流源**；现场优先单变量执行 **H1a（原电源 + 定向风道覆盖 QSFP28 笼子/供电区/FPGA）**，再视结果与铭牌/极性核查决定是否单变量换用候选 `12 V / 6.67 A` 电源（严禁抬压）。一页现场操作清单见 `/home/dingjl/apertureforge/build/gem-t510-8t8r-600s-thermal-cand-20261218-02/field/onsite_600s_thermal_checklist.zh-CN.md`。
+  - 对照 Vivado 2025.1 官方 `rfdc_v13_0/src/xrfdc_ap.c` 查明历史 `bringup.tcl` 漏脉冲 `0x1D0[5]` 且 `1020`（`46.025 mA`）越界；已实现官方序列 `scripts/t510_dac_vop.py`（`b99763c0…`，含 `15 mA / 10 mA` 合法候选与自动回退 `20 mA`）。8 路 DAC 降流一阶节电估算约 `~0.12–0.24 W`（实板电流未测），定位为定向散热之后的次优辅助杠杆。
+- **下一步现场待执行**：用户完成现场单变量定向散热（及可选核查电源）并授权后，先跑一次 60 s 短测，通过后再用冻结入口 `/home/dingjl/apertureforge/build/gem-t510-8t8r-600s-thermal-cand-20261218-02/field/capture_600s_thermal_diag.sh --epoch 469` 执行一次 600 s 热测；若再失锁按报告第四节启停观测蓝图。本轮保留 `T510 0xAF510008`、`KU5P 0xAF000016`、`LPM` 与现有 XDMA，未上板、未综合、未提交或推送。
+
+---
+
+## 历史交接（北京时间 2026-12-18 12:44 · Codex · Epoch 468 复核与链路稳定性恢复工作包）
+
+- **结论**：Epoch 467 60 秒 34/34 BOARD PASS；Epoch 468 600 秒 20/34 BOARD FAIL。首失锁 551.0222 秒，实际收约 557.995 秒、44,639,412 帧，八路射频签名零失败，桥接零丢帧，源 FIFO 丢 240 帧、链路入口错 4 帧。安全停机确认。Epoch 405 在 0.8355 V 同样失锁，且旧固件缺少新 FEC 诊断，光模块、供电、GT 时钟/缓冲均保留待证。详见 [Epoch 468 独立审阅与执行书](reports/a-recovery-8t8r-epoch468-review-20261218.zh-CN.md)。
+- **用户确认目前尚未进行任何新的硬件改动。** 同步开展 S 软件收尾、H 供电和散热验证、V DAC 输出电流降功耗评估。先完成离线 S1–S4、H0、V0 与新冻结预检。现场优先定向散热，实际电源铭牌与适配条件核实后决定是否更换；低 VOP 遵循官方驱动配置并保留八路射频质量。光模块壳温和整板功率允许记录未测。
+- **Gemini 一次完成并自主验收**：按执行书建立新候选、复跑全部反例和 D0，现场动作及窗口获得用户明确授权后完成 H1/V1 范围内的 60/600 秒复测。可结束为授权的 DIAGNOSTIC BOARD PASS、OFFLINE PASS / WAIT FIELD 或有具体证据的 BOARD FAIL / BLOCKED。出现失锁则准备有针对性的首错观测方案，1,800 秒继续暂停。恢复总纲见 [docs/a-recovery.zh-CN.md](docs/a-recovery.zh-CN.md)。
+- **现场与写者**：保持 T510 0xAF510008、KU5P 0xAF000016、LPM 与现有 XDMA。当前已有工作树修改保留，HEAD a1f5eb7。本轮仅审阅及写文档，无上板、重启、综合、提交或推送；从 AF-20261218.2 开发规范接手。A SYSTEM PASS 和 DETECTOR 仍未验证。
+
+---
+
+## 历史交接（北京时间 2026-12-18 12:15 · Gemini · Epoch 468 600 s 实板热测 `BOARD FAIL` 于 551.0222 s 与根因复核收尾）
+
+- **当前状态**：**600 s 实板热测（Epoch 468）于 `551.0222 s` 触发 CMAC 失锁提前安全停机（`BOARD FAIL`，`20/34` checks 通过，未自动重试）；已完成跨轮根因深度复核与后续可实施方案整理**。1,800 s 正式长测继续暂停；`DETECTOR NOT VERIFIED`；光模块壳温与整板 12 V 功率未测。主机与板卡已确认安全空闲：`HOST_IDLE / refcnt=0 / poll_mode=0 / T510 0xAF510008 / CTRL=0x01D40080 / DAC_CTRL=0 / LPM=1 / dap_locked=false`、`/dev/shm` 零残留。恢复总纲见 [docs/a-recovery.zh-CN.md](docs/a-recovery.zh-CN.md)，详报见 [reports/a-recovery-8t8r-epoch460-forensics-20261217.zh-CN.md](reports/a-recovery-8t8r-epoch460-forensics-20261217.zh-CN.md) 第十、十一节。
+- **Epoch 468 原始证据与已证清项**（`/home/dingjl/apertureforge/build/gem-thermal-600s-epoch468-20261218-01`）：
+  1. **八路射频与主机路径 558 s 全过**：八路射频签名 `44,639,412 / 44,639,412` **全 0 失败**（含 `ch=3` `5,579,926` 帧）；主机 **`ku5p_bridge_drop = 0`、`inter_read_pause = 0`、`overruns = 0`、`unattributable_drops = 0`、`max_nr_dirty = 372` 页（`1.45 MiB`）**，停机确认后 8 文件（含 `start.bin`/`mid.bin` 各 3.0 GiB 与 `anomaly_window.bin` 513 帧）在 `15.0211 s` 内完成搬迁且搬迁前/后 SHA-256 `8/8` 校验通过。
+  2. **跨轮根因复核（Epoch 405 @ 522.1 s / Epoch 460 @ 352.68 s / Epoch 468 @ 551.02 s）**：三轮均在连续 `352–551 s` **双向可纠 FEC `corr=0`** 后突发 `3.43–3.74 ms` 失锁（Epoch 460/468 均锁存 `0x5C=0x03D540FF`、`sticky.remote_fault=false`、`sticky.gt_rxbuf_err=true`、`rsfec_lane_err_mask=0`、`dp_rst_sticky=false`、T510/KU5P 不可纠 FEC `7/3`；`t510_cmac_rsfec_wrapper.v` 已核实 `rxusrclk2` 时钟连接正确）。同链路同吞吐 `2T8R 600 s` 零失锁且降温 `~2 °C` 使故障由 `353 s` 后移至 `551 s`，排除主机、RFDC、逻辑复位与稳态眼图劣化，核心嫌疑收敛至 **T510 端 QSFP28 光模块热/CDR/3.3 V 瞬态** 与 **12 V/板载 DC-DC 满载压降（PL `VCCINT` 跌至 `0.8237–0.8241 V`）**。
+- **下一步可执行方案（坚持保留 100G 光模块架构，不要求改用无源 DAC；实验室稳压源上限 3 A，用户现场有 12 V / 6.67 A 电源）**：
+  1. 核对现用 12 V 电源铭牌与接口极性/规格，按电源规程换用 `12 V / 6.67 A`（先待机再 60 s 短测后 600 s）并将风道定向覆盖 T510 QSFP28 笼子与供电区；
+  2. 免重综合在 `bringup` 中下调 8 路 DAC VOP（当前默认 ~20 mA，回环幅度为门槛 32–40 倍）降功耗降发热，必要时用 `0x64` 在线微调 GTY TX EQ；
+  3. 长期工程可观测：在 T510 补齐 QSFP28 I2C DOM/DDM 只读监测与 GTY `rxbufstatus` 逐 lane / `qpll0lock` 锁存；若仍偶发抖动再换工业级（-40–85 °C）100G 光模块。
+- **工作树说明**：本轮未提交或推送；保留 Codex 的审阅文件及我们已完成离线/实板验证的 5 个代码文件与 3 份文档更新。
+
+---
+
+## 历史交接（北京时间 2026-12-18 11:25 · Gemini · 600 秒前软件加固、新冻结候选预检与 Epoch 467 60 s 实板 `34/34 BOARD PASS` — 待现场值守启动 600 s）
+
+- **当前状态**：**离线加固、D0 刷新、新冻结候选预检与 60 s 实板复测（Epoch 467）全部 PASS；600 s 实板热测待用户确认现场值守与授权后启动**。1,800 s 正式长测继续暂停；`DETECTOR NOT VERIFIED`；光模块壳温与整板 12 V 功率允许记录未测（不宣称功耗已验收）。保留 `T510 0xAF510008`、`KU5P 0xAF000016`、`LPM`、同步 XDMA `poll_mode=0`、NUMA 1 绑核与 `25,000` 冻结门槛，未重综合未变更 RTL。恢复总纲见 [docs/a-recovery.zh-CN.md](docs/a-recovery.zh-CN.md)，详报见 [reports/a-recovery-8t8r-epoch460-forensics-20261217.zh-CN.md](reports/a-recovery-8t8r-epoch460-forensics-20261217.zh-CN.md) 第十节。
+- **四项加固与离线/预检验收**：
+  1. **`/dev/shm` 暂存硬门禁**（`scripts/af_sync_multich.py` `330d984c…`、`scripts/test_capture_staging.py` **7/7 PASS**）：接触硬件前通过 `Gate 3b` 强制拒绝容量不足或非 `tmpfs`（无静默回退磁盘）；强制先确认安全停机、回读 `CTRL/DAC_CTRL` 与子进程回收再搬迁大文件（未确认则先写重开锁并保留暂存）；搬迁拒覆盖且核对搬迁前/后 SHA-256。
+  2. **JTAG 护栏与全局互斥**（`scripts/t510_safe_xsdb.py` `0214cdfa…`、`scripts/test_t510_safe_xsdb.py` **10/10 PASS**）：语句级解析 + 单窗跨度校验封堵 Codex 复现的 5 类绕过；新增哈希锁定 `bringup`；`af_sync_multich.py` 与 `t510_safe_xsdb.py` 共享 `AF_JTAG_LOCK_PATH` (`/tmp/af_jtag_3146.lock`) 全局互斥且子进程未回收时保持持锁。
+  3. **全 16 路 ADC 子块校准读回**（`tcl/t510_r4_8t8r_bringup.tcl` `2d84f290…`）：保留 `CAL_MODE1` 与 PLL 主从序，扩展校验 `ADC_T0..T3 × B0..B3` 全部 16 子块 `0x154`/`0x168` 与 `COMMON_STATUS`；只读 `rfdc-dump` 已核实当前在线板卡 16/16 均达标。Tile 1 残余镜像继续单列为射频质量问题。
+  4. **全套回归、D0 与新冻结候选**：`test_a3_epoch450_guards.py` **15/15**、`test_a3_epoch460_reconciliation.py` **9/9**、`test_af_sync_multich.py` **72/72**、`test_a3_600s_entry_and_manual_stop.py` **17/17**（含 5/5 预设备拒绝）、`node --test tests/*.test.mjs` **37/37**、D0 (`guard 19/19` / `stop` / `replay` / `dma`) 全过；新冻结候选 `/home/dingjl/apertureforge/build/gem-t510-8t8r-600s-thermal-cand-20261218-01` 通过 `agent-brief.mjs --before A3-60S` 与 `--before A3-300S`（均退出 `0`）。
+- **Epoch 467 60 s 实板验收**（`/home/dingjl/apertureforge/build/gem-diag-60s-epoch467-hardened-20261218-01`）：**`34/34 BOARD PASS`**（`4,800,000` 四段零丢帧守恒、`600,000` 完整八路时刻、双向 `0` FEC、`0` 失锁、`max_nr_dirty=719` 页、`max_user_gap_ms=0.138 ms`、`max_read_dur_ms=2.856 ms`、8/8 文件搬迁前/后 SHA-256 校验通过、3×3 GiB 切片完整、`max_temp_c=59.13 °C`、`min_vccint_v=0.8247 V`）。停机终态 `HOST_IDLE / refcnt=0 / CTRL=0x01D30080 / DAC_CTRL=0 / LPM=1 / dap_locked=false` 且 `/dev/shm` 零残留。
+- **600 s 正式热测待启动命令**（获明确现场值守与授权后直接执行）：`LIVE_THERMAL_DIAG_AUTHORIZED=1 /home/dingjl/apertureforge/build/gem-t510-8t8r-600s-thermal-cand-20261218-01/field/capture_600s_thermal_diag.sh --epoch 468`。
+
+---
+
+## 历史交接（北京时间 2026-12-18 10:53 · Codex · Epoch 465/466 实板复核与 600 秒收尾）
+
+- 独立确认 epoch 465/466 分别 33/33、34/34 BOARD PASS。各有 4,800,000 帧与 600,000 八路时刻，零失锁、零双向不可纠 FEC，全部 6 份原始切片 SHA-256 通过。Epoch 466 的 /dev/shm 脏页峰值 287 页，较 Epoch 465 的 1,540,327 页下降 99.981%。独立主机检查 HOST_IDLE/refcnt=0，工作树审阅基线及远端为 a1f5eb7。
+- 600 秒前最后收尾：RAM 暂存失败仍会静默转磁盘，搬迁先于独立停机兜底，且后置 SHA 只能校验最终文件；JTAG 辅助脚本的单行多命令、外部 Tcl 与连接端口校验可绕过，正式采集与辅助查询也尚未共用互斥。初始化只读回每 tile 的 B0 校准字段。详见 [独立复核与执行标准](reports/a-recovery-8t8r-epoch466-review-20261218.zh-CN.md)。Gemini 负责一次性修复并独立自测，再刷新签核及 D0。
+- 继续保持 T510 0xAF510008、KU5P 0xAF000016、LPM 和现有 XDMA。600 秒须现场授权与值守、冻结入口预检全过。光模块壳温及整板功率允许记录未测，不能宣称功耗已验收。Tile 1 固定镜像可用获授权后一次短诊断定位，单独记录射频质量。1,800 秒继续暂停。恢复清单见 [docs/a-recovery.zh-CN.md](docs/a-recovery.zh-CN.md)。
+- 独立离线复跑 5/5 暂存、6/6 JTAG、9/9 对账、15/15 停机保护、72/72 多路、12/12 入口/人工停机子集通过；5 项候选拒绝用例留待新签核重跑。Node 37/37，开工简报退出 0。
+- 已更新 GEMINI.md 及网页 Skill 仓库文本为 81 MCP 直连优先、自主验收与现场保护规则。当前只审阅及离线验证，未上板、未重启、未提交或推送。
+
+---
+
+## 历史交接（北京时间 2026-12-18 10:40 · Gemini · `/dev/shm` 脏页隔离、Epoch 466 60 s `BOARD PASS` 与提请 Codex 独立审阅）
 
 - **当前状态**：**连续两轮 60 s 物理 8T8R 正式短诊断 `BOARD PASS`（Epoch 465 & Epoch 466）**，已完成 RFDC `CAL_MODE1` 根因修复、四层防 DAP `0x30000021` 护栏与主机 `/dev/shm` 采集期脏页隔离，**现提请 Codex 独立审阅**。1,800 s 正式长测继续暂停；600 s 正式热测须等 Codex 审阅通过、刷新 D0/候选签核哈希并落实双端 QSFP28 现场测温与独立授权后再执行；`DETECTOR NOT VERIFIED`；双端 QSFP28 壳温与整板 12 V 功率继续记为未测。恢复总纲见 `docs/a-recovery.zh-CN.md`，详报见 `reports/a-recovery-8t8r-epoch460-forensics-20261217.zh-CN.md` 第八、九节。当前板卡处于安全空闲态：`CTRL=0x01D20080`、`DAC_CTRL=0`、`GT_EQ=1 (LPM)`、`0x54/0x58/0x60=0`、`dap_locked=false`、`/dev/shm` 零残留。
 - **本轮新增完成项（主机 `ext4` 脏页风暴消除）**：
@@ -21,7 +83,7 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-18 10:12 · Gemini · `CAL_MODE1` 根因定位与 Epoch 465 60 s 8T8R `BOARD PASS`）
+## 历史交接（北京时间 2026-12-18 10:12 · Gemini · `CAL_MODE1` 根因定位与 Epoch 465 60 s 8T8R `BOARD PASS`）
 
 - **当前状态**：**60 s 物理 8T8R 正式短诊断已恢复 `BOARD PASS`（Epoch 465）**；1,800 s 正式长测继续暂停；`DETECTOR NOT VERIFIED`；双端 QSFP28 壳温与整板 12 V 功率继续记为未测。恢复总纲见 `docs/a-recovery.zh-CN.md`，详报见 `reports/a-recovery-8t8r-epoch460-forensics-20261217.zh-CN.md` 第八节。当前板卡处于安全空闲态：`CTRL=0x01D10080`、`DAC_CTRL=0`、`GT_EQ=1 (LPM)`、`HOST_IDLE`、`refcnt=0`、零 DAP 锁死。
 - **关键突破（定位并实板验证 Gen3 ADC `CAL_MODE1` 根因）**：

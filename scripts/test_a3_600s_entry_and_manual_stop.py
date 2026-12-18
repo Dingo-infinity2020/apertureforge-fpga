@@ -387,7 +387,10 @@ def run_part1_entry_rf_regression(out_root: Path, frozen_script: Path) -> Dict[s
     assert "--formal-a3" in argv
     assert "--enforce-source-window" in argv
     assert "--gt-rx-lpm" in argv
-    assert argv[argv.index("--epoch") + 1] == "460"
+    epoch_arg = argv[argv.index("--epoch") + 1]
+    assert epoch_arg == "$EPOCH" or (epoch_arg.isdigit() and int(epoch_arg) >= 460), (
+        f"unexpected --epoch arg in frozen script: {epoch_arg}"
+    )
     assert float(argv[argv.index("--duration-s") + 1]) == 600.0
     assert argv[argv.index("--physical-dac-banks") + 1] == "8"
     assert argv[argv.index("--expected-start-sample-idx") + 1] == "0"
@@ -649,7 +652,12 @@ def run_part3_predevice_gates(out_root: Path, frozen_cand: Path) -> List[Dict[st
     frozen_script = frozen_cand / "field/capture_600s_thermal_diag.sh"
     results: List[Dict[str, Any]] = []
 
-    def _invoke(name: str, env_overrides: Dict[str, Optional[str]], out_dir: Path) -> Dict[str, Any]:
+    def _invoke(
+        name: str,
+        env_overrides: Dict[str, Optional[str]],
+        out_dir: Path,
+        extra_args: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
         # Sentinel dir to verify python3 / device is NEVER invoked
         sentinel = out_root / f"{name}_device_touched.flag"
         sentinel.unlink(missing_ok=True)
@@ -662,7 +670,7 @@ def run_part3_predevice_gates(out_root: Path, frozen_cand: Path) -> List[Dict[st
             else:
                 env[k] = v
         p = subprocess.run(
-            ["bash", str(frozen_script)],
+            ["bash", str(frozen_script), *(extra_args or [])],
             env=env,
             capture_output=True,
             text=True,
@@ -743,7 +751,11 @@ def run_part3_predevice_gates(out_root: Path, frozen_cand: Path) -> List[Dict[st
             sf = stale_cand / "a3-short-signoff.json"
             sdata = json.loads(sf.read_text(encoding="utf-8"))
             for rel in list(sdata.get("host_sources", {}).keys()):
-                sdata["host_sources"][rel] = _hl.sha256((stale_repo / rel).read_bytes()).hexdigest()
+                target_f = stale_repo / rel
+                if not target_f.exists() and (REPO_ROOT / rel).exists():
+                    target_f.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(REPO_ROOT / rel, target_f)
+                sdata["host_sources"][rel] = _hl.sha256(target_f.read_bytes()).hexdigest()
             sf.write_text(json.dumps(sdata, indent=2), encoding="utf-8")
             results.append(_invoke(
                 "pre_05_d0_stale",
@@ -761,6 +773,22 @@ def run_part3_predevice_gates(out_root: Path, frozen_cand: Path) -> List[Dict[st
             ["git", "-C", str(REPO_ROOT), "worktree", "remove", "--force", str(stale_repo)],
             capture_output=True, text=True,
         )
+
+    # 6. S1: Frozen launcher rejects --no-stage-capture override before touching hardware
+    results.append(_invoke(
+        "pre_06_reject_no_stage_capture",
+        {"LIVE_THERMAL_DIAG_AUTHORIZED": "1", "AF_SIGNOFF_CAND_DIR": str(frozen_cand)},
+        out_root / "pre_06_out_should_not_exist",
+        extra_args=["--no-stage-capture"],
+    ))
+
+    # 7. S1: Frozen launcher rejects arbitrary threshold override (--min-vccint-v 0.5)
+    results.append(_invoke(
+        "pre_07_reject_override_vccint",
+        {"LIVE_THERMAL_DIAG_AUTHORIZED": "1", "AF_SIGNOFF_CAND_DIR": str(frozen_cand)},
+        out_root / "pre_07_out_should_not_exist",
+        extra_args=["--min-vccint-v", "0.5"],
+    ))
 
     return results
 

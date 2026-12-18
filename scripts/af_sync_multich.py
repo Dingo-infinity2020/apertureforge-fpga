@@ -16,6 +16,7 @@ Built strictly on the verified single-channel synchronous safety base (af_sync_d
   loads never falsely claim physical 8T8R (A SYSTEM PASS).
 """
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -37,6 +38,12 @@ if str(SCRIPT_DIR) not in sys.path:
 
 import af_sync_diag as diag  # noqa: E402
 from af_dma_supervisor import run_supervised_capture  # noqa: E402
+from t510_safe_xsdb import (  # noqa: E402
+    JtagFaultLockError,
+    JtagLockHandle,
+    acquire_jtag_lock as _acquire_jtag_lock,
+    read_jtag_fault_lock as _read_jtag_fault_lock,
+)
 
 MULTICH_SCOPE = "A_RECOVERY_MULTICH_SYNC"
 SYSMON_T_ADDR = 0xFFA50C00
@@ -1226,7 +1233,7 @@ def capture_host_snapshot() -> Dict[str, Any]:
     return snap
 
 
-def build_a3_slice_ranges(
+def _compute_a3_slice_ranges(
     *,
     expected_frames: int,
     n_ch: int,
@@ -1234,7 +1241,7 @@ def build_a3_slice_ranges(
     start_sample_idx: Optional[int] = None,
     fs_tod_hz: float = diag.FIXED_FS_TOD_HZ,
 ) -> List[Tuple[str, int, int]]:
-    """Compute inclusive (name, s0, s1) sample_idx ranges for start/mid/end raw slices."""
+    """Pure computation of inclusive (name, s0, s1) sample_idx ranges for raw slices."""
     if slice_sec <= 0.0:
         return []
     total_ts = max(1, expected_frames // max(1, n_ch))
@@ -1257,9 +1264,64 @@ def build_a3_slice_ranges(
     ]
 
 
+def build_a3_slice_ranges(
+    *,
+    expected_frames: int,
+    n_ch: int,
+    slice_sec: float,
+    start_sample_idx: Optional[int] = None,
+    fs_tod_hz: float = diag.FIXED_FS_TOD_HZ,
+) -> List[Tuple[str, int, int]]:
+    """Compute inclusive (name, s0, s1) sample_idx ranges for start/mid/end raw slices."""
+    return _compute_a3_slice_ranges(
+        expected_frames=expected_frames,
+        n_ch=n_ch,
+        slice_sec=slice_sec,
+        start_sample_idx=start_sample_idx,
+        fs_tod_hz=fs_tod_hz,
+    )
+
+
 
 DEFAULT_CAPTURE_STAGE_ROOT = Path("/dev/shm")
 CAPTURE_STAGE_LOG_RESERVE_BYTES = 256 * 1024 * 1024  # 256 MiB for TELEM/host_trace/JSON
+CAPTURE_STAGE_SAFETY_MARGIN_BYTES = 256 * 1024 * 1024  # 256 MiB headroom above slices+anomaly+logs
+
+
+def _get_mount_fstype(path: Path) -> Optional[str]:
+    """Return the Linux filesystem type backing `path` from /proc/mounts, or None."""
+    try:
+        target = str(path.resolve())
+    except OSError:
+        return None
+    best_len = -1
+    best_fstype: Optional[str] = None
+    try:
+        with open("/proc/mounts", "r", encoding="utf-8") as fh:
+            for line in fh:
+                parts = line.split()
+                if len(parts) < 3:
+                    continue
+                mnt = parts[1].replace("\\040", " ")
+                fstype = parts[2]
+                if target == mnt or target.startswith(mnt.rstrip("/") + "/") or mnt == "/":
+                    if len(mnt) > best_len:
+                        best_len = len(mnt)
+                        best_fstype = fstype
+    except OSError:
+        return None
+    return best_fstype
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        while True:
+            chunk = fh.read(4 * 1024 * 1024)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def _setup_capture_stage(
@@ -1270,26 +1332,43 @@ def _setup_capture_stage(
     formal_a3: bool,
     stage_capture: Optional[bool],
     stage_capture_root: Optional[Path],
+    out_dir: Optional[Path] = None,
+    require_tmpfs: Optional[bool] = None,
+    dry_run: bool = False,
 ) -> Dict[str, Any]:
     """Create an optional RAM-backed (/dev/shm) staging dir for capture-time writes.
 
     Eliminates multi-GiB ext4 dirty-page writeback storms on the host root disk
     while XDMA streaming is active, then flushes staged logs and raw slices to
-    out_dir after streaming stops.
+    out_dir after safe stop and child reaping are confirmed.
     """
     want_stage = bool(stage_capture) if stage_capture is not None else (bool(planned_slices) or bool(formal_a3))
+    root = Path(stage_capture_root) if stage_capture_root is not None else DEFAULT_CAPTURE_STAGE_ROOT
+    eff_require_tmpfs = (
+        bool(require_tmpfs)
+        if require_tmpfs is not None
+        else (stage_capture_root is None)
+    )
     info: Dict[str, Any] = {
         "enabled": False,
         "requested": want_stage,
-        "stage_root": str(stage_capture_root or DEFAULT_CAPTURE_STAGE_ROOT),
+        "require_tmpfs": eff_require_tmpfs,
+        "stage_root": str(root),
+        "stage_root_fstype": None,
         "stage_dir": None,
         "reason": "disabled_or_not_needed" if not want_stage else "pending",
         "est_required_bytes": 0,
         "avail_bytes_before": None,
+        "dest_avail_bytes_before": None,
         "moved_files": [],
+        "file_hashes": {},
+        "derived_json_hashes": {},
         "move_errors": [],
         "move_elapsed_s": None,
         "stage_dir_cleaned": True,
+        "preserve_stage_dir": False,
+        "preserved_on_unconfirmed_stop": False,
+        "recovery_note": None,
         "flushed": False,
     }
     if not want_stage:
@@ -1300,12 +1379,17 @@ def _setup_capture_stage(
         max((s1 - s0 + 1) for _, s0, s1 in planned_slices) * n_ch * diag.FIXED_FRAME_BYTES
         if planned_slices else 0
     )
-    est_required = slice_bytes + anomaly_reserve + CAPTURE_STAGE_LOG_RESERVE_BYTES
+    est_required = slice_bytes + anomaly_reserve + CAPTURE_STAGE_LOG_RESERVE_BYTES + CAPTURE_STAGE_SAFETY_MARGIN_BYTES
     info["est_required_bytes"] = est_required
 
-    root = Path(stage_capture_root) if stage_capture_root is not None else DEFAULT_CAPTURE_STAGE_ROOT
     if not (root.is_dir() and os.access(root, os.W_OK | os.X_OK)):
         info["reason"] = f"stage_root_unavailable:{root}"
+        return info
+
+    fstype = _get_mount_fstype(root)
+    info["stage_root_fstype"] = fstype
+    if eff_require_tmpfs and fstype not in ("tmpfs", "ramfs"):
+        info["reason"] = f"stage_root_not_tmpfs:{root}:fstype={fstype}"
         return info
 
     try:
@@ -1317,6 +1401,17 @@ def _setup_capture_stage(
     if avail < est_required:
         info["reason"] = f"insufficient_space:avail={avail}<req={est_required}"
         return info
+
+    if out_dir is not None:
+        try:
+            dest_avail = int(shutil.disk_usage(out_dir).free)
+        except OSError as exc:
+            info["reason"] = f"dest_dir_stat_error:{exc}"
+            return info
+        info["dest_avail_bytes_before"] = dest_avail
+        if dest_avail < est_required:
+            info["reason"] = f"insufficient_dest_space:avail={dest_avail}<req={est_required}"
+            return info
 
     safe_tag = re.sub(r"[^A-Za-z0-9._-]+", "_", str(tag))[:48] or "run"
     try:
@@ -1332,11 +1427,18 @@ def _setup_capture_stage(
     return info
 
 
-def _rewrite_staged_path(path_val: Any, stage_dir: Path, out_dir: Path) -> Any:
+def _rewrite_staged_path(
+    path_val: Any,
+    stage_dir: Path,
+    out_dir: Path,
+    moved_rel_set: Optional[set] = None,
+) -> Any:
     if not isinstance(path_val, str) or not path_val:
         return path_val
     try:
         rel = Path(path_val).relative_to(stage_dir)
+        if moved_rel_set is not None and str(rel) not in moved_rel_set:
+            return path_val
         return str(out_dir / rel)
     except ValueError:
         return path_val
@@ -1347,10 +1449,18 @@ def _flush_capture_stage(
     out_dir: Path,
     tag: str,
     sup: Optional[Dict[str, Any]] = None,
+    *,
+    move_fn: Optional[Callable[[str, str], Any]] = None,
+    copy_fn: Optional[Callable[[str, str], Any]] = None,
+    hash_fn: Optional[Callable[[Path], str]] = None,
 ) -> None:
-    """Move all staged capture artifacts into out_dir and remove the tmpfs dir."""
-    if (not stage_info.get("enabled")) or stage_info.get("flushed"):
+    """Copy staged capture artifacts to temp files in out_dir, verify size+SHA-256,
+    atomically publish via os.replace, and ONLY THEN unlink the source file.
+    """
+    if (not stage_info.get("enabled")) or stage_info.get("flushed") or stage_info.get("preserve_stage_dir"):
         return
+    eff_copy = copy_fn if copy_fn is not None else shutil.copy2
+    eff_hash = hash_fn if hash_fn is not None else _sha256_file
     stage_dir_str = stage_info.get("stage_dir")
     if not stage_dir_str:
         stage_info["flushed"] = True
@@ -1359,57 +1469,146 @@ def _flush_capture_stage(
     stage_dir = Path(stage_dir_str)
     t0 = time.monotonic()
     moved: List[str] = []
+    moved_rel_set: set = set()
+    file_hashes: Dict[str, Dict[str, Any]] = {}
+    derived_json_hashes: Dict[str, Dict[str, Any]] = {}
     errors: List[str] = []
 
     if stage_dir.exists():
-        # Collect files deterministically before moving
+        # Collect files deterministically before copying
         files_to_move = sorted(
             (p for p in stage_dir.rglob("*") if p.is_file() or p.is_symlink()),
             key=lambda x: str(x.relative_to(stage_dir)),
         )
-        for src_p in files_to_move:
+        for file_idx, src_p in enumerate(files_to_move):
             rel = src_p.relative_to(stage_dir)
+            rel_s = str(rel)
             dst_p = out_dir / rel
+            tmp_p = dst_p.parent / f".{dst_p.name}.af_stage_tmp.{os.getpid()}.{file_idx}"
             try:
                 dst_p.parent.mkdir(parents=True, exist_ok=True)
-                if dst_p.exists():
-                    dst_p.unlink()
-                shutil.move(str(src_p), str(dst_p))
-                moved.append(str(rel))
+                if dst_p.exists() or dst_p.is_symlink():
+                    errors.append(f"target_exists:{rel_s}")
+                    continue
+                pre_size = int(src_p.stat().st_size)
+                pre_sha = str(eff_hash(src_p))
+                if move_fn is not None:
+                    move_fn(str(src_p), str(tmp_p))
+                else:
+                    eff_copy(str(src_p), str(tmp_p))
+                if not tmp_p.is_file():
+                    errors.append(f"post_move_missing:{rel_s}")
+                    continue
+                post_size = int(tmp_p.stat().st_size)
+                post_sha = str(eff_hash(tmp_p))
+                verified = (post_size == pre_size) and (post_sha == pre_sha)
+                if not verified:
+                    try:
+                        tmp_p.unlink()
+                    except OSError:
+                        pass
+                    file_hashes[rel_s] = {
+                        "size_bytes": post_size,
+                        "pre_move_sha256": pre_sha,
+                        "post_move_sha256": post_sha,
+                        "verified": False,
+                        "published": False,
+                        "source_preserved": src_p.exists(),
+                    }
+                    errors.append(
+                        f"sha256_mismatch:{rel_s}:pre={pre_sha}:post={post_sha}:size={pre_size}->{post_size}"
+                    )
+                    continue
+                os.replace(str(tmp_p), str(dst_p))
+                if src_p.exists() or src_p.is_symlink():
+                    os.unlink(str(src_p))
+                file_hashes[rel_s] = {
+                    "size_bytes": post_size,
+                    "pre_move_sha256": pre_sha,
+                    "post_move_sha256": post_sha,
+                    "verified": True,
+                    "published": True,
+                    "source_preserved": src_p.exists(),
+                }
+                moved.append(rel_s)
+                moved_rel_set.add(rel_s)
             except Exception as exc:  # noqa: BLE001
-                errors.append(f"move_failed:{rel}:{type(exc).__name__}:{exc}")
+                try:
+                    if tmp_p.exists() or tmp_p.is_symlink():
+                        tmp_p.unlink()
+                except OSError:
+                    pass
+                errors.append(f"move_failed:{rel_s}:{type(exc).__name__}:{exc}")
+            except BaseException as exc:
+                try:
+                    if tmp_p.exists() or tmp_p.is_symlink():
+                        tmp_p.unlink()
+                except OSError:
+                    pass
+                errors.append(f"move_interrupted:{rel_s}:{type(exc).__name__}")
+                stage_info["moved_files"] = moved
+                stage_info["file_hashes"] = file_hashes
+                stage_info["derived_json_hashes"] = derived_json_hashes
+                stage_info["move_errors"] = errors
+                stage_info["move_elapsed_s"] = round(time.monotonic() - t0, 4)
+                stage_info["stage_dir_cleaned"] = not stage_dir.exists()
+                stage_info["recovery_note"] = (
+                    f"Stage flush interrupted ({type(exc).__name__}); "
+                    f"remaining staged evidence preserved at {stage_dir}"
+                )
+                raise
 
         if not errors:
             try:
                 shutil.rmtree(stage_dir)
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"rmtree_failed:{type(exc).__name__}:{exc}")
+        else:
+            stage_info["recovery_note"] = (
+                f"Stage flush encountered {len(errors)} error(s); "
+                f"staged evidence preserved at {stage_dir}"
+            )
 
     if isinstance(sup, dict):
         for k in ("reader_log_path", "verifier_log_path", "rx_json_path"):
             if k in sup:
-                sup[k] = _rewrite_staged_path(sup.get(k), stage_dir, out_dir)
+                sup[k] = _rewrite_staged_path(sup.get(k), stage_dir, out_dir, moved_rel_set)
         ht = sup.get("host_trace_summary")
         if isinstance(ht, dict):
             for hk in ("path", "jsonl_path"):
                 if hk in ht:
-                    ht[hk] = _rewrite_staged_path(ht.get(hk), stage_dir, out_dir)
+                    ht[hk] = _rewrite_staged_path(ht.get(hk), stage_dir, out_dir, moved_rel_set)
         vs = sup.get("verifier_summary")
         if isinstance(vs, dict):
             for srec in (vs.get("slices") or []):
                 if isinstance(srec, dict) and "path" in srec:
-                    srec["path"] = _rewrite_staged_path(srec.get("path"), stage_dir, out_dir)
+                    srec["path"] = _rewrite_staged_path(srec.get("path"), stage_dir, out_dir, moved_rel_set)
             anom = vs.get("anomaly_slice")
             if isinstance(anom, dict) and "path" in anom:
-                anom["path"] = _rewrite_staged_path(anom.get("path"), stage_dir, out_dir)
-        sup_json = out_dir / f"{tag}_summary.json"
-        if sup_json.is_file():
+                anom["path"] = _rewrite_staged_path(anom.get("path"), stage_dir, out_dir, moved_rel_set)
+        sup_rel = f"{tag}_summary.json"
+        sup_json = out_dir / sup_rel
+        if sup_json.is_file() and sup_rel in moved_rel_set:
+            tmp_sup = sup_json.parent / f".{sup_json.name}.af_rewrite_tmp.{os.getpid()}"
             try:
-                sup_json.write_text(json.dumps(sup, indent=2) + "\n", encoding="utf-8")
+                tmp_sup.write_text(json.dumps(sup, indent=2) + "\n", encoding="utf-8")
+                os.replace(str(tmp_sup), str(sup_json))
+                derived_json_hashes[sup_rel] = {
+                    "size_bytes": int(sup_json.stat().st_size),
+                    "sha256": str(_sha256_file(sup_json)),
+                    "rewritten_from_sha256": (file_hashes.get(sup_rel) or {}).get("post_move_sha256"),
+                }
             except Exception as exc:  # noqa: BLE001
+                try:
+                    if tmp_sup.exists():
+                        tmp_sup.unlink()
+                except OSError:
+                    pass
                 errors.append(f"rewrite_summary_failed:{type(exc).__name__}:{exc}")
 
     stage_info["moved_files"] = moved
+    stage_info["file_hashes"] = file_hashes
+    stage_info["derived_json_hashes"] = derived_json_hashes
     stage_info["move_errors"] = errors
     stage_info["move_elapsed_s"] = round(time.monotonic() - t0, 4)
     stage_info["stage_dir_cleaned"] = not stage_dir.exists()
@@ -1471,6 +1670,8 @@ def run_sync_multich(
     reject_existing_out_dir: bool = False,
     stage_capture: Optional[bool] = None,
     stage_capture_root: Optional[Path] = None,
+    require_tmpfs: Optional[bool] = None,
+    jtag_lock_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Execute a strictly guarded 1..8 CH synchronous capture."""
     if not (1 <= n_ch <= 8):
@@ -1495,7 +1696,32 @@ def run_sync_multich(
             restart_inhibited=False, extra={"n_ch": n_ch},
         )
 
+    jtag_lock_handle: Optional[JtagLockHandle] = None
     try:
+        # Gate 0a: Shared global JTAG mutex (coordinates capture, bringup & helper queries)
+        need_jtag_lock = bool(is_live or jtag_lock_path is not None or os.environ.get("AF_JTAG_LOCK_PATH"))
+        if need_jtag_lock:
+            try:
+                jtag_lock_handle = _acquire_jtag_lock(
+                    lock_path=str(jtag_lock_path) if jtag_lock_path is not None else None,
+                    timeout_s=0.0,
+                    owner=f"af_sync_multich:{tag}:epoch={epoch}",
+                )
+            except JtagFaultLockError as exc:
+                return diag._write_rejected_summary(
+                    tag=tag, out_dir=out_dir, epoch=epoch, duration_s=duration_s,
+                    expected_frames=expected_frames,
+                    reason=f"jtag_fault_lock_active:{exc}",
+                    restart_inhibited=False,
+                    extra={"n_ch": n_ch, "jtag_fault_lock": _read_jtag_fault_lock(str(jtag_lock_path) if jtag_lock_path is not None else None)},
+                )
+            except TimeoutError as exc:
+                return diag._write_rejected_summary(
+                    tag=tag, out_dir=out_dir, epoch=epoch, duration_s=duration_s,
+                    expected_frames=expected_frames,
+                    reason=f"jtag_lock_busy:{exc}",
+                    restart_inhibited=False, extra={"n_ch": n_ch},
+                )
         # Gate 0b: Explicit live hardware authorization (matches af_sync_diag.py)
         if not dry_run:
             if not live_authorized:
@@ -1577,6 +1803,50 @@ def run_sync_multich(
                     expected_frames=expected_frames, reason=f"pre_run_host_not_idle:{pre_doctor}",
                     restart_inhibited=False, extra={"n_ch": n_ch, "pre_doctor": pre_doctor},
                 )
+
+        # Gate 3b: Pre-hardware capture staging & destination disk capacity check
+        if formal_a3 and stage_capture is False:
+            return diag._write_rejected_summary(
+                tag=tag, out_dir=out_dir, epoch=epoch, duration_s=duration_s,
+                expected_frames=expected_frames,
+                reason="capture_staging_precheck_failed:formal_a3_cannot_disable_staging",
+                restart_inhibited=False,
+                extra={"n_ch": n_ch, "formal_a3": True, "stage_capture": False},
+            )
+        if formal_a3 and (not dry_run) and require_tmpfs is False:
+            return diag._write_rejected_summary(
+                tag=tag, out_dir=out_dir, epoch=epoch, duration_s=duration_s,
+                expected_frames=expected_frames,
+                reason="capture_staging_precheck_failed:formal_a3_requires_tmpfs",
+                restart_inhibited=False,
+                extra={"n_ch": n_ch, "formal_a3": True, "require_tmpfs": False},
+            )
+        pre_planned_slices = _compute_a3_slice_ranges(
+            expected_frames=expected_frames,
+            n_ch=n_ch,
+            slice_sec=slice_sec,
+            start_sample_idx=expected_start_sample_idx,
+        )
+        capture_stage_info = _setup_capture_stage(
+            tag=tag,
+            planned_slices=pre_planned_slices,
+            n_ch=n_ch,
+            formal_a3=formal_a3,
+            stage_capture=stage_capture,
+            stage_capture_root=stage_capture_root,
+            out_dir=out_dir,
+            require_tmpfs=(require_tmpfs if require_tmpfs is not None else (True if (formal_a3 and not dry_run) else None)),
+            dry_run=dry_run,
+        )
+        strict_stage_required = bool(formal_a3) or (stage_capture is True)
+        if strict_stage_required and not capture_stage_info.get("enabled"):
+            return diag._write_rejected_summary(
+                tag=tag, out_dir=out_dir, epoch=epoch, duration_s=duration_s,
+                expected_frames=expected_frames,
+                reason=f"capture_staging_precheck_failed:{capture_stage_info.get('reason')}",
+                restart_inhibited=False,
+                extra={"n_ch": n_ch, "capture_staging": capture_stage_info},
+            )
 
         if adapter is None:
             adapter = MultiChLiveBoardAdapter(
@@ -1714,20 +1984,7 @@ def run_sync_multich(
         stage = "prepare"
         exc_detail: Optional[str] = None
         manual_sig: Optional[str] = None
-        capture_stage_info: Dict[str, Any] = {
-            "enabled": False,
-            "requested": False,
-            "stage_root": str(stage_capture_root or DEFAULT_CAPTURE_STAGE_ROOT),
-            "stage_dir": None,
-            "reason": "not_reached",
-            "est_required_bytes": 0,
-            "avail_bytes_before": None,
-            "moved_files": [],
-            "move_errors": [],
-            "move_elapsed_s": None,
-            "stage_dir_cleaned": True,
-            "flushed": False,
-        }
+        slice_dir: Optional[Path] = None
         try:
             if manual_stop_event.is_set():
                 raise ManualStopInterrupt(str(sig_state["sig_name"]))
@@ -1744,16 +2001,7 @@ def run_sync_multich(
                     slice_sec=slice_sec,
                     start_sample_idx=expected_start_sample_idx,
                 )
-                capture_stage_info = _setup_capture_stage(
-                    tag=tag,
-                    planned_slices=planned_slices,
-                    n_ch=n_ch,
-                    formal_a3=formal_a3,
-                    stage_capture=stage_capture,
-                    stage_capture_root=stage_capture_root,
-                )
                 cap_out_dir = Path(capture_stage_info["stage_dir"]) if capture_stage_info["enabled"] else out_dir
-                slice_dir: Optional[Path] = None
                 if planned_slices:
                     slice_dir = cap_out_dir / "slices"
                     slice_dir.mkdir(parents=True, exist_ok=True)
@@ -1861,7 +2109,15 @@ def run_sync_multich(
                     "locked_at_utc": diag.utc_now(), "tag": tag, "epoch": epoch,
                     "reason": f"{cleanup_reason}_stop_unconfirmed",
                 })
-            _flush_capture_stage(capture_stage_info, out_dir, tag, sup=None)
+                if capture_stage_info.get("enabled"):
+                    capture_stage_info["preserve_stage_dir"] = True
+                    capture_stage_info["preserved_on_unconfirmed_stop"] = True
+                    capture_stage_info["recovery_note"] = (
+                        f"Safe stop or control reaping unconfirmed; restart locked and "
+                        f"staged evidence preserved at {capture_stage_info.get('stage_dir')}"
+                    )
+            else:
+                _flush_capture_stage(capture_stage_info, out_dir, tag, sup=None)
             return diag._write_rejected_summary(
                 tag=tag, out_dir=out_dir, epoch=epoch, duration_s=duration_s,
                 expected_frames=expected_frames, reason=reason, restart_inhibited=inhibit,
@@ -1876,12 +2132,9 @@ def run_sync_multich(
                 },
             )
         phase_timestamps["capture_end_utc"] = diag.utc_now()
-        if capture_stage_info.get("enabled"):
-            _flush_capture_stage(capture_stage_info, out_dir, tag, sup=sup)
-            if planned_slices:
-                slice_dir = out_dir / "slices"
 
         # Unwind if supervisor aborted before stream_entered (e.g., READY invalid)
+        # MUST run BEFORE moving any staged large files!
         all_stop_recs = list(sup.get("safe_stop_records", []))
         checks = dict(sup.get("checks", {}))
         if board_modified and not sup.get("stream_entered", False) and not checks.get("safe_stop_executed", False):
@@ -1891,6 +2144,72 @@ def run_sync_multich(
             )
             all_stop_recs.append(c_rec)
             checks["safe_stop_executed"] = c_ok
+
+        # Confirm safe stop readback & child process reaping BEFORE flushing staged files.
+        dac_ctrl_zeroed = True
+        if physical_dac_banks == 8:
+            if not all_stop_recs:
+                dac_ctrl_zeroed = False
+            for srec in all_stop_recs:
+                rb_obj = srec.get("readback") if isinstance(srec.get("readback"), dict) else srec
+                if not isinstance(rb_obj, dict):
+                    dac_ctrl_zeroed = False
+                    continue
+                err_s = str(rb_obj.get("error") or "")
+                dac_rb = rb_obj.get("dac_ctrl_readback")
+                if "stop_dac_ctrl_not_zero" in err_s or "stop_cmd_failed" in err_s:
+                    dac_ctrl_zeroed = False
+                elif dac_rb is None:
+                    dac_ctrl_zeroed = False
+                else:
+                    try:
+                        if (int(str(dac_rb), 16) & 0xFFFF) != 0:
+                            dac_ctrl_zeroed = False
+                    except ValueError:
+                        dac_ctrl_zeroed = False
+        reader_still_alive_pre = bool((sup.get("reader_term") or {}).get("still_alive"))
+        verifier_still_alive_pre = bool((sup.get("verifier_term") or {}).get("still_alive"))
+        unreaped_pre = (
+            adapter.has_unreaped_control_child()
+            or reader_still_alive_pre
+            or verifier_still_alive_pre
+            or bool(sup.get("unreaped_processes"))
+        )
+        stop_recs_confirmed = bool(all_stop_recs) and all(
+            isinstance(sr, dict)
+            and (sr.get("ok") is not False)
+            and isinstance((sr.get("readback") if isinstance(sr.get("readback"), dict) else sr).get("ctrl_readback"), str)
+            and not (sr.get("readback") if isinstance(sr.get("readback"), dict) else sr).get("error")
+            for sr in all_stop_recs
+        )
+        stop_confirmed_ok = (checks.get("safe_stop_confirmed") is True) if ("safe_stop_confirmed" in checks) else stop_recs_confirmed
+        stop_ctrl_idle_ok = (checks.get("stop_ctrl_idle") is True) if ("stop_ctrl_idle" in checks) else stop_recs_confirmed
+        stop_and_reap_confirmed = bool(
+            checks.get("safe_stop_executed")
+            and stop_confirmed_ok
+            and stop_ctrl_idle_ok
+            and dac_ctrl_zeroed
+            and (not unreaped_pre)
+            and (not bool(sup.get("restart_inhibited", False)))
+        )
+        if capture_stage_info.get("enabled"):
+            if stop_and_reap_confirmed:
+                _flush_capture_stage(capture_stage_info, out_dir, tag, sup=sup)
+                if planned_slices and not capture_stage_info.get("move_errors"):
+                    slice_dir = out_dir / "slices"
+            else:
+                diag._write_lock(lock_file, {
+                    "locked_at_utc": diag.utc_now(), "tag": tag, "epoch": epoch,
+                    "n_ch": n_ch, "reason": "stop_or_reap_unconfirmed_before_stage_flush",
+                    "reader_still_alive": reader_still_alive_pre,
+                    "verifier_still_alive": verifier_still_alive_pre,
+                })
+                capture_stage_info["preserve_stage_dir"] = True
+                capture_stage_info["preserved_on_unconfirmed_stop"] = True
+                capture_stage_info["recovery_note"] = (
+                    f"Safe stop or child reaping unconfirmed; restart locked first and "
+                    f"staged files preserved at {capture_stage_info.get('stage_dir')}"
+                )
 
         # Gate 8: Post-run KU5P snapshot + same-window conservation + host doctor check
         eff_require_ku5p = True if formal_a3 else ((not dry_run) if require_ku5p_check is None else bool(require_ku5p_check))
@@ -1918,29 +2237,6 @@ def run_sync_multich(
             t510_tx_delta = adapter.stop_regs[0x20] - ref_regs[0x20]
         if 0x24 in ref_regs and 0x24 in adapter.stop_regs:
             t510_drop_delta = adapter.stop_regs[0x24] - ref_regs[0x24]
-        dac_ctrl_zeroed = True
-        if physical_dac_banks == 8:
-            if not all_stop_recs:
-                dac_ctrl_zeroed = False
-            for srec in all_stop_recs:
-                rb_obj = srec.get("readback") if isinstance(srec.get("readback"), dict) else srec
-                if not isinstance(rb_obj, dict):
-                    dac_ctrl_zeroed = False
-                    continue
-                err_s = str(rb_obj.get("error") or "")
-                dac_rb = rb_obj.get("dac_ctrl_readback")
-                if "stop_dac_ctrl_not_zero" in err_s or "stop_cmd_failed" in err_s:
-                    dac_ctrl_zeroed = False
-                elif dac_rb is None:
-                    dac_ctrl_zeroed = False
-                else:
-                    try:
-                        if (int(str(dac_rb), 16) & 0xFFFF) != 0:
-                            dac_ctrl_zeroed = False
-                    except ValueError:
-                        dac_ctrl_zeroed = False
-        reader_still_alive_pre = bool((sup.get("reader_term") or {}).get("still_alive"))
-        verifier_still_alive_pre = bool((sup.get("verifier_term") or {}).get("still_alive"))
         checks["stop_dac_ctrl_zeroed"] = dac_ctrl_zeroed
         stop_elapsed_val = sup.get("stop_elapsed_s")
         if stop_elapsed_val is None and all_stop_recs:
@@ -1984,15 +2280,6 @@ def run_sync_multich(
             )
             boundaries_ok &= checks["source_window_verified"]
 
-        stop_recs_confirmed = bool(all_stop_recs) and all(
-            isinstance(sr, dict)
-            and (sr.get("ok") is not False)
-            and isinstance((sr.get("readback") if isinstance(sr.get("readback"), dict) else sr).get("ctrl_readback"), str)
-            and not (sr.get("readback") if isinstance(sr.get("readback"), dict) else sr).get("error")
-            for sr in all_stop_recs
-        )
-        stop_confirmed_ok = (checks.get("safe_stop_confirmed") is True) if ("safe_stop_confirmed" in checks) else stop_recs_confirmed
-        stop_ctrl_idle_ok = (checks.get("stop_ctrl_idle") is True) if ("stop_ctrl_idle" in checks) else stop_recs_confirmed
         stop_drain_ok = bool(
             checks.get("safe_stop_executed")
             and stop_confirmed_ok
@@ -2339,13 +2626,53 @@ def run_sync_multich(
             else:
                 unattributable_drops = None
 
+        source_fifo_drops = t510_drop_delta if isinstance(t510_drop_delta, int) else None
+        generated_but_lost_frames = (
+            (source_fifo_drops + in_window_missing)
+            if (isinstance(source_fifo_drops, int) and isinstance(in_window_missing, int))
+            else None
+        )
+        sent_packet_uncovered_frames = uncovered_frames
+        start_sidx_ref = expected_start_sample_idx if isinstance(expected_start_sample_idx, int) else 0
+        if early_abort and isinstance(ver_last_sidx, int) and ver_last_sidx >= start_sidx_ref:
+            generated_frames_by_sample_idx = (ver_last_sidx - start_sidx_ref + 1) * n_ch
+            sample_based_uncovered_frames: Optional[int] = max(0, expected_frames - generated_frames_by_sample_idx)
+        elif not early_abort:
+            sample_based_uncovered_frames = 0
+        else:
+            sample_based_uncovered_frames = None
+        total_missing_from_expected_frames = (
+            max(0, expected_frames - frames_good) if isinstance(frames_good, int) else None
+        )
+        source_drop_accounting_balanced: Optional[bool] = (
+            (generated_but_lost_frames + sample_based_uncovered_frames == total_missing_from_expected_frames)
+            if (
+                isinstance(generated_but_lost_frames, int)
+                and isinstance(sample_based_uncovered_frames, int)
+                and isinstance(total_missing_from_expected_frames, int)
+            )
+            else None
+        )
+
         window_vs_tail_drops = {
             "expected_frames": expected_frames,
             "frames_good": frames_good,
             "early_abort": early_abort,
             "source_tx_packets": source_tx_pkts,
+            "source_fifo_drops": source_fifo_drops,
+            "generated_but_lost_frames": generated_but_lost_frames,
             "uncovered_frames": uncovered_frames,
             "early_stop_uncovered_frames": uncovered_frames,
+            "sent_packet_uncovered_frames": sent_packet_uncovered_frames,
+            "sample_based_uncovered_frames": sample_based_uncovered_frames,
+            "total_missing_from_expected_frames": total_missing_from_expected_frames,
+            "source_drop_accounting_balanced": source_drop_accounting_balanced,
+            "source_drop_accounting_note": (
+                "sent_packet_uncovered_frames (= expected_frames - source_tx_packets) already includes "
+                "source_fifo_drops; reconcile total_missing_from_expected_frames as "
+                "generated_but_lost_frames (= source_fifo_drops + in_window_missing_frames) + "
+                "sample_based_uncovered_frames (from last_sample_idx) without double-counting source_fifo_drops."
+            ),
             "uncovered_duration_s": uncovered_duration_s,
             "in_window_missing_frames": in_window_missing,
             "ku5p_bridge_dropped_total": br_dropped,
@@ -2455,6 +2782,12 @@ def run_sync_multich(
                 rec = by_name.get(nm)
                 p_bin = Path(rec["path"]) if isinstance(rec, dict) and rec.get("path") else (slice_dir / f"{nm}.bin")
                 sha = str(rec.get("sha256") or "") if isinstance(rec, dict) else ""
+                if not sha and capture_stage_info.get("enabled"):
+                    fh_rec = (capture_stage_info.get("file_hashes") or {}).get(f"slices/{p_bin.name}")
+                    if isinstance(fh_rec, dict) and fh_rec.get("verified") and fh_rec.get("post_move_sha256"):
+                        sha = str(fh_rec["post_move_sha256"])
+                        if isinstance(rec, dict):
+                            rec["sha256"] = sha
                 if (not sha) and p_bin.is_file() and p_bin.stat().st_size == exp_f * diag.FIXED_FRAME_BYTES:
                     cp_sha = subprocess.run(["sha256sum", str(p_bin)], capture_output=True, text=True, check=False)
                     if cp_sha.returncode == 0 and cp_sha.stdout.strip():
@@ -2489,9 +2822,12 @@ def run_sync_multich(
             slices_evidence["anomaly_slice"] = (sup.get("verifier_summary") or {}).get("anomaly_slice")
             checks["slices_verified"] = all_slices_ok
         if capture_stage_info.get("enabled"):
+            _fh_map = capture_stage_info.get("file_hashes") or {}
             checks["capture_staging_flushed"] = (
                 len(capture_stage_info.get("move_errors") or []) == 0
                 and bool(capture_stage_info.get("stage_dir_cleaned"))
+                and not bool(capture_stage_info.get("preserved_on_unconfirmed_stop"))
+                and all(bool(v.get("verified")) for v in _fh_map.values() if isinstance(v, dict))
             )
 
         if manual_stop_event.is_set():
@@ -2579,6 +2915,14 @@ def run_sync_multich(
                 signal.signal(signal.SIGTERM, prev_sigterm)
             except Exception:  # noqa: BLE001
                 pass
+        if jtag_lock_handle is not None:
+            _keep_jtag_locked = bool(
+                "adapter" in locals()
+                and adapter is not None
+                and hasattr(adapter, "has_unreaped_control_child")
+                and adapter.has_unreaped_control_child()
+            )
+            jtag_lock_handle.release(keep_held_if_unreaped=_keep_jtag_locked)
         diag._release_process_mutex(mutex_fd)
 
 

@@ -136,11 +136,15 @@ foreach {name base} {DAC_T2 0x8000C000 DAC_T0 0x80004000 DAC_T1 0x80008000 DAC_T
 }
 after 300
 
-foreach {name base} {DAC_T2 0x8000C000 DAC_T0 0x80004000 DAC_T1 0x80008000 DAC_T3 0x80010000 ADC_T1 0x80018000 ADC_T0 0x80014000 ADC_T2 0x8001C000 ADC_T3 0x80020000} {
+foreach {name base is_pll_master} {DAC_T2 0x8000C000 1 DAC_T0 0x80004000 0 DAC_T1 0x80008000 0 DAC_T3 0x80010000 0 ADC_T1 0x80018000 1 ADC_T0 0x80014000 0 ADC_T2 0x8001C000 0 ADC_T3 0x80020000 0} {
     set st  [lindex [mrd -value [expr {$base + 0x0C}]] 0]
     set cst [lindex [mrd -value [expr {$base + 0x228}]] 0]
-    puts [format "%-6s: CURRENT_STATE=%2d  COMMON_STATUS=0x%08X" $name $st $cst]
-    if {$st != 15} { error "$name did not start" }
+    set req_mask [expr {$is_pll_master ? 0xF : 0x7}]
+    puts [format "%-6s: CURRENT_STATE=%2d  COMMON_STATUS=0x%08X  PLL_MASTER=%d" $name $st $cst $is_pll_master]
+    if {$st != 15} { error "$name did not start (CURRENT_STATE=$st)" }
+    if {($cst & $req_mask) != $req_mask} {
+        error [format "%s COMMON_STATUS check failed: 0x%08X (need mask 0x%X)" $name $cst $req_mask]
+    }
 }
 
 after 250
@@ -149,18 +153,27 @@ after 150
 set rfclk2 [lindex [mrd -value 0x80080008] 0]
 puts [format "RFCLK_METER: sample1=%u (%.3f MHz)  sample2=%u (%.3f MHz)" $rfclk1 [expr {$rfclk1 / 100000.0}] $rfclk2 [expr {$rfclk2 / 100000.0}]]
 
-# 6. Configure ALL 4 ADC tiles DSA=0dB, Nyquist Zone 2 & CAL_MODE1 (0x168=0x2), ALL 4 DAC tiles VOP=40.5mA
-foreach adc_base {0x80014000 0x80018000 0x8001C000 0x80020000} {
+# 6. Configure ALL 4 ADC tiles DSA=0dB, Nyquist Zone 2 & CAL_MODE1 (0x168=0x2) and verify ALL 4 sub-blocks (B0..B3)
+foreach {adc_name adc_base} {ADC_T0 0x80014000 ADC_T1 0x80018000 ADC_T2 0x8001C000 ADC_T3 0x80020000} {
     foreach off {0x244 0x248 0x24C 0x250} { mwr [expr {$adc_base + $off}] 0x3B }
     mwr [expr {$adc_base + 0x254}] 0x1
+    set blk_summary {}
     foreach idx {0 1 2 3} {
         set bbase [expr {$adc_base + 0x2000 + $idx * 0x400}]
         set v154 [lindex [mrd -value [expr {$bbase + 0x154}]] 0]
         mwr [expr {$bbase + 0x154}] [expr {$v154 | 0x4}]
         mwr [expr {$bbase + 0x168}] 0x00000002
+        set chk154 [lindex [mrd -value [expr {$bbase + 0x154}]] 0]
+        set chk168 [lindex [mrd -value [expr {$bbase + 0x168}]] 0]
+        lappend blk_summary [format "B%d(nyq=0x%X,cal=%d)" $idx $chk154 [expr {$chk168 & 0x3}]]
+        if {($chk154 & 0x4) != 0x4} {
+            error [format "%s B%d Nyquist Zone 2 verify failed: 0x154=0x%08X" $adc_name $idx $chk154]
+        }
+        if {($chk168 & 0x3) != 2} {
+            error [format "%s B%d CAL_MODE1 verify failed: 0x168=0x%08X" $adc_name $idx $chk168]
+        }
     }
-    set chk168 [lindex [mrd -value [expr {$adc_base + 0x2168}]] 0]
-    if {($chk168 & 0x3) != 2} { error [format "ADC 0x%08X CAL_MODE1 verify failed: 0x%08X" $adc_base $chk168] }
+    puts [format "%s_CAL_VERIFY_OK: %s" $adc_name [join $blk_summary " "]]
 }
 foreach base {0x80006000 0x80006800 0x8000A000 0x8000A800 0x8000E000 0x8000E800 0x80012000 0x80012800} {
     set v [lindex [mrd -value [expr {$base + 0x198}]] 0]

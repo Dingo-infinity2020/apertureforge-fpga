@@ -203,3 +203,70 @@
    - Codex 审阅通过后，刷新因 `af_sync_multich.py` 改动而需更新的 D0 与 600 s 冻结候选签核哈希；
    - 按 `onsite_600s_thermal_checklist.zh-CN.md` 落实双端 QSFP28 壳温监控与独立授权后再跑 600 s 热测（1,800 s 正式长测继续暂停；`DETECTOR NOT VERIFIED`）；
    - （可选现场排查）方便时对调 `ch=3` 与 `ch=0` 同轴线跑一次 5 s 短测，确认 Tile 1 残余固定镜像（`ch=2` `0.50` 比值、`ch=3` `~9 dB` 抑制）归属 `ADC_T1` 还是 `DAC_T1`。
+
+---
+
+## 十、600 秒前软件加固收尾、新冻结候选预检与 Epoch 467 60 s 实板验收（2026-12-18 11:25 CST）
+
+对照 Codex 独立复核报告 `reports/a-recovery-8t8r-epoch466-review-20261218.zh-CN.md`，本轮一次性完成四项软件与初始化加固、全套离线回归、D0 刷新、新冻结候选签核预检及 60 s 实板回归验证（保留 `T510 0xAF510008`、`KU5P 0xAF000016`、`LPM`、同步 XDMA `poll_mode=0`、NUMA 1 绑核与 `25,000` 冻结门槛，未重综合未变更 RTL）。
+
+### 10.1 四项加固落地与关键源码哈希
+1. **`/dev/shm` 采集暂存硬门禁与搬迁完整性（`scripts/af_sync_multich.py` `330d984cafe56c4e…`、`scripts/test_capture_staging.py` `6600f2c85adeb915…`）**：
+   - 在硬件接触前新增 `Gate 3b`，核验暂存根是否为 `tmpfs`、`/dev/shm` 与目标盘 `--out-dir` 剩余空间是否满足需求；正式入口（`formal_a3` 或显式指定暂存根）容量不足或不可用时直接拒绝启动，彻底消除静默回退直写磁盘。
+   - 收口顺序强制为「先确认安全停机、回读 `CTRL/DAC_CTRL` 与子进程回收，再执行 `_flush_capture_stage` 搬迁大文件」；若停机或回收未确认，先写入重开锁并保留暂存目录（`preserved_on_unconfirmed_stop=true`），整轮不得判 `PASS`。
+   - 搬迁前拒绝覆盖已有目标文件（`target_exists`），逐文件计算搬迁前/后 SHA-256 并比对一致；仅对校验通过的文件重写路径，任一搬迁或校验失败即保留暂存证据并将 `capture_staging_flushed=false`。
+2. **JTAG 护栏防绕过与全局互斥（`scripts/t510_safe_xsdb.py` `0214cdfa6e2a44db…`、`scripts/test_t510_safe_xsdb.py` `d1f3c0306d98a391…`）**：
+   - 改为语句级 Tcl 解析器并校验 `mrd`/`mwr` 整段跨度落在单一合法白名单窗口内，彻底封堵 Codex 复现的 5 类绕过（同行 `; mrd`、`; mwr`、`source`、`fpga`、非 `:3146` `connect`）及跨窗读越界。
+   - 新增哈希锁定 `bringup` 子命令；在 `t510_safe_xsdb.py` 与 `af_sync_multich.py`（`Gate 0a`）间共享全局 `flock`（`AF_JTAG_LOCK_PATH` / `/tmp/af_jtag_3146.lock`），进程卫生检查置于持锁后执行且 `--dry-run` 同样受锁约束；若子进程强杀后仍未回收，保持持锁以阻止后续工具触发并发 DAP 锁死。
+3. **全 16 路有效 ADC 子块校准读回（`tcl/t510_r4_8t8r_bringup.tcl` `2d84f29024942230…`）**：
+   - 保留 LMK `PLL1/PLL2` 轮询、`CAL_MODE1 (0x168=0x2)` 与 PLL 主从序（`DAC_T2`/`ADC_T1` 优先）初始化；在 `bringup` 末尾对全部 4 个 ADC Tile × 4 个子块（`B0..B3`，共 16 个有效子块）逐一回读校验 `0x154`（bit 2 奈奎斯特二区）与 `0x168`（`& 0x3 == 2`）以及 `COMMON_STATUS`（主 tile 掩码 `0xF`、从 tile 掩码 `0x7`），任一失配即报错退出。
+   - 只读实板 `python3 scripts/t510_safe_xsdb.py rfdc-dump` 已确认当前在线板卡全部 16 个 ADC 子块均为 `NYQ=0xD44F (bit2=1)`、`CALMODE=2`，且主 PLL `ADC_T1`/`DAC_T2` 锁定正常。Tile 1 残余固定镜像继续作为独立射频质量项记录。
+4. **全套离线回归、D0 刷新与新冻结候选预检**：
+   - 离线套件全部通过：`test_t510_safe_xsdb.py` **10/10 PASS**、`test_capture_staging.py` **7/7 PASS**、`test_a3_epoch450_guards.py` **15/15 PASS**、`test_a3_epoch460_reconciliation.py` **9/9 PASS**、`test_af_sync_multich.py` **72/72 PASS**、`node --test tests/*.test.mjs` **37/37 PASS**。
+   - D0 全量刷新通过（`guard-test 19/19`、`stop-test`、`replay 4ch/8ch`、`dma-test`、`status` `blockers=[]`）。
+   - 新冻结候选目录：`/home/dingjl/apertureforge/build/gem-t510-8t8r-600s-thermal-cand-20261218-01`（符号链接原 `0xAF510008` 位流 `c5ddbd8d054d0d38…`、`field/capture_600s_thermal_diag.sh` `021616a7c55ee414…`、`a3-short-signoff.json` `bb9f8af523269ca6…`）。
+   - 双预检均退出 `0`：`node scripts/agent-brief.mjs --before A3-60S /home/dingjl/apertureforge/build/gem-t510-8t8r-600s-thermal-cand-20261218-01`（exit `0`）、`--before A3-300S`（exit `0`）；针对新候选跑通 `test_a3_600s_entry_and_manual_stop.py` **17/17 PASS**（含 5/5 预设备拒绝用例：缺授权、目标目录已存在、缺签核、哈希不符、D0 过期）。
+
+### 10.2 Epoch 467 60 s 实板回归验收（新冻结候选入口）
+- **原始证据目录**：`/home/dingjl/apertureforge/build/gem-diag-60s-epoch467-hardened-20261218-01`
+- **整轮结论**：**`34/34 BOARD PASS`**（`failed_checks=[]`、`abort_reasons=[]`、`restart_inhibited=false`）。
+- **核心指标**：
+  - 全链路四段守恒：`4,800,000 == 4,800,000 == 4,800,000 == 4,800,000`（`600,000` 个完整八路时刻、`incomplete_timestamps=0`、`bridge_drop=0`、`bridge_inflight_residual=0`、`fcs_and_udp_errors=0`、`seq_gaps_b0=0`）。
+  - 双向 RS-FEC 与链路：T510 RX `corr=0 / uncorr=0 / align_lost=0`、KU5P RX `corr=0 / uncorr=0`。
+  - 主机与 `/dev/shm` 暂存：`host_stall_classification="none"`（`max_user_gap_ms=0.138 ms`、`max_read_dur_ms=2.856 ms`、`max_gap_ms=2.878 ms`、`ring_hwm=271`、`overruns=0`）；`HostProcTracer.max_nr_dirty=719` 页（`2.81 MiB`）、`max_nr_writeback=1` 页；停机确认后 8 个文件（含 3×3 GiB 切片）在 `22.0688 s` 内完成搬迁及搬迁前/后 SHA-256 校验（`8/8 verified=true`、`move_errors=[]`、`stage_dir_cleaned=true`）。
+  - 切片 `SHA256SUMS`（`slice_ring_drops=0`、`3/3 ok=true`）：
+    - `start.bin`: `31917b68f3b58e75d4d6086ede98379704322cca945a6e6a7dc74295987351a8`
+    - `mid.bin`: `6e90cb4fed3a641ce5209254e32af1d2f9bd8f576cb7d844b897646e1f4323e5`
+    - `end.bin`: `67802a24f2c3cd4a8a153cd39c9c79d0f2591aebc509b2eda208fbfdc6a47663`
+  - PL SYSMON：`32.08 → 59.13 °C`、`VCCINT 0.8247–0.8466 V`（23 采样，无热/压越限）。
+  - 停测后主机与板卡终态：`af.py doctor` 返回 `HOST_IDLE / refcnt=0 / poll_mode=0 / blockers=[]`；`t510_safe_xsdb.py status` 返回 `0x0C=0xAF510008`、`0x00=0x01D30080`（空闲）、`0x34=0x00000000` (`DAC_CTRL=0`)、`0x64=0x00000001` (`LPM`)、`0x54/0x58/0x60=0`、`dap_locked=false`；`/dev/shm` 零残留。
+- **600 s 正式热测待启动命令**（待用户明确确认现场值守与 600 s 授权后执行；1,800 s 继续暂停；`DETECTOR NOT VERIFIED`；光模块壳温与整板 12 V 功率允许记为未测）：
+  ```bash
+  LIVE_THERMAL_DIAG_AUTHORIZED=1 /home/dingjl/apertureforge/build/gem-t510-8t8r-600s-thermal-cand-20261218-01/field/capture_600s_thermal_diag.sh --epoch 468
+  ```
+
+---
+
+## 十一、Epoch 468 600 s 实板热测结果与归因（2026-12-18 11:50 CST · `BOARD DIAGNOSTIC FAIL` 于 551.0222 s）
+
+获用户明确授权后，使用新冻结候选 `/home/dingjl/apertureforge/build/gem-t510-8t8r-600s-thermal-cand-20261218-01/field/capture_600s_thermal_diag.sh --epoch 468` 执行唯一一次 600 s 实板热测（未自动重试）。
+
+- **原始证据目录**：`/home/dingjl/apertureforge/build/gem-thermal-600s-epoch468-20261218-01`
+- **整轮结论**：**`BOARD FAIL`（`20/34` checks 通过，提前安全停机，未自动重试）**。1,800 s 正式长测继续暂停；`DETECTOR NOT VERIFIED`；双端 QSFP28 壳温与整板 12 V 功率记为未测。
+- **两项历史主机/射频根因已在 558 s 长窗口下彻底验证消除**：
+  1. **八路射频签名 100% 全通（含 `ch=3`）**：实收全部 `44,639,412` 帧（`5,579,925` 完整八路时刻，`ch=3` 占 `5,579,926` 帧）经受 `25,000` 冻结门槛检验，**`rf_stimulus_failures = 0`（8 路全 0 失败）**（`formal_a3_rf_signatures_ok` 仅因提前停机总帧数 `< 48,000,000` 未通过）。
+  2. **主机脏页风暴与桥丢帧彻底归零**：558 s 全程 `ku5p_bridge_drop = 0`、`overruns = 0`、`inter_read_pause_count = 0`、`unattributable_drops = 0`、`HostProcTracer.max_nr_dirty = 372` 页（`1.45 MiB`）、`max_user_gap_ms = 0.215 ms`。`/dev/shm` 暂存在停机确认后 `15.0211 s` 内完成 8 个文件（含 `start.bin` `5cae44b5…`、`mid.bin` `d6fd95f5…` 各 3.0 GiB 及 `anomaly_window.bin` 513 帧）的搬迁与搬迁前/后 SHA-256 校验（`8/8 verified=true`、`stage_dir_cleaned=true`）。
+- **唯一物理故障（551.0222 s 双向 100GbE 瞬时失锁，跨过原 353 s 与 526 s 点后复现同类特征）**：
+  - **首错与时间轴**：前 `551.06 s` 期间双向 FEC 均为 `0/0`、零失锁；在样点 **`FAULT_FIRST_SIDX = 5,510,222`（`551.0222 s`）** 突发单次 CMAC 失锁（`link_fault_stat=0x0001000d`、`align_lost_cnt=1`、`dp_rst_sticky=false`），持续 **`3.430388 ms`（`1,105,496` 拍）**。
+  - **双向计数精确守恒**：源端实发 `44,639,416` 帧（源 FIFO 丢弃 `240` 帧），KU5P `udp_rx_ok = 44,639,416`、`fcs_and_udp_errors = 4`、`bridge_in = bridge_out = frames_good = 44,639,412`（`bridge_drop = 0`、`in_window_missing_frames = 4`、`unattributable_drops = 0`、`early_stop_uncovered_frames = 3,360,584`）；首错帧 `frame=44081803`（`sidx≈5,510,225`）与 `FAULT_FIRST_SIDX` 精准对应。双向不可纠 FEC 同时跳变为 **T510 RX `0/7`** 与 **KU5P RX `0/3`**（`corr` 均保持 `0`）。
+  - **温压与停机确认**：失锁前后 PL SYSMON 平稳维持在 `65.53–65.63 °C`、`VCCINT 0.8249–0.8257 V`（全轮 `max_temp_c = 65.94 °C`、`min_vccint_v = 0.8241 V`，均未触及 `75 °C` / `0.820 V` 门限）。监控捕获锁存故障后于 `5.106 s` 内完成安全停机并回读确认 `CTRL=0x01d40080`、`DAC_CTRL=0`、`restart_inhibited=false`；停测后 `af.py doctor` 为 `HOST_IDLE / refcnt=0 / poll_mode=0`，`t510_safe_xsdb.py status` 为 `0xAF510008 / LPM=1 / dap_locked=false`，`/dev/shm` 零残留。
+- **现有证据支持的归因与下一步方向**：
+  - **深度跨轮复核（Epoch 405 @ 522.1 s / Epoch 460 @ 352.68 s / Epoch 468 @ 551.02 s）**：
+    - 三轮失锁前均连续 `352–551 s`（$>6\times 10^{10}$–$10^{11}$ 个 RS-FEC 码字）保持**双向可纠 FEC `corr = 0`**，且 DFE（Epoch 405）与 LPM（Epoch 460/468）复现了完全同构的 `3.43–3.74 ms` 瞬时失锁（Epoch 460/468 均为 `0x5C = 0x03D540FF`，`sticky.remote_fault = false`、`sticky.gt_rxbuf_err = true`、`rsfec_lane_err_mask = 0`、`dp_rst_sticky = false`，T510/KU5P 不可纠 FEC 均为 `7/3`）。
+    - `t510_cmac_rsfec_wrapper.v` 核实 `rxusrclk2` 已正确接自 `rxoutclk_out[0]`；`anomaly_window.bin` 逐帧分析证实 `sidx=5,510,222` 失锁后通道 FIFO 缓存 4 时刻（`5,510,223..5,510,226`），3.43 ms 恢复发包瞬间产生 4 帧 `fcs_and_udp_errors` 与 `KU5P fec_uncorr=3`，随后跳过 30 时刻（`240` 帧 = `r3_fifo_drops`）。
+    - 对比同链路同吞吐的 `2T8R 600 s`、`CH3/CH4 600 s`（均零失锁）及 `Epoch 460 (68.05 °C → 353 s)` vs `Epoch 468 (65.94 °C → 551 s)`，故障强绑定 **T510 满载 8T8R 高功耗与高温平台期**，并已彻底排除主机 DMA、脏页、RFDC、逻辑复位与稳态眼图劣化；核心嫌疑收敛为 **T510 端 QSFP28 光模块热/CDR/3.3 V 轨瞬态** 与 **T510 12 V 供电/板载 DC-DC 满载压降（PL `VCCINT` 满载跌至 `0.8237–0.8241 V`）**。
+  - **面向保留 100G 光模块的可实施方案（不要求改用无源 DAC 铜缆；实验室稳压源上限 3 A 不可直带满载，现场备有 12 V / 6.67 A 电源）**：
+    1. **优先零 RTL 改动**：核对现用电源铭牌与接口极性/规格后，按电源规程评估换用 `12 V / 6.67 A`（80 W，微相曾确认支持 `12 V / 6 A` 档，先待机再 60 s 短测后 600 s）并将风道定向覆盖 T510 QSFP28 光模块笼子与板载供电区。
+    2. **免重综合降功耗与微调**：在 `bringup` 中下调 8 路 DAC VOP（当前默认满额 ~20 mA，回环幅度为门槛 32–40 倍）降低 RFDC 模拟功耗与发热；必要时利用 `0xAF510008` 内置 CSR `0x64` 在线微调 GTY TX EQ。
+    3. **工程级可观测补齐（小改 RTL）**：在 T510 增加 QSFP28 I2C DOM/DDM 只读监测（壳温、3.3 V、光功率、告警位，解决当前 `qsfp_0_intl` 恒低不可见问题）与 GTY `rxbufstatus` 逐 lane / `qpll0lock` 锁存。
+    4. **模块升级备选**：若供电与散热改善后现用商用光模块（0–70 °C）仍偶发抖动，改换工业级（-40–85 °C）100GBASE-SR4 光模块继续保持光纤架构。
