@@ -251,7 +251,7 @@ def build_hil_packets() -> Tuple[List[bytes], List[dict]]:
 
 def cmd_ku5p_hil(args: argparse.Namespace) -> int:
     build_dir = Path(args.ku5p_build)
-    if not args.skip_program:
+    if args.reprogram:
         rc, out, vio = run_ku5p_vio(build_dir, "program_pcie", args.hw_url)
         print(f"[KU5P program_pcie] rc={rc} USR_ACCESS={vio.get('USR_ACCESS')} lnk={vio.get('lnk')} rstn={vio.get('rstn')}")
         if rc != 0:
@@ -295,7 +295,7 @@ def cmd_ku5p_hil(args: argparse.Namespace) -> int:
                 for off in range(0, len(data), 32):
                     chunk = data[off : off + 32]
                     if len(chunk) == 32:
-                        rx_events.append(decode_hw_event(bytes_to_beat256(chunk)))
+                        rx_events.append(decode_hw_event(f"{bytes_to_beat256(chunk):064x}"))
         except Exception as exc:  # noqa: BLE001
             rx_err.append(f"c2h read failed: {exc}")
         finally:
@@ -354,8 +354,8 @@ def cmd_ku5p_hil(args: argparse.Namespace) -> int:
             and got["width_us"] == ref["width_us"]
             and got["raw_width_us"] == ref["raw_width_us"]
             and got["coinc_hits"] == ref["coinc_hits"]
-            and got["dt_us"] == ref["dt_us"]
-            and got["sat"] == ref["sat"]
+            and got["dt_from_first_us"] == ref["dt_us"]
+            and int(got["saturated"]) == ref["sat"]
         )
         tag = "OK" if ok else "MISMATCH"
         if not ok:
@@ -363,7 +363,7 @@ def cmd_ku5p_hil(args: argparse.Namespace) -> int:
         print(
             f"  [{i:02d}] {tag} ch={got['ch_id']:3d} L{got['line_id']} "
             f"{CLASS_NAMES.get(got['ev_class'], str(got['ev_class'])):12s} "
-            f"trig={got['trig_idx']:4d} peak={got['peak_val']:7d} hits={got['coinc_hits']} dt={got['dt_us']}us"
+            f"trig={got['trig_idx']:4d} peak={got['peak_val']:7d} hits={got['coinc_hits']} dt={got['dt_from_first_us']}us"
         )
 
     if mismatches == 0 and len(rx_events) == expected_n:
@@ -585,7 +585,7 @@ def main() -> int:
     p_kp.add_argument("--action", default="program_pcie", choices=["program_pcie", "phonon_reset", "pcie_lpbk", "read"])
 
     p_hil = sub.add_parser("ku5p-hil")
-    p_hil.add_argument("--skip-program", action="store_true")
+    p_hil.add_argument("--reprogram", action="store_true", help="Reprogram KU5P SRAM first (requires PCIe rescan afterward)")
     p_hil.add_argument("--timeout", type=float, default=8.0)
 
     sub.add_parser("t510-bringup")

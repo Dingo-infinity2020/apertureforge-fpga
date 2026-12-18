@@ -69,12 +69,20 @@
 
 ---
 
-## 3. 已知边界与 Phase 3 衔接项
+## 3. KU5P 实板 PCIe 在片硬件在环验收（`ku5p-hil` — 15/15 逐比特通过）
 
-1. **KU5P Host PCIe BAR 热重扫（需要一次 `sudo`）**：
-   - JTAG 易失性 SRAM 重烧后，`lspci -s b1:00.0 -vv` 显示 `Control: I/O- Mem- BusMaster-`，因此 `/dev/xdma0_h2c_0` 写回与 `/dev/xdma0_c2h_0` 事件回读需由具备 root 权限的用户执行一次 PCIe 设备重扫后即可启用：
-     ```bash
-     sudo sh -c 'echo 1 > /sys/bus/pci/devices/0000:b1:00.0/remove && sleep 1 && echo 1 > /sys/bus/pci/rescan'
-     ```
-   - 重扫完成后可直接运行 `python3 scripts/phonon_2x128_live_verify.py ku5p-hil` 进行 10/10 黄金声子事件在片逐比特硬件在环验收，并开始 Phase 3（在线加载匹配滤波权重 + 实时回读 `0xAF20` 声子事件流 + DAC 环回 / 实测 KIDs 注入）。
-2. **离线回归同步**：T510 #6 RTL 修改后已复跑 `scripts/test_phonon_1msps_model.py`（2 tests OK）与 `scripts/run_t510_ku5p_e2e_xsim.py`（`260` pkts、`133,120` samples、`0` drops/bad/sat、`10/10` 事件 100% 逐比特一致）。
+热重扫启用 `/dev/xdma0_h2c_0` 与 `/dev/xdma0_c2h_0`（`0000:b1:00.0` `Mem+ BusMaster+`）后，直接运行：
+```bash
+python3 scripts/phonon_2x128_live_verify.py ku5p-hil
+```
+实板运行结果（`EXIT=0`，耗时 `15.23 ms` 发送 554 包，包含 3 帧配置 `0xC002/0xC003/0xC001`、1 帧 Stage-A 旧协议反例 `0x0003`、550 帧满规模 `2×128 @ 1.000 MS/s` `0x0004` FAST_IQ 数据包共 `281,600` 复数样本）：
+- **KU5P 实板 VIO 遥测**：`USR_ACCESS=0xaf000020`, `ph_cfg=258`, `ph_pkts=550`, `ph_samp=281600`, `ph_bad=1`（旧协议反例被精准拦截）, `ph_drop=0`, `ph_trig=15`, `bursts=2`, `ev_single=1`, `ev_burst=13`, `ev_glitch=1`。
+- **C2H 回读逐比特核验**：`KU5P_LIVE_SILICON_HIL_PASS (15/15 bit-exact 0xAF20 events)` — 15 条 `0xAF20` 硬件输出事件（1 条孤立单像素事件 `L0 ch=2`、1 组跨线 5 像素声子爆发 `L0 ch=1,3,5 + L1 ch=129,132` 弹道延迟 `0..12 us`、1 条快速电毛刺 `L1 ch=134`、1 组横跨全阵列 `0..255` 的跨线 8 像素声子爆发 `dt=0..15 us`）与 Python 参考模型 **100% 逐比特一致**。
+
+---
+
+## 4. Phase 3 下一步规划
+
+1. **T510 实时合成/环回脉冲注入 → 100GbE 光纤 → KU5P 在线声子识别 → Host PCIe C2H 实时事件流记录**：在现有全零误码 100GbE 链路基础上，通过 Host PCIe H2C 下发 256 通道实测校准参数与匹配滤波系数，同时由 T510 经光纤实时发送 `2×128 @ 1.000 MS/s` 流并在 Host C2H 端实时捕获 `0xAF20` 声子事件流。
+2. **里程碑审阅交接**：可交由 Codex / AGY 对 `feat/phonon-2x128-readout` 分支做 Phase 1+2 独立只读审阅。
+3. **离线回归同步**：T510 #6 RTL 修改后已复跑 `scripts/test_phonon_1msps_model.py`（2 tests OK）与 `scripts/run_t510_ku5p_e2e_xsim.py`（`260` pkts、`133,120` samples、`0` drops/bad/sat、`10/10` 事件 100% 逐比特一致）。
