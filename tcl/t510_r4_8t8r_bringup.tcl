@@ -100,21 +100,43 @@ foreach w $lmk_regs {
     lmk_write $w
     after 2
 }
-after 500
-set r182 [lmk_read 0x182]
-set r183 [lmk_read 0x183]
-set r6   [lmk_read 0x006]
-puts [format "LMK_POST: reg6=0x%02X reg182=0x%02X (PLL1=%d) reg183=0x%02X (PLL2=%d)" $r6 $r182 [expr {($r182>>1)&1}] $r183 [expr {($r183>>1)&1}]]
+# Poll LMK04828 until BOTH PLL1 and PLL2 lock (up to 2.5 s) before starting RFDC tiles
+set pll1 0
+set pll2 0
+for {set attempt 0} {$attempt < 10} {incr attempt} {
+    after 250
+    set r182 [lmk_read 0x182]
+    set r183 [lmk_read 0x183]
+    set r6   [lmk_read 0x006]
+    set pll1 [expr {($r182 >> 1) & 1}]
+    set pll2 [expr {($r183 >> 1) & 1}]
+    if {$pll1 == 1 && $pll2 == 1} { break }
+}
+puts [format "LMK_POST: reg6=0x%02X reg182=0x%02X (PLL1=%d) reg183=0x%02X (PLL2=%d) attempts=%d" $r6 $r182 $pll1 $r183 $pll2 [expr {$attempt + 1}]]
+if {$pll1 != 1 || $pll2 != 1} {
+    error [format "LMK04828 failed to lock (PLL1=%d PLL2=%d) before RFDC start" $pll1 $pll2]
+}
 
-# 5. Restart ALL 4 DAC tiles + ALL 4 ADC tiles
-foreach {name base} {DAC_T3 0x80010000 DAC_T2 0x8000C000 DAC_T1 0x80008000 DAC_T0 0x80004000 ADC_T3 0x80020000 ADC_T2 0x8001C000 ADC_T1 0x80018000 ADC_T0 0x80014000} {
+# 5. Pre-configure Gen3 ADC Nyquist Zone 2 (0x154 |= 0x4) + CAL_MODE1 (0x168 = 0x2, NEG_ABS_SUM)
+#    before tile start so startup calibration runs in Nyquist Zone 2 instead of Zone 1 (ABS_DIFF).
+foreach adc_base {0x80018000 0x80014000 0x8001C000 0x80020000} {
+    foreach idx {0 1 2 3} {
+        set bbase [expr {$adc_base + 0x2000 + $idx * 0x400}]
+        set v154 [lindex [mrd -value [expr {$bbase + 0x154}]] 0]
+        mwr [expr {$bbase + 0x154}] [expr {$v154 | 0x4}]
+        mwr [expr {$bbase + 0x168}] 0x00000002
+    }
+}
+
+# Restart ALL 4 DAC tiles + ALL 4 ADC tiles in PLL-master-first order (DAC_T2 -> T0/T1/T3, ADC_T1 -> T0/T2/T3)
+foreach {name base} {DAC_T2 0x8000C000 DAC_T0 0x80004000 DAC_T1 0x80008000 DAC_T3 0x80010000 ADC_T1 0x80018000 ADC_T0 0x80014000 ADC_T2 0x8001C000 ADC_T3 0x80020000} {
     mwr [expr {$base + 0x08}] 0x0000000F
     mwr [expr {$base + 0x04}] 0x00000001
     after 100
 }
 after 300
 
-foreach {name base} {DAC_T3 0x80010000 DAC_T2 0x8000C000 DAC_T1 0x80008000 DAC_T0 0x80004000 ADC_T3 0x80020000 ADC_T2 0x8001C000 ADC_T1 0x80018000 ADC_T0 0x80014000} {
+foreach {name base} {DAC_T2 0x8000C000 DAC_T0 0x80004000 DAC_T1 0x80008000 DAC_T3 0x80010000 ADC_T1 0x80018000 ADC_T0 0x80014000 ADC_T2 0x8001C000 ADC_T3 0x80020000} {
     set st  [lindex [mrd -value [expr {$base + 0x0C}]] 0]
     set cst [lindex [mrd -value [expr {$base + 0x228}]] 0]
     puts [format "%-6s: CURRENT_STATE=%2d  COMMON_STATUS=0x%08X" $name $st $cst]
@@ -127,15 +149,18 @@ after 150
 set rfclk2 [lindex [mrd -value 0x80080008] 0]
 puts [format "RFCLK_METER: sample1=%u (%.3f MHz)  sample2=%u (%.3f MHz)" $rfclk1 [expr {$rfclk1 / 100000.0}] $rfclk2 [expr {$rfclk2 / 100000.0}]]
 
-# 6. Configure ALL 4 ADC tiles DSA=0dB & Nyquist Zone 2, ALL 4 DAC tiles VOP=40.5mA
+# 6. Configure ALL 4 ADC tiles DSA=0dB, Nyquist Zone 2 & CAL_MODE1 (0x168=0x2), ALL 4 DAC tiles VOP=40.5mA
 foreach adc_base {0x80014000 0x80018000 0x8001C000 0x80020000} {
     foreach off {0x244 0x248 0x24C 0x250} { mwr [expr {$adc_base + $off}] 0x3B }
     mwr [expr {$adc_base + 0x254}] 0x1
     foreach idx {0 1 2 3} {
-        set addr [expr {$adc_base + 0x2000 + $idx * 0x400 + 0x154}]
-        set v [lindex [mrd -value $addr] 0]
-        mwr $addr [expr {$v | 0x4}]
+        set bbase [expr {$adc_base + 0x2000 + $idx * 0x400}]
+        set v154 [lindex [mrd -value [expr {$bbase + 0x154}]] 0]
+        mwr [expr {$bbase + 0x154}] [expr {$v154 | 0x4}]
+        mwr [expr {$bbase + 0x168}] 0x00000002
     }
+    set chk168 [lindex [mrd -value [expr {$adc_base + 0x2168}]] 0]
+    if {($chk168 & 0x3) != 2} { error [format "ADC 0x%08X CAL_MODE1 verify failed: 0x%08X" $adc_base $chk168] }
 }
 foreach base {0x80006000 0x80006800 0x8000A000 0x8000A800 0x8000E000 0x8000E800 0x80012000 0x80012800} {
     set v [lindex [mrd -value [expr {$base + 0x198}]] 0]

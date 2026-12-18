@@ -8,7 +8,20 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-17 23:58 · Gemini · Epoch 461/462 实板 60 s A/B 短诊断与根因收敛）
+## 最新交接（北京时间 2026-12-18 10:12 · Gemini · `CAL_MODE1` 根因定位与 Epoch 465 60 s 8T8R `BOARD PASS`）
+
+- **当前状态**：**60 s 物理 8T8R 正式短诊断已恢复 `BOARD PASS`（Epoch 465）**；1,800 s 正式长测继续暂停；`DETECTOR NOT VERIFIED`；双端 QSFP28 壳温与整板 12 V 功率继续记为未测。恢复总纲见 `docs/a-recovery.zh-CN.md`，详报见 `reports/a-recovery-8t8r-epoch460-forensics-20261217.zh-CN.md` 第八节。当前板卡处于安全空闲态：`CTRL=0x01D10080`、`DAC_CTRL=0`、`GT_EQ=1 (LPM)`、`HOST_IDLE`、`refcnt=0`、零 DAP 锁死。
+- **关键突破（定位并实板验证 Gen3 ADC `CAL_MODE1` 根因）**：
+  1. 经安全护栏 `scripts/t510_safe_xsdb.py` 比对全部 4 组 ADC/DAC 寄存器并对照 Xilinx `rfdc_v12_2` 源码，查明 `t510_r4_8t8r_bringup.tcl` 此前仅设置 `0x154 |= 0x4`，未将 Gen3 校准模式 `0x168 (XRFDC_ADC_TI_TISK_CRL5_OFFSET)` 从默认 **`0x1`（`CAL_MODE2 / ABS_DIFF`，奈奎斯特一区）** 切至 **`0x2`（`CAL_MODE1 / NEG_ABS_SUM`，奈奎斯特二区）**，导致后台时间偏斜校准在二区反相收敛并把 `ch=3` 抵消至 `3.8k`。
+  2. 切换 `CAL_MODE1 (0x168=0x2)` 并按 PLL 主从序重启 `ADC_T1→T0/T2/T3` 后：5 s 快测 **Epoch 464**（`gem-diag-5s-epoch464-calmode1-20261217-01`）与 60 s 正式短诊断 **Epoch 465**（`gem-diag-60s-epoch465-calmode1-20261217-01`）连续 **`BOARD PASS`**（`failed_checks=[]`、`4,800,000 == 4,800,000 == 4,800,000 == 4,800,000` 四段零丢帧守恒、双向 `0` FEC、`0` 失锁、`max_read_dur_ms=2.355 ms`、`max_gap_ms=2.377 ms`、`0` 主机停顿）。`ch=3` 60 s 全程稳居 **`862.8k → 817.2k → 804.4k`**（> 32× 门槛），`ch=5/6/7` 回升至 `531k–629k`（抑镜像 `47–55 dB`）。
+  3. 已固化 `tcl/t510_r4_8t8r_bringup.tcl`（等待 LMK `PLL1=1 && PLL2=1`、PLL 主从序重启、重启前后写入并回读校验 `CAL_MODE1 0x168=2`）与 `scripts/t510_safe_xsdb.py` 四层防 DAP `0x30000021` 护栏（本轮实板中已现场拦截 1 次并发 JTAG 冲突）。
+- **剩余两项聚焦待收口**：
+  1. **主机 `ext4` 脏页隔离**：Epoch 465 中 `HostProcTracer` 仍记录到 5 s 切片写 `/dev/sda4` 产生 `1,540,327` 页（`5.88 GiB`）脏页；下一步建议将采集期 `TELEM` 日志与 5 s 切片暂存 `/dev/shm`、停流后再落盘 `/dev/sda4`，消除 600 s / 1,800 s 写回阻塞风险。
+  2. **Tile 1 残余固定镜像**：`ch=2` 维持固定 `0.50` 比值（`474k–521k` vs `962k–1,007k`）、`ch=3` 残余镜像 `~295k`（约 `9 dB` 抑制），远低于其他 6 路的 `44–56 dB`；待现场方便时对调 `ch=3` 与 `ch=0` 同轴线一锤定音区分 `ADC_T1` 与 `DAC_T1`。
+
+---
+
+## 历史交接（北京时间 2026-12-17 23:58 · Gemini · Epoch 461/462 实板 60 s A/B 短诊断与根因收敛）
 
 - **当前状态**：**实板 60 s A/B 短诊断完成，根因已显著收敛，等待现场 T510 冷上下电 + 同轴交叉验证**。本轮保留冻结位流 `T510 0xAF510008`、`KU5P 0xAF000016`、`LPM`、同步 XDMA `poll_mode=0`、NUMA 1 绑核与供电未动；Epoch 450 300 s `BOARD PASS` 与 Epoch 460 失败原始数据原样保留；1,800 s 正式长测继续暂停；`DETECTOR NOT VERIFIED`；双端 QSFP28 壳温与整板 12 V 功率继续记为未测。详报见 `reports/a-recovery-8t8r-epoch460-forensics-20261217.zh-CN.md` 第七节。
 - **实板 60 s A/B 短诊断关键结果**（Epoch 461：RFDC 重启前，`/home/dingjl/apertureforge/build/gem-diag-60s-epoch461-20261217-01`；Epoch 462：确认 `LMK reg182=0x06 (PLL1=1)` 后重启全 8 路 RFDC Tile，`/home/dingjl/apertureforge/build/gem-diag-60s-epoch462-20261217-01`）：
