@@ -131,24 +131,38 @@ module t510_ddc_fast128 #(
     reg       mix_fire_fir = 1'b0;
     reg [7:0] mix_lat_nt   = 8'd128;
 
-    // Stage 1 NCO Mixer pipeline (m1..m5)
-    reg         m1_vld, m2_vld, m3_vld, m4_vld, m5_vld;
-    reg [6:0]   m1_ch, m2_ch, m3_ch, m4_ch, m5_ch;
+    // Stage 1 NCO Mixer pipeline (m0..m5)
+    reg         m0_vld, m1_vld, m2_vld, m3_vld, m4_vld, m5_vld;
+    reg         m0_pp;
+    reg [6:0]   m0_ch, m1_ch, m2_ch, m3_ch, m4_ch, m5_ch;
     reg [2:0]   m1_lane, m2_lane;
-    reg [5:0]   m1_wr_ptr, m2_wr_ptr, m3_wr_ptr, m4_wr_ptr, m5_wr_ptr;
-    reg         m1_fire, m2_fire, m3_fire, m4_fire, m5_fire;
-    reg [7:0]   m1_nt, m2_nt, m3_nt, m4_nt, m5_nt;
+    reg [5:0]   m0_wr_ptr, m1_wr_ptr, m2_wr_ptr, m3_wr_ptr, m4_wr_ptr, m5_wr_ptr;
+    reg         m0_fire, m1_fire, m2_fire, m3_fire, m4_fire, m5_fire;
+    reg [7:0]   m0_nt, m1_nt, m2_nt, m3_nt, m4_nt, m5_nt;
+    reg [33:0]  m0_cword;
+    reg [23:0]  m0_ph;
     reg [287:0] m1_pfb_word, m2_pfb_word;
     reg [31:0]  m1_nco_sc, m2_nco_sc, m3_nco_sc;
     reg signed [17:0] m3_yr, m3_yi;
     (* use_dsp = "yes" *) reg signed [34:0] p_rr, p_ii, p_ri, p_ir;
     reg signed [20:0] m5_mi, m5_mq;
 
+    // Single-port write into phase_ram (clean LUTRAM inference, zero FF/mux explosion at 384 MHz)
+    wire        phase_we    = (clear_hist && (clear_ptr < 9'd128)) || m0_vld;
+    wire [6:0]  phase_waddr = clear_hist ? clear_ptr[6:0] : m0_ch;
+    wire [23:0] phase_wdata = clear_hist ? 24'd0          : (m0_ph + m0_cword[23:0]);
+    always_ff @(posedge clk) begin
+        if (phase_we) begin
+            phase_ram[phase_waddr] <= phase_wdata;
+        end
+    end
+
     // History BRAM write bus (from Stage 1 m5 or reset clear sweep)
     wire        hist_wr_en_any = clear_hist || m5_vld;
     wire [3:0]  hist_wr_bank   = m5_wr_ptr[3:0];
     wire [8:0]  hist_wr_addr   = clear_hist ? clear_ptr : {m5_ch, m5_wr_ptr[5:4]};
-    wire [41:0] hist_wr_data   = clear_hist ? 42'd0     : {m5_mq, m5_mi};
+    wire [20:0] hist_wr_i      = clear_hist ? 21'd0     : m5_mi;
+    wire [20:0] hist_wr_q      = clear_hist ? 21'd0     : m5_mq;
 
     // Stage 2 FIR sequencer (2 clocks/channel: half=0 taps 0..15, half=1 taps 16..31)
     reg       fir_act      = 1'b0;
@@ -157,16 +171,19 @@ module t510_ddc_fast128 #(
     reg [5:0] fir_base_ptr = 6'd0;
     reg [7:0] fir_lat_nt   = 8'd128;
 
-    // 16 conflict-free SDP BRAM banks (16 x 512 x 42b = 16 x RAMB36E2)
+    // 16 conflict-free SDP BRAM banks (split I/Q 512 x 21b -> clean RAMB18E2 inference per bank)
     wire [8:0]         bank_rd_addr [0:15];
-    wire [41:0]        bank_rd_data [0:15];
+    wire [20:0]        bank_rd_i    [0:15];
+    wire [20:0]        bank_rd_q    [0:15];
     wire signed [15:0] bank_coeff   [0:15];
 
     genvar b;
     generate
         for (b = 0; b < 16; b = b + 1) begin : g_hist_bank
-            (* ram_style = "block" *) reg [41:0] mem [0:511];
-            reg [41:0] dout_r;
+            (* ram_style = "block" *) reg [20:0] mem_i [0:511];
+            (* ram_style = "block" *) reg [20:0] mem_q [0:511];
+            reg [20:0] dout_i_r;
+            reg [20:0] dout_q_r;
 
             wire [3:0] k_b      = fir_base_ptr[3:0] - b[3:0];
             wire [1:0] borrow_b = (b[3:0] > fir_base_ptr[3:0]) ? 2'd1 : 2'd0;
@@ -174,15 +191,18 @@ module t510_ddc_fast128 #(
 
             assign bank_rd_addr[b] = {fir_ch, quad_b};
             assign bank_coeff[b]   = fir_coeff[{fir_half, k_b}];
-            assign bank_rd_data[b] = dout_r;
+            assign bank_rd_i[b]    = dout_i_r;
+            assign bank_rd_q[b]    = dout_q_r;
 
             wire bank_we = clear_hist || (m5_vld && (hist_wr_bank == b[3:0]));
 
             always_ff @(posedge clk) begin
                 if (bank_we) begin
-                    mem[hist_wr_addr] <= hist_wr_data;
+                    mem_i[hist_wr_addr] <= hist_wr_i;
+                    mem_q[hist_wr_addr] <= hist_wr_q;
                 end
-                dout_r <= mem[bank_rd_addr[b]];
+                dout_i_r <= mem_i[bank_rd_addr[b]];
+                dout_q_r <= mem_q[bank_rd_addr[b]];
             end
         end
     endgenerate
@@ -233,6 +253,7 @@ module t510_ddc_fast128 #(
             dec_cnt           <= 8'd0;
             mix_fire_fir      <= 1'b0;
             mix_lat_nt        <= 8'd128;
+            m0_vld            <= 1'b0;
             m1_vld            <= 1'b0;
             m2_vld            <= 1'b0;
             m3_vld            <= 1'b0;
@@ -266,6 +287,7 @@ module t510_ddc_fast128 #(
         end else begin
             m_fast_valid <= 1'b0;
             m_fast_last  <= 1'b0;
+            m0_vld       <= 1'b0;
             m1_vld       <= 1'b0;
             m2_vld       <= 1'b0;
             m3_vld       <= 1'b0;
@@ -281,9 +303,6 @@ module t510_ddc_fast128 #(
 
             // Reset sweep: clear all 16 history BRAM banks (512 entries) and 128 NCO phases
             if (clear_hist) begin
-                if (clear_ptr < 9'd128) begin
-                    phase_ram[clear_ptr[6:0]] <= 24'd0;
-                end
                 if (clear_ptr == 9'd511) begin
                     clear_hist <= 1'b0;
                 end else begin
@@ -293,30 +312,35 @@ module t510_ddc_fast128 #(
 
             // -----------------------------------------------------------------
             // Stage 1: TDM NCO Mixer (128 clocks per 3.000 MSPS frame)
-            // Note: placed BEFORE s_pfb_last start trigger so back-to-back
-            // 128-clock frames cleanly restart mix_act<=1, mix_ch<=0 on q==127!
+            // m0: Read cfg_ram + phase_ram (breaks LUTRAM -> BRAM/adder path at 384 MHz)
             // -----------------------------------------------------------------
             if (mix_act) begin
-                logic [33:0] cword;
-                logic [23:0] cur_ph;
-                cword  = cfg_ram[mix_ch];
-                cur_ph = phase_ram[mix_ch];
-                phase_ram[mix_ch] <= cur_ph + cword[23:0];
-
-                m1_vld      <= 1'b1;
-                m1_ch       <= mix_ch;
-                m1_lane     <= cword[26:24];
-                m1_wr_ptr   <= mix_wr_ptr;
-                m1_nt       <= mix_lat_nt;
-                m1_fire     <= mix_fire_fir && ({1'b0, mix_ch} + 8'd1 == mix_lat_nt);
-                m1_pfb_word <= pfb_mem[{mix_pp, cword[33:27]}];
-                m1_nco_sc   <= nco_lut[cur_ph[23:14]];
+                m0_vld    <= 1'b1;
+                m0_pp     <= mix_pp;
+                m0_ch     <= mix_ch;
+                m0_wr_ptr <= mix_wr_ptr;
+                m0_nt     <= mix_lat_nt;
+                m0_fire   <= mix_fire_fir && ({1'b0, mix_ch} + 8'd1 == mix_lat_nt);
+                m0_cword  <= cfg_ram[mix_ch];
+                m0_ph     <= phase_ram[mix_ch];
 
                 if ({1'b0, mix_ch} + 8'd1 >= mix_lat_nt) begin
                     mix_act <= 1'b0;
                 end else begin
                     mix_ch <= mix_ch + 7'd1;
                 end
+            end
+
+            // m1: Issue PFB BRAM & NCO ROM reads (phase_ram writeback happens in parallel)
+            if (m0_vld) begin
+                m1_vld      <= 1'b1;
+                m1_ch       <= m0_ch;
+                m1_lane     <= m0_cword[26:24];
+                m1_wr_ptr   <= m0_wr_ptr;
+                m1_nt       <= m0_nt;
+                m1_fire     <= m0_fire;
+                m1_pfb_word <= pfb_mem[{m0_pp, m0_cword[33:27]}];
+                m1_nco_sc   <= nco_lut[m0_ph[23:14]];
             end
 
             // Frame completion from coarse PFB (takes priority on back-to-back q==127 edge)
@@ -433,8 +457,8 @@ module t510_ddc_fast128 #(
                 f2_last <= f1_last;
                 f2_nt   <= f1_nt;
                 for (int k = 0; k < 16; k = k + 1) begin
-                    f2_xi[k]    <= $signed(bank_rd_data[k][20:0]);
-                    f2_xq[k]    <= $signed(bank_rd_data[k][41:21]);
+                    f2_xi[k]    <= $signed(bank_rd_i[k]);
+                    f2_xq[k]    <= $signed(bank_rd_q[k]);
                     f2_coeff[k] <= f1_coeff[k];
                 end
             end
