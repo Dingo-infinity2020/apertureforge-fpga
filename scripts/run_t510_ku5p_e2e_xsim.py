@@ -340,6 +340,8 @@ def main() -> int:
         REPO_ROOT / "rtl/af_phonon_fir_i32.sv",
         REPO_ROOT / "rtl/af_phonon_trig_i32.sv",
         REPO_ROOT / "rtl/af_phonon_coinc.sv",
+        REPO_ROOT / "rtl/af_phonon_ring_snap.sv",
+        REPO_ROOT / "rtl/af_phonon_npu_l1.sv",
         REPO_ROOT / "rtl/af_phonon_core.sv",
         REPO_ROOT / "rtl/af_phonon_unpack_i32.sv",
         REPO_ROOT / "rtl/af_phonon_dual_stream_top.sv",

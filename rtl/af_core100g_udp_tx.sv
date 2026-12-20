@@ -39,17 +39,26 @@ module af_core100g_udp_tx (
     output logic [63:0]  stat_tx_frames = '0
 );
 
+    function automatic logic [15:0] fold20_to_16(input logic [19:0] x);
+        logic [16:0] f1;
+        logic [16:0] f2;
+        f1 = {1'b0, x[15:0]} + {13'd0, x[19:16]};
+        f2 = {1'b0, f1[15:0]} + {16'd0, f1[16]};
+        return f2[15:0];
+    endfunction
+
     (* max_fanout = 64 *) logic rst_q = 1'b1;
-    logic [19:0] csum_src_q  = 20'd0;
-    logic [19:0] csum_base_q = 20'd0;
+    logic [15:0] csum_src_q  = 16'd0;
+    logic [15:0] csum_base_q = 16'd0;
     always_ff @(posedge clk) begin
         rst_q       <= rst;
-        // Pre-include +28 (IPv4+UDP header overhead) so build_hdr42 adds pay_len (+ dyn dip sum) directly.
-        csum_src_q  <= 20'h04500 + 20'h04000 + 20'h04011 + 20'd28 +
-                       {4'd0, cfg_src_ip[31:16]} + {4'd0, cfg_src_ip[15:0]};
-        csum_base_q <= 20'h04500 + 20'h04000 + 20'h04011 + 20'd28 +
-                       {4'd0, cfg_src_ip[31:16]} + {4'd0, cfg_src_ip[15:0]} +
-                       {4'd0, cfg_dst_ip[31:16]} + {4'd0, cfg_dst_ip[15:0]};
+        // Pre-include +28 (IPv4+UDP header overhead) and pre-fold to 16-bit 1s-complement
+        // so Beat 0 uses a single 3:2 CSA + parallel carry-select fold (4 logic levels @ 322 MHz).
+        csum_src_q  <= fold20_to_16(20'h04500 + 20'h04000 + 20'h04011 + 20'd28 +
+                                    {4'd0, cfg_src_ip[31:16]} + {4'd0, cfg_src_ip[15:0]});
+        csum_base_q <= fold20_to_16(20'h04500 + 20'h04000 + 20'h04011 + 20'd28 +
+                                    {4'd0, cfg_src_ip[31:16]} + {4'd0, cfg_src_ip[15:0]} +
+                                    {4'd0, cfg_dst_ip[31:16]} + {4'd0, cfg_dst_ip[15:0]});
     end
 
     // Build 42-byte (336-bit) Ethernet + IPv4 + UDP header in AXI little-endian byte order
@@ -61,22 +70,41 @@ module af_core100g_udp_tx (
         input logic [15:0] sport,
         input logic [15:0] dport,
         input logic [15:0] pay_len,
-        input logic [19:0] csum_base
+        input logic [15:0] csum_a,
+        input logic [15:0] csum_b,
+        input logic        csum_cin
     );
         logic [15:0] ip_len;
         logic [15:0] udp_len;
-        logic [19:0] csum_acc;
-        logic [16:0] csum_f1;
-        logic [16:0] csum_f2;
+        logic [15:0] csa_s;
+        logic [15:0] csa_c_raw;
+        logic [15:0] csa_c_rot;
+        logic [16:0] sum0;
+        logic [16:0] sum1;
+        logic [15:0] sum2;
+        logic [15:0] csum_folded;
         logic [15:0] ip_csum;
         logic [335:0] h;
 
-        ip_len   = pay_len + 16'd28;
-        udp_len  = pay_len + 16'd8;
-        csum_acc = csum_base + {4'd0, pay_len};
-        csum_f1  = {1'b0, csum_acc[15:0]} + {13'd0, csum_acc[19:16]};
-        csum_f2  = {1'b0, csum_f1[15:0]} + {16'd0, csum_f1[16]};
-        ip_csum  = ~csum_f2[15:0];
+        ip_len    = pay_len + 16'd28;
+        udp_len   = pay_len + 16'd8;
+        // 3:2 CSA with end-around carry rotation (2^16 == 1 mod 2^16-1), followed by
+        // parallel carry-select fold (+0/+1/+2) to keep IPv4 checksum at 2 CARRY8 levels.
+        csa_s     = csum_a ^ csum_b ^ pay_len;
+        csa_c_raw = (csum_a & csum_b) | (csum_a & pay_len) | (csum_b & pay_len);
+        csa_c_rot = {csa_c_raw[14:0], csa_c_raw[15]};
+        sum0      = {1'b0, csa_s} + {1'b0, csa_c_rot};
+        sum1      = {1'b0, csa_s} + {1'b0, csa_c_rot} + 17'd1;
+        sum2      = csa_s + csa_c_rot + 16'd2;
+        if (csum_cin) begin
+            if (sum1[16])
+                csum_folded = (sum1[15:0] == 16'hFFFF) ? 16'h0001 : sum2;
+            else
+                csum_folded = sum1[15:0];
+        end else begin
+            csum_folded = sum0[16] ? sum1[15:0] : sum0[15:0];
+        end
+        ip_csum   = ~csum_folded;
 
         h = '0;
         // Ethernet header (bytes 0..13)
@@ -138,13 +166,18 @@ module af_core100g_udp_tx (
                         logic [47:0]  eff_dmac;
                         logic [31:0]  eff_dip;
                         logic [15:0]  eff_dport;
-                        logic [19:0]  eff_csum_base;
-                        eff_dmac      = cfg_dyn_dst_en ? s_dst_mac  : cfg_dst_mac;
-                        eff_dip       = cfg_dyn_dst_en ? s_dst_ip   : cfg_dst_ip;
-                        eff_dport     = cfg_dyn_dst_en ? s_dst_port : cfg_dst_port;
-                        eff_csum_base = cfg_dyn_dst_en ? (csum_src_q + {3'd0, s_dst_ip_sum17}) : csum_base_q;
+                        logic [15:0]  eff_csum_a;
+                        logic [15:0]  eff_csum_b;
+                        logic         eff_csum_cin;
+                        eff_dmac     = cfg_dyn_dst_en ? s_dst_mac  : cfg_dst_mac;
+                        eff_dip      = cfg_dyn_dst_en ? s_dst_ip   : cfg_dst_ip;
+                        eff_dport    = cfg_dyn_dst_en ? s_dst_port : cfg_dst_port;
+                        eff_csum_a   = cfg_dyn_dst_en ? csum_src_q : csum_base_q;
+                        eff_csum_b   = cfg_dyn_dst_en ? s_dst_ip_sum17[15:0] : 16'd0;
+                        eff_csum_cin = cfg_dyn_dst_en ? s_dst_ip_sum17[16]   : 1'b0;
                         hdr42 = build_hdr42(eff_dmac, cfg_src_mac, cfg_src_ip, eff_dip,
-                                            cfg_src_port, eff_dport, s_payload_bytes, eff_csum_base);
+                                            cfg_src_port, eff_dport, s_payload_bytes,
+                                            eff_csum_a, eff_csum_b, eff_csum_cin);
                         // Zero-mask unused bytes of s_axis_tdata[175:0] so short padded frames are clean
                         for (int b = 0; b < 22; b++) begin
                             m_axis_tdata[(42+b)*8 +: 8] <= s_axis_tkeep[b] ? s_axis_tdata[b*8 +: 8] : 8'h00;

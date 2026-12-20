@@ -1,13 +1,16 @@
-# ApertureForge Phonon Track (Phase 2.2, AF510020):
+# ApertureForge Phonon Track (Phase 3, AF510030):
 # Live Bring-up for MicroPhase T510 (xczu47dr, Digilent/210279736335A)
-# Volatile SRAM only + PS psu_init + LMK04828 (245.76 MHz) + 2T2R RFDC Tile Restart
+# Volatile SRAM only + PS psu_init + LMK04828 (245.76 MHz, PLL1+PLL2 lock)
+# + Gen3 Nyquist Zone 2 CAL_MODE1 (0x168=2) + PLL-master-first 2T2R RFDC Tile Restart
+# + Official Legal DAC VOP (20.0 mA, code=425, NEVER illegal 1020)
+# + Separate PL SYSMON (0xFFA50C00/0xFFA50C04) & PS LPD SYSMON (0xFFA50800) telemetry
 set bdir [lindex $argv 0]
 connect -url tcp:localhost:3146
 
 puts "=== JTAG TARGETS ==="
 puts [targets]
 
-# 1. Reset PSU & Program PL bitstream (AF510020) ONLY on T510 (never touch KU5P!)
+# 1. Reset PSU & Program PL bitstream (AF510030) ONLY on T510 (never touch KU5P!)
 targets -set -filter {name =~ "PSU" && jtag_cable_serial =~ "*210279736335A*"}
 rst -system
 after 500
@@ -29,9 +32,16 @@ after 100
 configparams force-mem-access 1
 puts "PSU_INIT_OK"
 
-# Verify Engine version at 0x8008000C
+# Verify Engine version at 0x8008000C (must be 0xAF510030)
 set ver [lindex [mrd -value 0x8008000C] 0]
 puts [format "ENG_VERSION = 0x%08X" $ver]
+if {$ver != 0xAF510030} {
+    error [format "Unexpected ENG_VERSION: got 0x%08X, expected 0xAF510030" $ver]
+}
+
+# Ensure safe-off idle state immediately after PL config
+mwr 0x80080000 0x00000000
+mwr 0x80080040 0x00000000
 
 # 3. Configure PS GPIO Bank 1 (MIO 29=LMK_RESET, 33=REF_SEL0, 34=REF_SEL1) & Bank 3 (EMIO0=LMK_SYNC)
 set dirm1 [lindex [mrd -value 0xFF0A0244] 0]
@@ -99,13 +109,39 @@ foreach w $lmk_regs {
     lmk_write $w
     after 2
 }
-after 500
-set r182 [lmk_read 0x182]
-set r183 [lmk_read 0x183]
-set r6   [lmk_read 0x006]
-puts [format "LMK_POST: reg6=0x%02X reg182=0x%02X (PLL1=%d) reg183=0x%02X (PLL2=%d)" $r6 $r182 [expr {($r182>>1)&1}] $r183 [expr {($r183>>1)&1}]]
 
-# 5. Restart active 2T2R RFDC tiles only (DAC_T2 -> DAC_T1 -> DAC_T0, ADC_T1 -> ADC_T0; ADC_T2/T3 disabled)
+# Poll LMK04828 until BOTH PLL1 and PLL2 lock (up to 2.5 s) before starting RFDC tiles
+set pll1 0
+set pll2 0
+for {set attempt 0} {$attempt < 10} {incr attempt} {
+    after 250
+    set r182 [lmk_read 0x182]
+    set r183 [lmk_read 0x183]
+    set r6   [lmk_read 0x006]
+    set pll1 [expr {($r182 >> 1) & 1}]
+    set pll2 [expr {($r183 >> 1) & 1}]
+    if {$pll1 == 1 && $pll2 == 1} { break }
+}
+puts [format "LMK_POST: reg6=0x%02X reg182=0x%02X (PLL1=%d) reg183=0x%02X (PLL2=%d) attempts=%d" $r6 $r182 $pll1 $r183 $pll2 [expr {$attempt + 1}]]
+if {$pll1 != 1 || $pll2 != 1} {
+    error [format "LMK04828 failed to lock (PLL1=%d PLL2=%d) before RFDC start" $pll1 $pll2]
+}
+
+# 5. Pre-configure Gen3 ADC Nyquist Zone 2 (0x154 |= 0x4) + CAL_MODE1 (0x168 = 0x2, NEG_ABS_SUM)
+#    on active 2T2R ADC tiles (ADC_T1 PLL master + ADC_T0 active data) BEFORE tile restart.
+foreach adc_base {0x80018000 0x80014000} {
+    foreach idx {0 1 2 3} {
+        set bbase [expr {$adc_base + 0x2000 + $idx * 0x400}]
+        set v154 [lindex [mrd -value [expr {$bbase + 0x154}]] 0]
+        mwr [expr {$bbase + 0x154}] [expr {$v154 | 0x4}]
+        mwr [expr {$bbase + 0x168}] 0x00000002
+    }
+}
+
+# Restart active 2T2R RFDC tiles in PLL-master-first order:
+#   DAC_T2 (PLL master) -> DAC_T1 (clock pass-through) -> DAC_T0 (active DAC0/DAC1)
+#   ADC_T1 (PLL master) -> ADC_T0 (active ADC0/ADC1)
+#   (ADC_T2, ADC_T3, DAC_T3 are disabled in 2T2R bitstream)
 foreach {name base} {DAC_T2 0x8000C000 DAC_T1 0x80008000 DAC_T0 0x80004000 ADC_T1 0x80018000 ADC_T0 0x80014000} {
     mwr [expr {$base + 0x08}] 0x0000000F
     mwr [expr {$base + 0x04}] 0x00000001
@@ -113,39 +149,92 @@ foreach {name base} {DAC_T2 0x8000C000 DAC_T1 0x80008000 DAC_T0 0x80004000 ADC_T
 }
 after 300
 
-foreach {name base} {DAC_T2 0x8000C000 DAC_T1 0x80008000 DAC_T0 0x80004000 ADC_T1 0x80018000 ADC_T0 0x80014000} {
+foreach {name base is_pll_master} {DAC_T2 0x8000C000 1 DAC_T1 0x80008000 0 DAC_T0 0x80004000 0 ADC_T1 0x80018000 1 ADC_T0 0x80014000 0} {
     set st  [lindex [mrd -value [expr {$base + 0x0C}]] 0]
     set cst [lindex [mrd -value [expr {$base + 0x228}]] 0]
-    puts [format "%-6s: CURRENT_STATE=%2d  COMMON_STATUS=0x%08X" $name $st $cst]
+    set req_mask [expr {$is_pll_master ? 0xF : 0x7}]
+    puts [format "%-6s: CURRENT_STATE=%2d  COMMON_STATUS=0x%08X  PLL_MASTER=%d" $name $st $cst $is_pll_master]
+    if {$st != 15} {
+        error "$name did not start (CURRENT_STATE=$st)"
+    }
+    if {($cst & $req_mask) != $req_mask} {
+        error [format "%s COMMON_STATUS check failed: 0x%08X (need mask 0x%X)" $name $cst $req_mask]
+    }
 }
 
 after 250
 set rfclk1 [lindex [mrd -value 0x80080008] 0]
 after 150
 set rfclk2 [lindex [mrd -value 0x80080008] 0]
-puts [format "RFCLK_METER: sample1=%u (%.3f MHz)  sample2=%u (%.3f MHz)" $rfclk1 [expr {$rfclk1 / 100000.0}] $rfclk2 [expr {$rfclk2 / 100000.0}]]
-
-# 6. Configure ADC Tile 0 DSA = 0 dB & Nyquist Zone 2, DAC Tile 0 VOP = 40.5 mA
-foreach a {0x80014244 0x80014248 0x8001424C 0x80014250} { mwr $a 0x3B }
-mwr 0x80014254 0x1
-foreach idx {0 1 2 3} {
-    set addr [expr {0x80016000 + $idx * 0x400 + 0x154}]
-    set v [lindex [mrd -value $addr] 0]
-    mwr $addr [expr {$v | 0x4}]
+set rf_mhz [expr {$rfclk2 / 100000.0}]
+puts [format "RFCLK_METER: sample1=%u (%.3f MHz)  sample2=%u (%.3f MHz)" $rfclk1 [expr {$rfclk1 / 100000.0}] $rfclk2 $rf_mhz]
+if {$rf_mhz < 383.0 || $rf_mhz > 385.0} {
+    error [format "RFCLK_METER out of range: %.3f MHz (expected 384.000 MHz)" $rf_mhz]
 }
-foreach base {0x80006000 0x80006800} {
-    set v [lindex [mrd -value [expr {$base + 0x198}]] 0]
-    mwr [expr {$base + 0x198}] [expr {$v | 0x1}]
-    foreach code {600 800 1020} {
-        mwr [expr {$base + 0x1C4}] [expr {($code << 6) | 0x1F}]
-        mwr [expr {$base + 0x1CC}] 0x1
-        mwr [expr {$base + 0x1D0}] [expr {($code << 6) | 0x1F}]
-        after 10
+
+# 6. Configure ADC_T0 DSA=0dB, Nyquist Zone 2 & CAL_MODE1 (0x168=0x2) and verify ALL 4 sub-blocks (B0..B3)
+foreach off {0x244 0x248 0x24C 0x250} { mwr [expr {0x80014000 + $off}] 0x3B }
+mwr 0x80014254 0x1
+set blk_summary {}
+foreach idx {0 1 2 3} {
+    set bbase [expr {0x80016000 + $idx * 0x400}]
+    set v154 [lindex [mrd -value [expr {$bbase + 0x154}]] 0]
+    mwr [expr {$bbase + 0x154}] [expr {$v154 | 0x4}]
+    mwr [expr {$bbase + 0x168}] 0x00000002
+    set chk154 [lindex [mrd -value [expr {$bbase + 0x154}]] 0]
+    set chk168 [lindex [mrd -value [expr {$bbase + 0x168}]] 0]
+    lappend blk_summary [format "B%d(nyq=0x%X,cal=%d)" $idx $chk154 [expr {$chk168 & 0x3}]]
+    if {($chk154 & 0x4) != 0x4} {
+        error [format "ADC_T0 B%d Nyquist Zone 2 verify failed: 0x154=0x%08X" $idx $chk154]
+    }
+    if {($chk168 & 0x3) != 2} {
+        error [format "ADC_T0 B%d CAL_MODE1 verify failed: 0x168=0x%08X" $idx $chk168]
     }
 }
+puts [format "ADC_T0_CAL_VERIFY_OK: %s" [join $blk_summary " "]]
+
+# 7. Official Legal DAC VOP verification & programming (rfdc_v13_0 XRFdc_SetDACVOP, 20.0 mA = code 425, AC-coupled)
+#    NEVER use illegal code 1020 (46.025 mA > 40.5 mA max)!
+set cpl_t0 [lindex [mrd -value 0x80004314] 0]
+puts [format "DAC_T0_COUPLING: 0x314=0x%08X (0=AC, 1=DC)" [expr {$cpl_t0 & 0x1}]]
+if {($cpl_t0 & 0x1) != 0} {
+    error [format "Unexpected DAC_T0 coupling mode: 0x%08X (expected AC=0)" $cpl_t0]
+}
+foreach {dname base} {DAC0_B0 0x80006000 DAC0_B2 0x80006800} {
+    # Official 20.0 mA AC-coupled target: code=425 (19993.75 uA), cfg0=0xA000, cfg2=0xAA53, cfg3=0x6A45
+    set v198 [lindex [mrd -value [expr {$base + 0x198}]] 0]
+    mwr [expr {$base + 0x198}] [expr {($v198 & ~0x0002) | 0x0001}]
+    set v1c4 [lindex [mrd -value [expr {$base + 0x1C4}]] 0]
+    mwr [expr {$base + 0x1C4}] [expr {($v1c4 & ~0xE000) | 0xA000}]
+    set v1cc [lindex [mrd -value [expr {$base + 0x1CC}]] 0]
+    mwr [expr {$base + 0x1CC}] [expr {($v1cc & ~0xFFDF) | 0xAA53}]
+    set v1d0 [lindex [mrd -value [expr {$base + 0x1D0}]] 0]
+    mwr [expr {$base + 0x1D0}] [expr {($v1d0 & ~0xFFDF) | 0x6A45 | 0x0020}]
+    after 10
+    set v198_2 [lindex [mrd -value [expr {$base + 0x198}]] 0]
+    mwr [expr {$base + 0x198}] [expr {$v198_2 | 0x0002}]
+    after 5
+    set chk1d0 [lindex [mrd -value [expr {$base + 0x1D0}]] 0]
+    set code [expr {($chk1d0 & 0xFFC0) >> 6}]
+    set nom_ma [expr {($code * 43.75 + 1400.0) / 1000.0}]
+    puts [format "%s_VOP_OK: MC_CFG3=0x%08X code=%d nominal=%.3f mA" $dname $chk1d0 $code $nom_ma]
+    if {$code != 425} {
+        error [format "%s VOP readback mismatch: code=%d expected=425" $dname $code]
+    }
+}
+
+# 8. Check CMAC & Separate PL SYSMON (0xFFA50C00/0xFFA50C04) + PS LPD SYSMON (0xFFA50800)
 after 200
 set cmac_st [lindex [mrd -value 0x80080028] 0]
 set cmac_tx [lindex [mrd -value 0x8008002C] 0]
 puts [format "PHONON_CMAC_STATUS: CMAC_STAT=0x%08X (rx_aligned=%d tx_ok=%d rx_ok=%d) CMAC_TX_UDP=%u" \
     $cmac_st [expr {$cmac_st & 1}] [expr {($cmac_st >> 1) & 1}] [expr {($cmac_st >> 2) & 1}] $cmac_tx]
+
+set pl_t_raw [lindex [mrd -value 0xFFA50C00] 0]
+set pl_v_raw [lindex [mrd -value 0xFFA50C04] 0]
+set ps_t_raw [lindex [mrd -value 0xFFA50800] 0]
+set pl_temp_c [expr {($pl_t_raw & 0xFFFF) * 509.3140064 / 65536.0 - 280.2308787}]
+set pl_vccint [expr {($pl_v_raw & 0xFFFF) * 3.0 / 65536.0}]
+set ps_temp_c [expr {($ps_t_raw & 0xFFFF) * 509.3140064 / 65536.0 - 280.2308787}]
+puts [format "T510_SYSMON: pl_temp_c=%.2f pl_vccint_v=%.4f ps_temp_c=%.2f" $pl_temp_c $pl_vccint $ps_temp_c]
 puts "T510_PHONON_2X128_BRINGUP_DONE"

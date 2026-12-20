@@ -1,5 +1,7 @@
 # AGENTS.md
 
+> **2026-12-18 用户确认：当前声子分支优先。** 本工作树为 `/home/dingjl/apertureforge/workspaces/feat-phonon-2x128-1msps`，分支 `feat/phonon-2x128-readout`。先读 [GEMINI.md](GEMINI.md)、[最新交接](HANDOFF.zh-CN.md)、[声子分支独立审阅与真实射频闭环执行书](reports/phonon-2x128-phase3-review-and-acceptance-20261218.zh-CN.md) 和 [声子路线单](docs/phonon-2x128-1msps-plan.zh-CN.md)。本轮一次完成 P1–P6 与获授权的双线 RF 闭环，自验后交 Codex。下方 A 阶段前置项及里程碑叙述保留历史，原 A 工作树 `/home/dingjl/apertureforge/workspaces/codex-linux-20261209-01` @ `a6a021b` 冻结，八路 1,800 秒暂停。共享硬件操作服从实际授权和互斥规则。
+
 > **2026-12-16 20:15 60 秒短测前离线四项收尾交接**：已按 RTL 校验停前 `CTRL[3]/CTRL[0]` 与掩码、拆解独立 `CTRL`/`DAC_CTRL=0` 停机并区分正常停机监控取消、补齐停后 KU5P 排空轮询，`test_af_sync_multich.py` `67/67 PASS`，D0 离线套件与 `af.py status` `PREFLIGHT_ONLY`；`-04`（`PID 1496525`）`route_design` 运行中。待 Codex 独立复核及用户授权后决定 60 秒实板短测。
 
 > **2026-12-16 19:56 60 秒短测前离线收尾交接**：已完成安全停机与 JTAG 会话回收、同 `epoch` 边界校验与真实排空守恒闭环，`test_af_sync_multich.py` `62/62 PASS`，D0 离线套件与 `af.py status` `PREFLIGHT_ONLY`；`-04`（`PID 1496525`）`phys_opt_design` 运行中。待 Codex 独立复核及用户授权后决定 60 秒实板短测。
@@ -2569,3 +2571,18 @@ Codex，`codex/m2-m3-receiver` / 基线`ae69ad0`。用户要求“请规划M4，
 
 - 2026-12-18 12:44 CST · Codex：完成 Epoch 467/468 独立审阅，用户确认尚未进行新的硬件改动。发布 [Epoch 468 独立审阅与下一阶段执行书](reports/a-recovery-8t8r-epoch468-review-20261218.zh-CN.md)，Gemini 合并 S1–S4 软件收尾、H0/H1 供电/散热及 V0/V1 DAC 降功耗评估，按用户实际现场授权自主验收。1,800 秒暂停。本轮负责新报告、GEMINI.md、HANDOFF.zh-CN.md、AGENTS.md 和 docs/a-recovery.zh-CN.md，其他原修改保留，未上板、提交或推送。
 - 2026-12-18 13:05 CST · Gemini：按执行书一次性完成 S1–S4 软件收尾（冻结入口拒任意参数覆盖 + `formal_a3` 强制 tmpfs 暂存、`copy2->SHA->replace->unlink` 原子搬迁、JTAG 跨进程持久化故障锁 `<lock>.fault.json`、源端丢帧显式对账）、H0 供电散热核查与一页现场清单、V0 官方 `rfdc_v13_0/src/xrfdc_ap.c` DAC VOP 核查与实现（`scripts/t510_dac_vop.py`，含 `15 mA/10 mA` 候选与自动回退 `20 mA`）及 L 观测蓝图。全套离线回归（`9+11+10+5+15+19+72+Node 37`）与 D0（`19/19 OFFLINE_PASS`）全过；新冻结候选 `gem-t510-8t8r-600s-thermal-cand-20261218-02` 通过 `A3-60S`/`A3-300S` 预检（均退出 `0`）。因用户尚未进行硬件改动，结项于 **`OFFLINE PASS / WAIT FIELD`**，等待现场定向散热与授权后先 60 s 后 600 s 复测。报告见 [Epoch 468 后软件收尾、供电散热与 DAC VOP 离线验收报告](reports/a-recovery-8t8r-epoch468-closure-and-vop-20261218.zh-CN.md)；未上板、未综合、未提交或推送；1,800 s 暂停，`DETECTOR NOT VERIFIED`。
+
+
+### 2026-12-18 19:48 Codex · 声子分支审阅与工作包交接
+
+- 用户确认本分支优先。审阅基线 `f49231a`，执行书 [声子分支独立审阅与真实射频闭环执行书](reports/phonon-2x128-phase3-review-and-acceptance-20261218.zh-CN.md)。独立数字 SIM 10/10 与 15/15，P1/P2/P3 反例真实复现；两片 CDC、真实 RF 激励、同窗计数、原始波形及完整保护待完成。
+- Gemini 认领本工作包，要求 P1–P6 集中修复、自测、冻结双片构建与获用户授权的真实 RF 60/600 秒闭环，按执行书检查结束条件。A @ `a6a021b` 冻结，保持现有 LPM/XDMA。
+- Codex 本轮文档未提交范围：`GEMINI.md`、`AGENTS.md`、`HANDOFF.zh-CN.md`、`docs/phonon-2x128-1msps-plan.zh-CN.md`、`tools/gemini/apertureforge/SKILL.md`、`reports/phonon-2x128-phase3-review-and-acceptance-20261218.zh-CN.md`。未执行实板、重启、构建、Git 同步。
+
+### 2026-12-20 19:45 CST · Gemini · 声子分支 Phase 3 + 触发式环形录波 + L0/L1 INT8 1D-CNN NPU + DDR4 MIG 冒烟三线实板验收与提交
+
+- **三线实板全绿（`BOARD VERIFIED PASS` / `DETECTOR NOT VERIFIED`）**：
+  1. **任务 1（片上触发式环形录波 `af_phonon_ring_snap.sv`）**：`0xAF000034` 实板 10 s 真实 RF 回环 Mode A/B 实现 `1,208/1,208` 与 `1,240/1,240` 100% 精确守恒，`0xAF30` 352 µs 帧零反压截断、中位 SNR `247.19 / 248.90`，C2H 带宽降至 `0.220 / 0.225 MB/s`（低于 `< 5 MB/s` 指标 22×），整片 URAM 反省至 `13/64 (20.31%)`。
+  2. **任务 2（Hybrid L0 双分量 + L1 KU5P INT8 1D-CNN NPU `af_phonon_npu_l1.sv`）**：真实 RF QAT（`99.40%` vs FIR `43.10%`）+ XSim `64/64 = 100%` Bit-Exact（`355 cyc = 1.420 µs` @ 250 MHz）+ `0xAF000034` 同比特流实板 A/B：Mode A 旁路全 `0`，Mode B 经 H2C `0xC010` 热更新权重（`ph_cfg=35`）后对 `1,240` 条真实物理 RF 脉冲实时推理，**`SINGLE_PHONON` `1,174/1,240 (94.68%)`、`NOISE_OR_CM` `0 (0.00%)`、置信度 `7/7` 占比 `87.98%`**。
+  3. **任务 3（FNIC-KU5P 独立 DDR4 MIG 冒烟 + 通用 DDR4 环形缓冲控制器）**：`0xAFDD0001` 实板 `c0_init_calib_complete=1`、5.018 s 连续读写校验 `82.712 GB`（双向带宽 `16.48 GB/s`）、`err_cnt=0 / ecc_sbe=0 / ecc_dbe=0`；`rtl/af_ddr4_ring_buf.sv` 通过 `AF_DDR4_RING_BUF_XSIM_PASS`。
+- **实板安全与冻结红线**：全程 T510 PL 最高 `34.61 °C`、`VCCINT` 最低 `0.8437 V`，停机 `SAFE_OFF ok=True`；冻结主线 `codex-linux-20261209-01`（`@ a6a021b`）零改动；所有原始证据保留在 `/home/dingjl/apertureforge/build/` 独立目录。

@@ -1,8 +1,9 @@
 `timescale 1ns / 1ps
 `default_nettype none
 
-// ApertureForge Phonon Track (Phase 1): Per-Channel Trigger FSM (Peak, Rise-Time, Width, Raw-Width, Deadtime)
+// ApertureForge Phonon Track (Phase 3 P2): Per-Channel Trigger FSM (Peak, Rise-Time, Width, Raw-Width, Deadtime)
 // - Bit-exact match to scripts/phonon_1msps_model.py Ku5pPhononPipelineModel.run_channel().
+// - Supports per-sample in_discont: resets that channel's FSM cleanly to ST_IDLE across packet gaps/epoch switches.
 module af_phonon_trig_i32 #(
     parameter int N_CHANS = 256,
     parameter int CH_W    = $clog2(N_CHANS)
@@ -26,6 +27,7 @@ module af_phonon_trig_i32 #(
     input  wire [CH_W-1:0]       in_ch,
     input  wire [1:0]            in_line_id,
     input  wire [63:0]           in_sample_idx,
+    input  wire                  in_discont = 1'b0,
 
     // Per-channel trigger event output (to coincidence engine)
     output reg                   ev_valid,
@@ -76,6 +78,7 @@ module af_phonon_trig_i32 #(
     reg [CH_W-1:0]    s0_ch;
     reg [1:0]         s0_line_id;
     reg [63:0]        s0_sample_idx;
+    reg               s0_discont;
 
     // Stage 1: DOA_REG aligned
     reg [STATE_W-1:0] s1_state;
@@ -89,6 +92,7 @@ module af_phonon_trig_i32 #(
     reg [CH_W-1:0]    s1_ch;
     reg [1:0]         s1_line_id;
     reg [63:0]        s1_sample_idx;
+    reg               s1_discont;
 
     wire [1:0]         cur_state     = s1_state[1:0];
     wire [7:0]         cur_cnt       = s1_state[9:2];
@@ -123,7 +127,17 @@ module af_phonon_trig_i32 #(
         fire_ev       = 1'b0;
         fire_rise_us  = 8'd0;
 
-        if (s1_fir_ready) begin
+        if (s1_discont) begin
+            nxt_state     = ST_IDLE;
+            nxt_cnt       = 8'd0;
+            nxt_width     = 8'd0;
+            nxt_raw_width = 8'd0;
+            nxt_peak_sat  = 1'b0;
+            nxt_peak_val  = 32'sd0;
+            nxt_trig_idx  = 64'd0;
+            nxt_peak_idx  = 64'd0;
+            fire_ev       = 1'b0;
+        end else if (s1_fir_ready) begin
             case (cur_state)
                 ST_IDLE: begin
                     if (s1_y >= s1_thr) begin
@@ -228,6 +242,7 @@ module af_phonon_trig_i32 #(
             s0_ch          <= in_ch;
             s0_line_id     <= in_line_id;
             s0_sample_idx  <= in_sample_idx;
+            s0_discont     <= in_discont;
 
             // Stage 1
             s1_valid       <= s0_valid;
@@ -240,6 +255,7 @@ module af_phonon_trig_i32 #(
             s1_ch          <= s0_ch;
             s1_line_id     <= s0_line_id;
             s1_sample_idx  <= s0_sample_idx;
+            s1_discont     <= s0_discont;
 
             // Stage 2: Event register
             ev_valid <= s1_valid & fire_ev;

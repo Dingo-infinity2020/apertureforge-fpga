@@ -29,9 +29,10 @@ module af_phonon_proj_i32 #(
     input  wire [1:0]            in_line_id,
     input  wire [63:0]           in_sample_idx,
 
-    // Projected int32 scalar output
+    // Projected int32 scalar outputs (tangent x_t + orthogonal radial y_t)
     output reg                   out_valid,
     output reg  signed [31:0]    out_proj,
+    output reg  signed [31:0]    out_rad,
     output reg                   out_sat,
     output reg  signed [31:0]    out_thr,
     output reg  [CH_W-1:0]       out_ch,
@@ -91,18 +92,19 @@ module af_phonon_proj_i32 #(
     reg [1:0]          s2_line_id;
     reg [63:0]         s2_sample_idx;
 
-    // Stage 3: 50-bit signed DSP multiply-add
+    // Stage 3: 50-bit signed DSP multiply-add (tangent + orthogonal radial)
     reg                s3_valid;
     reg signed [49:0]  s3_prod;
+    reg signed [49:0]  s3_rad_prod;
     reg signed [31:0]  s3_thr;
     reg [CH_W-1:0]     s3_ch;
     reg [1:0]          s3_line_id;
     reg [63:0]         s3_sample_idx;
 
     // Stage 3 combinational round-shift and int32 clamp
-    logic signed [49:0] s3_rounded;
-    logic signed [49:0] s3_shifted;
-    logic signed [31:0] s3_clamped;
+    logic signed [49:0] s3_rounded, s3_rad_rounded;
+    logic signed [49:0] s3_shifted, s3_rad_shifted;
+    logic signed [31:0] s3_clamped, s3_rad_clamped;
     logic               s3_proj_sat;
 
     always_comb begin
@@ -117,6 +119,16 @@ module af_phonon_proj_i32 #(
         end else begin
             s3_clamped  = s3_shifted[31:0];
             s3_proj_sat = 1'b0;
+        end
+
+        s3_rad_rounded = s3_rad_prod + 50'sd16384;
+        s3_rad_shifted = s3_rad_rounded >>> 15;
+        if (s3_rad_shifted > 50'sd2147483647) begin
+            s3_rad_clamped = 32'sd2147483647;
+        end else if (s3_rad_shifted < -50'sd2147483648) begin
+            s3_rad_clamped = -32'sd2147483648;
+        end else begin
+            s3_rad_clamped = s3_rad_shifted[31:0];
         end
     end
 
@@ -160,6 +172,8 @@ module af_phonon_proj_i32 #(
             s3_valid      <= s2_valid;
             s3_prod       <= ($signed({{17{s2_di[32]}}, s2_di}) * $signed({{34{s2_cos[15]}}, s2_cos})) +
                              ($signed({{17{s2_dq[32]}}, s2_dq}) * $signed({{34{s2_sin[15]}}, s2_sin}));
+            s3_rad_prod   <= ($signed({{17{s2_dq[32]}}, s2_dq}) * $signed({{34{s2_cos[15]}}, s2_cos})) -
+                             ($signed({{17{s2_di[32]}}, s2_di}) * $signed({{34{s2_sin[15]}}, s2_sin}));
             s3_thr        <= s2_thr;
             s3_ch         <= s2_ch;
             s3_line_id    <= s2_line_id;
@@ -168,6 +182,7 @@ module af_phonon_proj_i32 #(
             // Stage 4: Output register
             out_valid      <= s3_valid;
             out_proj       <= s3_clamped;
+            out_rad        <= s3_rad_clamped;
             out_sat        <= s3_proj_sat;
             out_thr        <= s3_thr;
             out_ch         <= s3_ch;

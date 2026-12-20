@@ -394,38 +394,34 @@ module af_core100g_udp_rx #(
                         rem_payload_q <= rem_after;
 
                         if (s2_tlast) begin
-                            if (rem_after > 16'd0 && !frame_err_now) begin
-                                m_axis_tvalid        <= 1'b1;
-                                m_axis_tdata         <= shifted_word;
-                                m_axis_tkeep         <= 64'hFFFF_FFFF_FFFF_FFFF;
-                                m_axis_tlast         <= 1'b0;
-                                m_axis_tuser_err     <= 1'b0;
-                                m_meta_src_mac       <= meta_src_mac_q;
-                                m_meta_src_ip        <= meta_src_ip_q;
-                                m_meta_src_port      <= meta_src_port_q;
-                                m_meta_dst_port      <= meta_dst_port_q;
-                                m_meta_payload_bytes <= meta_pay_bytes_q;
+                            // Note: when rem_after > 0, emit_now == 64 so keep_from_bytes(emit_now) == all-1s.
+                            // Unconditionally latch data/meta/flush payload on s2_tlast so late frame_err_now
+                            // only drives the 3 single-bit control FFs (flush_valid, m_axis_tlast, m_axis_tuser_err).
+                            m_axis_tvalid        <= 1'b1;
+                            m_axis_tdata         <= shifted_word;
+                            m_axis_tkeep         <= keep_from_bytes(emit_now[6:0]);
+                            m_meta_src_mac       <= meta_src_mac_q;
+                            m_meta_src_ip        <= meta_src_ip_q;
+                            m_meta_src_port      <= meta_src_port_q;
+                            m_meta_dst_port      <= meta_dst_port_q;
+                            m_meta_payload_bytes <= meta_pay_bytes_q;
 
-                                flush_valid     <= 1'b1;
-                                flush_data      <= s2_tdata[511:336];
-                                flush_bytes     <= rem_after[4:0];
-                                flush_err       <= 1'b0;
-                                flush_src_mac   <= meta_src_mac_q;
-                                flush_src_ip    <= meta_src_ip_q;
-                                flush_src_port  <= meta_src_port_q;
-                                flush_dst_port  <= meta_dst_port_q;
-                                flush_pay_bytes <= meta_pay_bytes_q;
+                            flush_data           <= s2_tdata[511:336];
+                            flush_bytes          <= rem_after[4:0];
+                            flush_err            <= 1'b0;
+                            flush_src_mac        <= meta_src_mac_q;
+                            flush_src_ip         <= meta_src_ip_q;
+                            flush_src_port       <= meta_src_port_q;
+                            flush_dst_port       <= meta_dst_port_q;
+                            flush_pay_bytes      <= meta_pay_bytes_q;
+
+                            if (rem_after > 16'd0 && !frame_err_now) begin
+                                m_axis_tlast     <= 1'b0;
+                                m_axis_tuser_err <= 1'b0;
+                                flush_valid      <= 1'b1;
                             end else begin
-                                m_axis_tvalid        <= 1'b1;
-                                m_axis_tdata         <= shifted_word;
-                                m_axis_tkeep         <= keep_from_bytes(emit_now[6:0]);
-                                m_axis_tlast         <= 1'b1;
-                                m_axis_tuser_err     <= frame_err_now;
-                                m_meta_src_mac       <= meta_src_mac_q;
-                                m_meta_src_ip        <= meta_src_ip_q;
-                                m_meta_src_port      <= meta_src_port_q;
-                                m_meta_dst_port      <= meta_dst_port_q;
-                                m_meta_payload_bytes <= meta_pay_bytes_q;
+                                m_axis_tlast     <= 1'b1;
+                                m_axis_tuser_err <= frame_err_now;
                             end
                         end else begin
                             if (rem_after == 16'd0) begin

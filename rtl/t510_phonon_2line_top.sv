@@ -68,6 +68,20 @@ module t510_phonon_2line_top #(
     output wire [31:0]          stat_l0_sat,
     output wire [31:0]          stat_l1_sat
 );
+    // Single-point CDC synchronizers shared across both lines (eliminates CDC-11 fanout)
+    (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg rst_req_m1 = 1'b1, rst_req_tx = 1'b1;
+    always_ff @(posedge tx_clk) begin
+        if (tx_rst) begin rst_req_m1 <= 1'b1; rst_req_tx <= 1'b1; end
+        else        begin rst_req_m1 <= rf_rst_req; rst_req_tx <= rst_req_m1; end
+    end
+    wire tx_all_rst = tx_rst || rst_req_tx;
+
+    (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg tx_en_rf_m1 = 1'b0, tx_en_rf = 1'b0;
+    always_ff @(posedge rf_clk) begin
+        if (rf_rst) begin tx_en_rf_m1 <= 1'b0; tx_en_rf <= 1'b0; end
+        else        begin tx_en_rf_m1 <= tx_enable; tx_en_rf <= tx_en_rf_m1; end
+    end
+
     // Line 0 DDC -> Packer
     wire               l0_vld, l0_last;
     wire [6:0]         l0_tid;
@@ -110,11 +124,13 @@ module t510_phonon_2line_top #(
     t510_fast128_packer #(
         .STREAM_ID    (16'h0000),
         .CHAN_OFFSET  (16'h0000),
-        .N_TIME_STEPS (N_TIME_STEPS)
+        .N_TIME_STEPS (N_TIME_STEPS),
+        .USE_EXT_SYNC (1'b1)
     ) u_pack_l0 (
         .rf_clk            (rf_clk),
         .rf_rst            (rf_rst),
-        .rf_rst_req        (rf_rst_req),
+        .rf_rst_req        (1'b0),
+        .rf_enable         (tx_en_rf),
         .s_fast_valid      (l0_vld),
         .s_fast_last       (l0_last),
         .s_fast_tone_id    (l0_tid),
@@ -123,7 +139,7 @@ module t510_phonon_2line_top #(
         .s_fast_sample_idx (l0_sidx),
         .s_fast_n_tones    (l0_nt),
         .tx_clk            (tx_clk),
-        .tx_rst            (tx_rst),
+        .tx_rst            (tx_all_rst),
         .enable            (tx_enable),
         .cfg_epoch         (cfg_epoch),
         .cfg_rf_ch         (8'd0),
@@ -182,11 +198,13 @@ module t510_phonon_2line_top #(
     t510_fast128_packer #(
         .STREAM_ID    (16'h0001),
         .CHAN_OFFSET  (16'd128),
-        .N_TIME_STEPS (N_TIME_STEPS)
+        .N_TIME_STEPS (N_TIME_STEPS),
+        .USE_EXT_SYNC (1'b1)
     ) u_pack_l1 (
         .rf_clk            (rf_clk),
         .rf_rst            (rf_rst),
-        .rf_rst_req        (rf_rst_req),
+        .rf_rst_req        (1'b0),
+        .rf_enable         (tx_en_rf),
         .s_fast_valid      (l1_vld),
         .s_fast_last       (l1_last),
         .s_fast_tone_id    (l1_tid),
@@ -195,7 +213,7 @@ module t510_phonon_2line_top #(
         .s_fast_sample_idx (l1_sidx),
         .s_fast_n_tones    (l1_nt),
         .tx_clk            (tx_clk),
-        .tx_rst            (tx_rst),
+        .tx_rst            (tx_all_rst),
         .enable            (tx_enable),
         .cfg_epoch         (cfg_epoch),
         .cfg_rf_ch         (8'd1),

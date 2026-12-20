@@ -40,10 +40,16 @@ module af_board_core100g_pcie_phonon #(
     assign qsfp_0_resetl  = 1'b1;
     assign qsfp_0_lpmode  = 1'b0;
 
-    // VIO command register (SYS_CLK domain, 26-bit, init 0x0018C00)
-    wire [25:0] vio_cmd;
-    (* DONT_TOUCH = "TRUE" *) reg [25:0] vio_cmd_r = 26'h001_8C00;
-    always @(posedge SYS_CLK) vio_cmd_r <= vio_cmd;
+    // VIO command register (SYS_CLK domain, 30-bit, init 0x00018C00)
+    wire [29:0] vio_cmd;
+    (* DONT_TOUCH = "TRUE" *) reg [29:0] vio_cmd_r = 30'h0001_8C00;
+    (* DONT_TOUCH = "TRUE" *) reg        vio_pcie_rst_sys = 1'b0;
+    (* DONT_TOUCH = "TRUE" *) reg        cmac_drp_rst_sys = 1'b0;
+    always @(posedge SYS_CLK) begin
+        vio_cmd_r        <= vio_cmd;
+        vio_pcie_rst_sys <= vio_cmd[8] || vio_cmd[0];
+        cmac_drp_rst_sys <= vio_cmd[0];
+    end
 
     wire        vio_sys_reset       = vio_cmd_r[0];
     wire        vio_gt_reset_tx     = vio_cmd_r[1];
@@ -65,6 +71,10 @@ module af_board_core100g_pcie_phonon #(
     wire        vio_pcie_h2c_lpbk   = vio_cmd_r[23];
     wire        vio_kids_en         = vio_cmd_r[24];
     wire        vio_kids_udp_ret    = vio_cmd_r[25];
+    wire        vio_flush_en        = vio_cmd_r[26];
+    wire        vio_raw_tee_en      = vio_cmd_r[27];
+    wire        vio_ring_snap_en    = vio_cmd_r[28];
+    wire        vio_npu_en          = vio_cmd_r[29];
 
     // 100 ms measurement window in SYS_CLK domain
     reg [31:0] sys_timer = 32'd0;
@@ -197,7 +207,7 @@ module af_board_core100g_pcie_phonon #(
         .stat_rx_rsfec_lane_alignment_status    (stat_rx_rsfec_lane_alignment_status),
         .stat_rx_rsfec_corrected_cw_inc         (stat_rx_rsfec_corrected_cw_inc),
         .stat_rx_rsfec_uncorrected_cw_inc       (stat_rx_rsfec_uncorrected_cw_inc),
-        .core_drp_reset                         (vio_sys_reset),
+        .core_drp_reset                         (cmac_drp_rst_sys),
         .drp_clk                                (SYS_CLK),
         .drp_addr                               (10'd0),
         .drp_di                                 (16'd0),
@@ -287,6 +297,56 @@ module af_board_core100g_pcie_phonon #(
     wire [15:0] app_tx_pay_bytes = tx_src_kids_ret_r ? 16'd32 :
                                    (tx_src_echo_r ? app_rx_payload_bytes : gen_pay_bytes);
 
+    // 1-stage zero-bubble AXI-Stream skid buffer before u_shell/u_udp_tx:
+    // decouples tx_src_* mux + pay_bytes from u_udp_tx IPv4 header checksum carry chain.
+    localparam int TX_SKID_W = 512 + 64 + 1 + 16 + 48 + 32 + 16 + 17;
+    wire [TX_SKID_W-1:0] tx_skid_in = {
+        app_tx_tdata, app_tx_tkeep, app_tx_tlast, app_tx_pay_bytes,
+        app_rx_peer_mac, app_rx_peer_ip, app_rx_peer_port, app_rx_peer_ip_sum17
+    };
+    reg                  tx_skid_m_valid = 1'b0;
+    reg [TX_SKID_W-1:0]  tx_skid_m_data  = '0;
+    reg                  tx_skid_s_valid = 1'b0;
+    reg [TX_SKID_W-1:0]  tx_skid_s_data  = '0;
+    wire                 app_tx_s_tready;
+
+    assign app_tx_tready = !tx_skid_s_valid;
+
+    always @(posedge txusrclk2) begin
+        if (dp_reset) begin
+            tx_skid_m_valid <= 1'b0;
+            tx_skid_s_valid <= 1'b0;
+        end else begin
+            if (!tx_skid_m_valid || app_tx_s_tready) begin
+                if (tx_skid_s_valid) begin
+                    tx_skid_m_valid <= 1'b1;
+                    tx_skid_m_data  <= tx_skid_s_data;
+                    tx_skid_s_valid <= 1'b0;
+                end else begin
+                    tx_skid_m_valid <= app_tx_tvalid;
+                    if (app_tx_tvalid)
+                        tx_skid_m_data <= tx_skid_in;
+                end
+            end else if (app_tx_tvalid && !tx_skid_s_valid) begin
+                tx_skid_s_valid <= 1'b1;
+                tx_skid_s_data  <= tx_skid_in;
+            end
+        end
+    end
+
+    wire [511:0] app_tx_s_tdata;
+    wire [63:0]  app_tx_s_tkeep;
+    wire         app_tx_s_tlast;
+    wire [15:0]  app_tx_s_pay_bytes;
+    wire [47:0]  app_tx_s_dst_mac;
+    wire [31:0]  app_tx_s_dst_ip;
+    wire [15:0]  app_tx_s_dst_port;
+    wire [16:0]  app_tx_s_dst_ip_sum17;
+    assign {
+        app_tx_s_tdata, app_tx_s_tkeep, app_tx_s_tlast, app_tx_s_pay_bytes,
+        app_tx_s_dst_mac, app_tx_s_dst_ip, app_tx_s_dst_port, app_tx_s_dst_ip_sum17
+    } = tx_skid_m_data;
+
     af_core100g_shell #(.FIFO_ADDR_BITS(9), .STREAM_SLOTS(16)) u_shell (
         .clk                  (txusrclk2),
         .rst                  (dp_reset),
@@ -326,16 +386,16 @@ module af_board_core100g_pcie_phonon #(
         .app_rx_peer_ip       (app_rx_peer_ip),
         .app_rx_peer_port     (app_rx_peer_port),
         .app_rx_peer_ip_sum17 (app_rx_peer_ip_sum17),
-        .app_tx_tdata         (app_tx_tdata),
-        .app_tx_tkeep         (app_tx_tkeep),
-        .app_tx_tlast         (app_tx_tlast),
-        .app_tx_tvalid        (app_tx_tvalid),
-        .app_tx_tready        (app_tx_tready),
-        .app_tx_payload_bytes (app_tx_pay_bytes),
-        .app_tx_dst_mac       (app_rx_peer_mac),
-        .app_tx_dst_ip        (app_rx_peer_ip),
-        .app_tx_dst_port      (app_rx_peer_port),
-        .app_tx_dst_ip_sum17  (app_rx_peer_ip_sum17),
+        .app_tx_tdata         (app_tx_s_tdata),
+        .app_tx_tkeep         (app_tx_s_tkeep),
+        .app_tx_tlast         (app_tx_s_tlast),
+        .app_tx_tvalid        (tx_skid_m_valid),
+        .app_tx_tready        (app_tx_s_tready),
+        .app_tx_payload_bytes (app_tx_s_pay_bytes),
+        .app_tx_dst_mac       (app_tx_s_dst_mac),
+        .app_tx_dst_ip        (app_tx_s_dst_ip),
+        .app_tx_dst_port      (app_tx_s_dst_port),
+        .app_tx_dst_ip_sum17  (app_tx_s_dst_ip_sum17),
         .stat_frames_total    (udp_rx_frames_total),
         .stat_udp_ok          (udp_rx_ok),
         .stat_err_tuser       (udp_err_tuser),
@@ -417,16 +477,25 @@ module af_board_core100g_pcie_phonon #(
     wire         xdma_c2h_tlast, xdma_c2h_tvalid, xdma_c2h_tready;
     wire         xdma_h2c_tlast, xdma_h2c_tvalid, xdma_h2c_tready;
 
-    (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg [3:0] pcie_ctrl_m1 = 4'd0, pcie_ctrl_sync = 4'd0;
+    (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg [7:0] pcie_ctrl_m1 = 8'd0, pcie_ctrl_sync = 8'd0;
     always @(posedge axi_aclk) begin
-        pcie_ctrl_m1   <= {vio_dp_reset || vio_sys_reset, vio_kids_udp_ret, vio_kids_en, vio_pcie_h2c_lpbk};
+        pcie_ctrl_m1   <= {vio_npu_en, vio_ring_snap_en, vio_raw_tee_en, vio_flush_en, vio_pcie_rst_sys, vio_kids_udp_ret, vio_kids_en, vio_pcie_h2c_lpbk};
         pcie_ctrl_sync <= pcie_ctrl_m1;
     end
     wire pcie_h2c_lpbk_axi = pcie_ctrl_sync[0];
     wire kids_en_axi       = pcie_ctrl_sync[1];
     wire kids_udp_ret_axi  = pcie_ctrl_sync[2];
-    (* max_fanout = 32 *) reg kids_rst_axi = 1'b1;
-    always @(posedge axi_aclk) kids_rst_axi <= pcie_ctrl_sync[3];
+    (* max_fanout = 32 *) reg kids_rst_axi      = 1'b1;
+    (* max_fanout = 16 *) reg raw_tee_en_axi    = 1'b0;
+    (* max_fanout = 16 *) reg ring_snap_en_axi  = 1'b0;
+    (* max_fanout = 16 *) reg npu_en_axi        = 1'b0;
+    always @(posedge axi_aclk) begin
+        kids_rst_axi     <= pcie_ctrl_sync[3];
+        raw_tee_en_axi   <= pcie_ctrl_sync[5] && !pcie_ctrl_sync[6];
+        ring_snap_en_axi <= pcie_ctrl_sync[6];
+        npu_en_axi       <= pcie_ctrl_sync[7];
+    end
+    wire flush_en_axi      = pcie_ctrl_sync[4];
 
     wire bridge_m_rst = kids_udp_ret_axi ? kids_rst_axi : (!axi_aresetn || kids_rst_axi);
 
@@ -459,11 +528,15 @@ module af_board_core100g_pcie_phonon #(
     // Dual-Stream 2x128 @ 1.000 MS/s Phonon Real-Time Recognition Core (250 MHz, 500 MS/s capacity)
     wire         phonon_core_ready;
     wire         kids_s_tready;
-    wire [255:0] kids_ev_tdata;
-    wire [31:0]  kids_ev_tkeep;
+    wire [255:0] kids_ev_tdata, kids_snap_tdata;
+    wire [31:0]  kids_ev_tkeep, kids_snap_tkeep;
     wire         kids_ev_tvalid, kids_ev_tready, kids_ev_tlast;
+    wire         kids_snap_tvalid, kids_snap_tready, kids_snap_tlast;
     wire [31:0]  ph_in_pkts, ph_in_samples, ph_cfg_writes, ph_bad_pkts, ph_sat_samples;
     wire [31:0]  ph_triggers, ph_ev_single, ph_ev_burst, ph_ev_glitch, ph_bursts, ph_dropped;
+    wire [31:0]  ph_overload, ph_seq_gaps, ph_dup_pkts, ph_ooo_pkts, ph_epoch_switches;
+    wire [31:0]  ph_snaps_emitted, ph_snaps_merged, ph_snaps_ovf_drop, ph_snaps_late_drop, ph_snaps_bp_abort;
+    wire [31:0]  ph_npu_inferences, ph_npu_weight_updates;
 
     // 2:1 Packet-Atomic Ingress Arbiter into u_phonon_core (250 MHz axi_aclk):
     //   - Source 0: br_c2h_*   (100GbE UDP RX from T510)
@@ -494,33 +567,292 @@ module af_board_core100g_pcie_phonon #(
 
     af_phonon_dual_stream_top #(
         .N_CHANS_PER_LINE (128),
-        .N_TAPS           (16)
+        .N_TAPS           (16),
+        .MAX_CLUSTER      (256)
     ) u_phonon_core (
-        .clk              (axi_aclk),
-        .rst              (kids_rst_axi),
-        .flush_en         (1'b0),
-        .core_ready       (phonon_core_ready),
-        .s_axis_tdata     (arb_tdata),
-        .s_axis_tvalid    (arb_tvalid),
-        .s_axis_tready    (kids_s_tready),
-        .s_axis_tlast     (arb_tlast),
-        .m_axis_ev_tdata  (kids_ev_tdata),
-        .m_axis_ev_tkeep  (kids_ev_tkeep),
-        .m_axis_ev_tvalid (kids_ev_tvalid),
-        .m_axis_ev_tready (kids_ev_tready),
-        .m_axis_ev_tlast  (kids_ev_tlast),
-        .cnt_in_pkts      (ph_in_pkts),
-        .cnt_in_samples   (ph_in_samples),
-        .cnt_cfg_writes   (ph_cfg_writes),
-        .cnt_bad_pkts     (ph_bad_pkts),
-        .cnt_sat_samples  (ph_sat_samples),
-        .cnt_triggers     (ph_triggers),
-        .cnt_ev_single    (ph_ev_single),
-        .cnt_ev_burst     (ph_ev_burst),
-        .cnt_ev_glitch    (ph_ev_glitch),
-        .cnt_bursts       (ph_bursts),
-        .cnt_dropped      (ph_dropped)
+        .clk                   (axi_aclk),
+        .rst                   (kids_rst_axi),
+        .flush_en              (flush_en_axi),
+        .npu_en                (npu_en_axi),
+        .ring_snap_en          (ring_snap_en_axi),
+        .core_ready            (phonon_core_ready),
+        .s_axis_tdata          (arb_tdata),
+        .s_axis_tvalid         (arb_tvalid),
+        .s_axis_tready         (kids_s_tready),
+        .s_axis_tlast          (arb_tlast),
+        .m_axis_ev_tdata       (kids_ev_tdata),
+        .m_axis_ev_tkeep       (kids_ev_tkeep),
+        .m_axis_ev_tvalid      (kids_ev_tvalid),
+        .m_axis_ev_tready      (kids_ev_tready),
+        .m_axis_ev_tlast       (kids_ev_tlast),
+        .m_axis_snap_tdata     (kids_snap_tdata),
+        .m_axis_snap_tkeep     (kids_snap_tkeep),
+        .m_axis_snap_tvalid    (kids_snap_tvalid),
+        .m_axis_snap_tready    (kids_snap_tready),
+        .m_axis_snap_tlast     (kids_snap_tlast),
+        .cnt_in_pkts           (ph_in_pkts),
+        .cnt_in_samples        (ph_in_samples),
+        .cnt_cfg_writes        (ph_cfg_writes),
+        .cnt_bad_pkts          (ph_bad_pkts),
+        .cnt_sat_samples       (ph_sat_samples),
+        .cnt_triggers          (ph_triggers),
+        .cnt_ev_single         (ph_ev_single),
+        .cnt_ev_burst          (ph_ev_burst),
+        .cnt_ev_glitch         (ph_ev_glitch),
+        .cnt_bursts            (ph_bursts),
+        .cnt_dropped           (ph_dropped),
+        .cnt_overload          (ph_overload),
+        .cnt_seq_gaps          (ph_seq_gaps),
+        .cnt_dup_pkts          (ph_dup_pkts),
+        .cnt_ooo_pkts          (ph_ooo_pkts),
+        .cnt_epoch_switches    (ph_epoch_switches),
+        .cnt_snaps_emitted     (ph_snaps_emitted),
+        .cnt_snaps_merged      (ph_snaps_merged),
+        .cnt_snaps_ovf_drop    (ph_snaps_ovf_drop),
+        .cnt_snaps_late_drop   (ph_snaps_late_drop),
+        .cnt_snaps_bp_abort    (ph_snaps_bp_abort),
+        .cnt_npu_inferences    (ph_npu_inferences),
+        .cnt_npu_weight_updates(ph_npu_weight_updates)
     );
+
+    // -------------------------------------------------------------------------
+    // Optional Raw FAST_IQ + 0xAF20 Event Dual-Output Tee (vio_cmd[27])
+    // Tees 100GbE FAST_IQ packets into a 16384-beat packet-safe URAM FIFO
+    // (CASCADE_HEIGHT=2, ~1.92 ms @ 500 kpps) with atomic packet-level
+    // drop-on-full so it NEVER backpressures u_phonon_core.
+    // Batches up to 96 FAST_IQ packets (52,224 B < 64 KB XDMA ST-C2H limit)
+    // per C2H EOP (TLAST) to keep XDMA poll_mode=0 MSI-X rate ~5.2 kHz, and
+    // flushes partial batches on idle (65 us) or flush_en_axi with zero deadlock.
+    // -------------------------------------------------------------------------
+    wire [255:0] raw_tee_m_tdata;
+    wire         raw_tee_m_tlast, raw_tee_m_tvalid, raw_tee_m_tready;
+    wire         raw_tee_s_tready;
+    wire [12:0]  raw_tee_wr_cnt;
+
+    wire br_c2h_fire = kids_en_axi && !pcie_h2c_lpbk_axi && !kids_udp_ret_axi &&
+                       br_c2h_tvalid && br_c2h_tready;
+
+    reg        raw_tee_in_pkt   = 1'b0;
+    reg        raw_tee_drop_cur = 1'b0;
+    reg [31:0] ph_raw_tee_drops = 32'd0;
+
+    wire raw_tee_start_drop = !raw_tee_in_pkt && ((raw_tee_wr_cnt > 13'd3600) || !raw_tee_s_tready);
+    wire raw_tee_push       = raw_tee_en_axi && br_c2h_fire &&
+                              !(raw_tee_in_pkt ? raw_tee_drop_cur : raw_tee_start_drop);
+
+    // 1-cycle input pipeline register to break BRAM -> LUT -> URAM setup path
+    reg         raw_tee_push_q  = 1'b0;
+    reg [255:0] raw_tee_tdata_q = 256'd0;
+    reg         raw_tee_tlast_q = 1'b0;
+
+    always @(posedge axi_aclk) begin
+        if (kids_rst_axi || !raw_tee_en_axi) begin
+            raw_tee_in_pkt   <= 1'b0;
+            raw_tee_drop_cur <= 1'b0;
+            raw_tee_push_q   <= 1'b0;
+            raw_tee_tlast_q  <= 1'b0;
+            if (kids_rst_axi) ph_raw_tee_drops <= 32'd0;
+        end else begin
+            raw_tee_push_q  <= raw_tee_push;
+            raw_tee_tdata_q <= br_c2h_tdata;
+            raw_tee_tlast_q <= br_c2h_tlast;
+            if (br_c2h_fire) begin
+                if (!raw_tee_in_pkt) begin
+                    if (raw_tee_start_drop) begin
+                        ph_raw_tee_drops <= ph_raw_tee_drops + 32'd1;
+                        if (!br_c2h_tlast) begin
+                            raw_tee_in_pkt   <= 1'b1;
+                            raw_tee_drop_cur <= 1'b1;
+                        end
+                    end else if (!br_c2h_tlast) begin
+                        raw_tee_in_pkt   <= 1'b1;
+                        raw_tee_drop_cur <= 1'b0;
+                    end
+                end else if (br_c2h_tlast) begin
+                    raw_tee_in_pkt   <= 1'b0;
+                    raw_tee_drop_cur <= 1'b0;
+                end
+            end
+        end
+    end
+
+    xpm_fifo_axis #(
+        .CASCADE_HEIGHT      (2),
+        .CDC_SYNC_STAGES     (2),
+        .CLOCKING_MODE       ("common_clock"),
+        .ECC_MODE            ("no_ecc"),
+        .FIFO_DEPTH          (4096),
+        .FIFO_MEMORY_TYPE    ("ultra"),
+        .PACKET_FIFO         ("true"),
+        .PROG_EMPTY_THRESH   (10),
+        .PROG_FULL_THRESH    (3600),
+        .RD_DATA_COUNT_WIDTH (13),
+        .RELATED_CLOCKS      (0),
+        .SIM_ASSERT_CHK      (0),
+        .TDATA_WIDTH         (256),
+        .TDEST_WIDTH         (1),
+        .TID_WIDTH           (1),
+        .TUSER_WIDTH         (1),
+        .USE_ADV_FEATURES    ("0004"),
+        .WR_DATA_COUNT_WIDTH (13)
+    ) u_raw_tee_fifo (
+        .s_aclk             (axi_aclk),
+        .s_aresetn          (!kids_rst_axi && raw_tee_en_axi),
+        .s_axis_tdata       (raw_tee_tdata_q),
+        .s_axis_tkeep       (32'hFFFF_FFFF),
+        .s_axis_tstrb       (32'hFFFF_FFFF),
+        .s_axis_tlast       (raw_tee_tlast_q),
+        .s_axis_tvalid      (raw_tee_push_q),
+        .s_axis_tready      (raw_tee_s_tready),
+        .s_axis_tid         (1'b0),
+        .s_axis_tdest       (1'b0),
+        .s_axis_tuser       (1'b0),
+        .m_aclk             (axi_aclk),
+        .m_axis_tdata       (raw_tee_m_tdata),
+        .m_axis_tkeep       (),
+        .m_axis_tstrb       (),
+        .m_axis_tlast       (raw_tee_m_tlast),
+        .m_axis_tvalid      (raw_tee_m_tvalid),
+        .m_axis_tready      (raw_tee_m_tready),
+        .m_axis_tid         (),
+        .m_axis_tdest       (),
+        .m_axis_tuser       (),
+        .injectdbiterr_axis (1'b0),
+        .injectsbiterr_axis (1'b0),
+        .prog_empty_axis    (),
+        .prog_full_axis     (),
+        .rd_data_count_axis (),
+        .wr_data_count_axis (raw_tee_wr_cnt),
+        .almost_empty_axis  (),
+        .almost_full_axis   (),
+        .dbiterr_axis       (),
+        .sbiterr_axis       ()
+    );
+
+    // Deadlock-free complete-batch EOP controller for raw_tee (250 MHz axi_aclk)
+    // 16384-beat URAM FIFO (CASCADE_HEIGHT=2, ~1.92 ms @ 500 kpps, 96-pkt = 52,224 B < 64 KB EOP batches)
+    reg [10:0] raw_tee_pkt_cnt  = 11'd0;
+    reg [15:0] raw_idle_cnt     = 16'd0;
+    reg        raw_burst_active = 1'b0;
+    reg [7:0]  raw_burst_rem    = 8'd0;
+
+    wire raw_tee_pkt_in  = raw_tee_push_q && raw_tee_s_tready && raw_tee_tlast_q;
+    wire raw_tee_m_fire  = raw_tee_m_tvalid && raw_tee_m_tready;
+    wire raw_tee_pkt_out = raw_tee_m_fire && raw_tee_m_tlast;
+    wire raw_tee_batch_tlast = raw_tee_m_tlast && (raw_burst_rem <= 8'd1);
+    wire raw_tee_m_tvalid_gated = raw_tee_en_axi && raw_burst_active && raw_tee_m_tvalid;
+
+    wire raw_batch_start = !raw_burst_active && (raw_tee_pkt_cnt != 11'd0) &&
+                           ((raw_tee_pkt_cnt >= 11'd96) ||
+                            (raw_idle_cnt >= 16'd16384) || flush_en_axi);
+
+    always @(posedge axi_aclk) begin
+        if (kids_rst_axi || !raw_tee_en_axi) begin
+            raw_tee_pkt_cnt  <= 11'd0;
+            raw_idle_cnt     <= 16'd0;
+            raw_burst_active <= 1'b0;
+            raw_burst_rem    <= 8'd0;
+        end else begin
+            case ({raw_tee_pkt_in, raw_tee_pkt_out})
+                2'b10: raw_tee_pkt_cnt <= raw_tee_pkt_cnt + 11'd1;
+                2'b01: raw_tee_pkt_cnt <= raw_tee_pkt_cnt - 11'd1;
+                default: ;
+            endcase
+
+            if (raw_tee_push_q) begin
+                raw_idle_cnt <= 16'd0;
+            end else if (raw_tee_pkt_cnt != 11'd0) begin
+                if (raw_idle_cnt < 16'd16384)
+                    raw_idle_cnt <= raw_idle_cnt + 16'd1;
+            end else begin
+                raw_idle_cnt <= 16'd0;
+            end
+
+            if (raw_batch_start) begin
+                raw_burst_active <= 1'b1;
+                raw_burst_rem    <= (raw_tee_pkt_cnt >= 11'd96) ? 8'd96 : raw_tee_pkt_cnt[7:0];
+            end else if (raw_burst_active && raw_tee_pkt_out) begin
+                if (raw_burst_rem <= 8'd1) begin
+                    raw_burst_active <= 1'b0;
+                    raw_burst_rem    <= 8'd0;
+                end else begin
+                    raw_burst_rem    <= raw_burst_rem - 8'd1;
+                end
+            end
+        end
+    end
+
+    // 1-beat lookahead coalescer for 0xAF20 events (packs back-to-back bursts into 1 EOP <= 64 events)
+    reg         ev_hold_v    = 1'b0;
+    reg [255:0] ev_hold_d    = 256'd0;
+    reg [31:0]  ev_hold_k    = 32'd0;
+    reg [5:0]   ev_batch_cnt = 6'd0;
+
+    // Inter-EOP cooldown (16.384 us @ 250 MHz when raw_tee_en_axi=1) so XDMA 64 KB AIO
+    // descriptors complete cleanly on every EOP without multi-descriptor overlap.
+    reg [12:0] c2h_eop_gap_cnt = 13'd0;
+    wire       c2h_gap_active  = (c2h_eop_gap_cnt != 13'd0);
+
+    // Packet-atomic C2H egress arbiter:
+    //   Priority 1 (2'd0): 0xAF20 Events
+    //   Priority 2 (2'd1): 0xAF30 Triggered Ring Snapshots (vio_cmd[28])
+    //   Priority 3 (2'd2): Legacy Raw FAST_IQ Tee (vio_cmd[27])
+    reg       c2h_mux_lock = 1'b0;
+    reg [1:0] c2h_mux_sel  = 2'd0;
+
+    wire ev_out_tlast  = !kids_ev_tvalid || (ev_batch_cnt == 6'd63);
+    wire snap_vld_g    = ring_snap_en_axi && kids_snap_tvalid;
+    wire [1:0] c2h_cur_sel = c2h_mux_lock ? c2h_mux_sel :
+                             (ev_hold_v ? 2'd0 :
+                             (snap_vld_g ? 2'd1 :
+                             (raw_tee_m_tvalid_gated ? 2'd2 : 2'd0)));
+    wire c2h_ph_tvalid = !c2h_gap_active && (
+        (c2h_cur_sel == 2'd0) ? ev_hold_v :
+        (c2h_cur_sel == 2'd1) ? snap_vld_g : raw_tee_m_tvalid_gated
+    );
+    wire [255:0] c2h_ph_tdata = (c2h_cur_sel == 2'd0) ? ev_hold_d :
+                                (c2h_cur_sel == 2'd1) ? kids_snap_tdata : raw_tee_m_tdata;
+    wire [31:0]  c2h_ph_tkeep = (c2h_cur_sel == 2'd0) ? ev_hold_k :
+                                (c2h_cur_sel == 2'd1) ? kids_snap_tkeep : 32'hFFFF_FFFF;
+    wire c2h_ph_tlast  = (c2h_cur_sel == 2'd0) ? ev_out_tlast :
+                         (c2h_cur_sel == 2'd1) ? kids_snap_tlast : raw_tee_batch_tlast;
+    wire ev_out_fire   = kids_en_axi && !kids_udp_ret_axi && !pcie_h2c_lpbk_axi &&
+                         !c2h_gap_active && (c2h_cur_sel == 2'd0) && ev_hold_v && xdma_c2h_tready;
+
+    always @(posedge axi_aclk) begin
+        if (kids_rst_axi || !kids_en_axi || kids_udp_ret_axi || pcie_h2c_lpbk_axi) begin
+            ev_hold_v       <= 1'b0;
+            ev_batch_cnt    <= 6'd0;
+            c2h_mux_lock    <= 1'b0;
+            c2h_mux_sel     <= 2'd0;
+            c2h_eop_gap_cnt <= 13'd0;
+        end else begin
+            // 1-beat lookahead skid for 0xAF20 events
+            if (!ev_hold_v || ev_out_fire) begin
+                ev_hold_v <= kids_ev_tvalid;
+                if (kids_ev_tvalid) begin
+                    ev_hold_d <= kids_ev_tdata;
+                    ev_hold_k <= kids_ev_tkeep;
+                end
+            end
+            if (ev_out_fire) begin
+                ev_batch_cnt <= ev_out_tlast ? 6'd0 : (ev_batch_cnt + 6'd1);
+            end
+
+            // Inter-EOP cooldown & packet-atomic C2H mux lock
+            if (c2h_gap_active) begin
+                c2h_eop_gap_cnt <= c2h_eop_gap_cnt - 13'd1;
+            end else if (c2h_ph_tvalid && xdma_c2h_tready) begin
+                if (c2h_ph_tlast) begin
+                    c2h_mux_lock    <= 1'b0;
+                    c2h_eop_gap_cnt <= raw_tee_en_axi ? 13'd4096 : 13'd0;
+                end else begin
+                    c2h_mux_lock    <= 1'b1;
+                    c2h_mux_sel     <= c2h_cur_sel;
+                end
+            end
+        end
+    end
 
     // Async Return FIFO: 250 MHz (axi_aclk) 256-bit 0xAF20 Events -> 322.266 MHz (txusrclk2) 100GbE UDP TX
     wire kids_ret_s_tready;
@@ -576,23 +908,29 @@ module af_board_core100g_pcie_phonon #(
         .sbiterr_axis     ()
     );
 
-    assign kids_ev_tready  = kids_udp_ret_axi ? kids_ret_s_tready :
-                             (!pcie_h2c_lpbk_axi && xdma_c2h_tready);
+    assign kids_ev_tready   = kids_udp_ret_axi ? kids_ret_s_tready :
+                              (!pcie_h2c_lpbk_axi && (!ev_hold_v || ev_out_fire));
+    assign kids_snap_tready = kids_en_axi && !kids_udp_ret_axi && !pcie_h2c_lpbk_axi &&
+                              ring_snap_en_axi && !c2h_gap_active &&
+                              (c2h_cur_sel == 2'd1) && xdma_c2h_tready;
+    assign raw_tee_m_tready = kids_en_axi && !kids_udp_ret_axi && !pcie_h2c_lpbk_axi &&
+                              raw_tee_en_axi && raw_burst_active && !c2h_gap_active &&
+                              (c2h_cur_sel == 2'd2) && xdma_c2h_tready;
 
-    assign br_c2h_tready   = kids_en_axi ?
-                             (!pcie_h2c_lpbk_axi && (arb_lock ? !arb_sel : !xdma_h2c_tvalid) && kids_s_tready) :
-                             (pcie_h2c_lpbk_axi ? 1'b0 : xdma_c2h_tready);
+    assign br_c2h_tready    = kids_en_axi ?
+                              (!pcie_h2c_lpbk_axi && (arb_lock ? !arb_sel : !xdma_h2c_tvalid) && kids_s_tready) :
+                              (pcie_h2c_lpbk_axi ? 1'b0 : xdma_c2h_tready);
 
-    assign xdma_c2h_tdata  = pcie_h2c_lpbk_axi ? xdma_h2c_tdata  :
-                             (kids_en_axi ? kids_ev_tdata  : br_c2h_tdata);
-    assign xdma_c2h_tkeep  = pcie_h2c_lpbk_axi ? xdma_h2c_tkeep  :
-                             (kids_en_axi ? kids_ev_tkeep  : br_c2h_tkeep);
-    assign xdma_c2h_tlast  = pcie_h2c_lpbk_axi ? xdma_h2c_tlast  :
-                             (kids_en_axi ? kids_ev_tlast  : br_c2h_tlast);
-    assign xdma_c2h_tvalid = pcie_h2c_lpbk_axi ? xdma_h2c_tvalid :
-                             (kids_en_axi ? (!kids_udp_ret_axi && kids_ev_tvalid) : br_c2h_tvalid);
-    assign xdma_h2c_tready = pcie_h2c_lpbk_axi ? xdma_c2h_tready :
-                             (kids_en_axi ? ((!arb_lock || arb_sel) && kids_s_tready) : 1'b1);
+    assign xdma_c2h_tdata   = pcie_h2c_lpbk_axi ? xdma_h2c_tdata  :
+                              (kids_en_axi ? c2h_ph_tdata : br_c2h_tdata);
+    assign xdma_c2h_tkeep   = pcie_h2c_lpbk_axi ? xdma_h2c_tkeep  :
+                              (kids_en_axi ? c2h_ph_tkeep : br_c2h_tkeep);
+    assign xdma_c2h_tlast   = pcie_h2c_lpbk_axi ? xdma_h2c_tlast  :
+                              (kids_en_axi ? c2h_ph_tlast : br_c2h_tlast);
+    assign xdma_c2h_tvalid  = pcie_h2c_lpbk_axi ? xdma_h2c_tvalid :
+                              (kids_en_axi ? (!kids_udp_ret_axi && c2h_ph_tvalid) : br_c2h_tvalid);
+    assign xdma_h2c_tready  = pcie_h2c_lpbk_axi ? xdma_c2h_tready :
+                              (kids_en_axi ? ((!arb_lock || arb_sel) && kids_s_tready) : 1'b1);
 
     af_xdma_stream u_xdma (
         .sys_clk                  (pcie_sys_clk),
@@ -694,8 +1032,8 @@ module af_board_core100g_pcie_phonon #(
         if (sample_window && (snap_req_sys == snap_ack_sys)) snap_req_sys <= ~snap_req_sys;
     end
 
-    // 250 MHz (PCIe + Phonon) domain snapshot CDC (8 x 32-bit = 256-bit)
-    localparam integer PCIE_SNAP_W = 8 * 32;
+    // 250 MHz (PCIe + Phonon) domain snapshot CDC (12 x 32-bit = 384-bit)
+    localparam integer PCIE_SNAP_W = 12 * 32;
     (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg pcie_snap_req_m1 = 1'b0, pcie_snap_req_axi = 1'b0;
     reg pcie_snap_ack_axi = 1'b0;
     (* DONT_TOUCH = "TRUE" *) reg [PCIE_SNAP_W-1:0] snap_pcie_axi = {PCIE_SNAP_W{1'b0}};
@@ -705,14 +1043,20 @@ module af_board_core100g_pcie_phonon #(
         if (pcie_snap_req_axi != pcie_snap_ack_axi) begin
             pcie_snap_ack_axi <= pcie_snap_req_axi;
             snap_pcie_axi     <= {
-                {ph_dropped[15:0], ph_in_pkts[15:0]},                   // [7] -> probe_in27
-                {ph_cfg_writes[15:0], ph_bad_pkts[15:0]},               // [6] -> probe_in26
-                {ph_ev_glitch[15:0], ph_bursts[15:0]},                  // [5] -> probe_in25
-                {ph_ev_burst[15:0], ph_ev_single[15:0]},                // [4] -> probe_in24
-                ph_triggers,                                            // [3] -> probe_in23
-                ph_in_samples,                                          // [2] -> probe_in22
-                br_out_beats[31:0],                                     // [1] -> probe_in21
-                br_out_frames[31:0]                                     // [0] -> probe_in20
+                (ring_snap_en_axi || npu_en_axi) ?
+                    {ph_npu_inferences[15:0], ph_snaps_emitted[15:0]} :
+                    {ph_epoch_switches[15:0], ph_raw_tee_drops[15:0]},  // [11] -> probe_in31
+                {ph_overload[15:0], ph_ooo_pkts[15:0]},                 // [10] -> probe_in30
+                {ph_dup_pkts[15:0], ph_seq_gaps[15:0]},                 // [9]  -> probe_in29
+                ph_dropped,                                             // [8]  -> probe_in28 (full 32-bit)
+                ph_in_pkts,                                             // [7]  -> probe_in27 (full 32-bit)
+                {ph_cfg_writes[15:0], ph_bad_pkts[15:0]},               // [6]  -> probe_in26
+                {ph_ev_glitch[15:0], ph_bursts[15:0]},                  // [5]  -> probe_in25
+                {ph_ev_burst[15:0], ph_ev_single[15:0]},                // [4]  -> probe_in24
+                ph_triggers,                                            // [3]  -> probe_in23
+                ph_in_samples,                                          // [2]  -> probe_in22
+                br_out_beats[31:0],                                     // [1]  -> probe_in21
+                br_out_frames[31:0]                                     // [0]  -> probe_in20
             };
         end
     end
@@ -752,7 +1096,7 @@ module af_board_core100g_pcie_phonon #(
 
     af_core100g_kids_vio vio_inst (
         .clk        (SYS_CLK),
-        .probe_in0  (32'hAF00_0020),
+        .probe_in0  (32'hAF00_0030),
         .probe_in1  (status_word),
         .probe_in2  (refclk_counts),
         .probe_in3  (txusr_counts),
@@ -780,6 +1124,10 @@ module af_board_core100g_pcie_phonon #(
         .probe_in25 (snap_pcie_sys[5*32  +: 32]),
         .probe_in26 (snap_pcie_sys[6*32  +: 32]),
         .probe_in27 (snap_pcie_sys[7*32  +: 32]),
+        .probe_in28 (snap_pcie_sys[8*32  +: 32]),
+        .probe_in29 (snap_pcie_sys[9*32  +: 32]),
+        .probe_in30 (snap_pcie_sys[10*32 +: 32]),
+        .probe_in31 (snap_pcie_sys[11*32 +: 32]),
         .probe_out0 (vio_cmd)
     );
 endmodule

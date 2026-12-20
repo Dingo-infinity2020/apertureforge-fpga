@@ -86,11 +86,22 @@ module t510_board_phonon_2x128_top #(
     wire [31:0]  stat_l0_drops, stat_l1_drops;
     wire [31:0]  stat_l0_sat, stat_l1_sat;
     wire [31:0]  cmac_stat_word;
-    wire [31:0]  cmac_tx_udp_pkts;
+    wire [63:0]  cmac_tx_udp_pkts;
 
-    wire [31:0]  stat_total_pkts  = stat_l0_pkts[31:0] + stat_l1_pkts[31:0];
-    wire [31:0]  stat_total_drops = stat_l0_drops + stat_l1_drops;
-    wire [31:0]  stat_total_sat   = stat_l0_sat + stat_l1_sat;
+    // Registered domain-local sums before eng_0 toggle-handshake CDC (eliminates CDC-10)
+    reg [31:0] stat_total_drops_tx = 32'd0;
+    reg [31:0] stat_total_sat_rf   = 32'd0;
+    wire       txusrclk2;
+    (* max_fanout = 32 *) reg dp_reset = 1'b1;
+
+    always @(posedge txusrclk2) begin
+        if (dp_reset) stat_total_drops_tx <= 32'd0;
+        else          stat_total_drops_tx <= stat_l0_drops + stat_l1_drops;
+    end
+    always @(posedge rf_clk) begin
+        if (!rf_rstn) stat_total_sat_rf <= 32'd0;
+        else          stat_total_sat_rf <= stat_l0_sat + stat_l1_sat;
+    end
 
     t510_phonon_2x128_bd_wrapper u_bd (
         .adc1_clk_0_clk_n    (adc1_clk_0_clk_n),
@@ -136,11 +147,14 @@ module t510_board_phonon_2x128_top #(
         .cfg_slot_out        (cfg_slot_rf),
         .cfg_bin_out         (cfg_bin_rf),
         .cfg_step_out        (cfg_step_rf),
-        .r3_tx_pkts_in       (stat_total_pkts),
-        .r3_fifo_drops_in    (stat_total_drops),
+        .tx_clk_in           (txusrclk2),
+        .tx_rst_in           (dp_reset),
+        .stat_l0_pkts_in     (stat_l0_pkts),
+        .stat_l1_pkts_in     (stat_l1_pkts),
+        .stat_total_drops_in (stat_total_drops_tx),
         .cmac_stat_in        (cmac_stat_word),
         .cmac_tx_udp_in      (cmac_tx_udp_pkts),
-        .r4_pps_sec_in       (stat_total_sat)
+        .stat_total_sat_in   (stat_total_sat_rf)
     );
 
     // -------------------------------------------------------------------------
@@ -274,7 +288,7 @@ module t510_board_phonon_2x128_top #(
     // -------------------------------------------------------------------------
     // 3. 100GbE CMAC (CMACE4_X0Y0, RS-FEC, LPM ON, Golden Optical TX EQ)
     // -------------------------------------------------------------------------
-    wire         txusrclk2, rxusrclk2, gt_ref_clk_out;
+    wire         rxusrclk2, gt_ref_clk_out;
     wire [3:0]   gt_powergoodout;
     wire         usr_tx_reset, usr_rx_reset;
     wire [511:0] rx_axis_tdata, tx_axis_tdata;
@@ -283,16 +297,18 @@ module t510_board_phonon_2x128_top #(
     wire         tx_axis_tvalid, tx_axis_tlast, tx_axis_tready;
     wire         stat_rx_aligned;
 
-    reg [14:0] por_cnt = 15'd0;
-    wire       sys_por = !por_cnt[14];
+    reg [14:0] por_cnt   = 15'd0;
+    (* DONT_TOUCH = "TRUE" *) reg sys_por_r = 1'b1;
+    (* DONT_TOUCH = "TRUE" *) reg drp_por_r = 1'b1;
     always @(posedge SYS_CLK) begin
         if (!por_cnt[14]) por_cnt <= por_cnt + 15'd1;
+        sys_por_r <= !por_cnt[14];
+        drp_por_r <= !por_cnt[14];
     end
 
     reg stat_rx_aligned_r = 1'b0;
     always @(posedge txusrclk2) stat_rx_aligned_r <= stat_rx_aligned;
 
-    (* max_fanout = 32 *) reg dp_reset = 1'b1;
     always @(posedge txusrclk2) dp_reset <= usr_tx_reset || usr_rx_reset;
 
     t510_cmac_rsfec cmac (
@@ -307,7 +323,7 @@ module t510_board_phonon_2x128_top #(
         .gt_loopback_in                         (12'd0),
         .gtwiz_reset_tx_datapath                (1'b0),
         .gtwiz_reset_rx_datapath                (1'b0),
-        .sys_reset                              (sys_por),
+        .sys_reset                              (sys_por_r),
         .gt_ref_clk_p                           (gt_ref_clk_p),
         .gt_ref_clk_n                           (gt_ref_clk_n),
         .init_clk                               (SYS_CLK),
@@ -369,7 +385,7 @@ module t510_board_phonon_2x128_top #(
         .ctl_rx_rsfec_enable_correction         (1'b1),
         .ctl_rx_rsfec_enable_indication         (1'b1),
         .stat_rx_aligned                        (stat_rx_aligned),
-        .core_drp_reset                         (sys_por),
+        .core_drp_reset                         (drp_por_r),
         .drp_clk                                (SYS_CLK),
         .drp_addr                               (10'd0),
         .drp_di                                 (16'd0),
@@ -639,7 +655,16 @@ module t510_board_phonon_2x128_top #(
         .stat_udp_tx_frames   (cmac_tx_udp_pkts)
     );
 
-    assign cmac_stat_word = {27'd0, qsfp_0_intl, qsfp_0_modprsl, !usr_rx_reset, !usr_tx_reset, stat_rx_aligned_r};
+    (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg [1:0] qsfp_sb_m1 = 2'b11, qsfp_sb_tx = 2'b11;
+    always @(posedge txusrclk2) begin
+        qsfp_sb_m1 <= {qsfp_0_intl, qsfp_0_modprsl};
+        qsfp_sb_tx <= qsfp_sb_m1;
+    end
+    reg [31:0] cmac_stat_tx = 32'd0;
+    always @(posedge txusrclk2) begin
+        cmac_stat_tx <= {27'd0, qsfp_sb_tx, !usr_rx_reset, !usr_tx_reset, stat_rx_aligned_r};
+    end
+    assign cmac_stat_word = cmac_stat_tx;
 
     reg [25:0] hb_cnt = 26'd0;
     always @(posedge SYS_CLK) hb_cnt <= hb_cnt + 26'd1;

@@ -1,13 +1,13 @@
 `timescale 1ns / 1ps
 `default_nettype none
 
-// ApertureForge Phonon Track (Phase 1b): Plug-and-Play 256-bit AXI-Stream KU5P Phonon Subsystem
-// Combines af_phonon_unpack_i32 (FAST_IQ + 0xC001/C002/C003 control) -> af_phonon_core (0xAF20 events).
+// ApertureForge Phonon Track (Phase 3 P2+P3): Plug-and-Play 256-bit AXI-Stream KU5P Phonon Subsystem
+// Combines af_phonon_unpack_i32 (FAST_IQ + 0xC001/C002/C003/C004 control) -> af_phonon_core (0xAF20 events).
 module af_phonon_stream_top #(
     parameter int N_CHANS     = 256,
     parameter int N_TAPS      = 16,
     parameter int FIR_SHIFT   = 14,
-    parameter int MAX_CLUSTER = 64
+    parameter int MAX_CLUSTER = 256
 ) (
     input  wire                  clk,
     input  wire                  rst,
@@ -38,7 +38,12 @@ module af_phonon_stream_top #(
     output wire [31:0]           cnt_ev_burst,
     output wire [31:0]           cnt_ev_glitch,
     output wire [31:0]           cnt_bursts,
-    output wire [31:0]           cnt_dropped
+    output wire [31:0]           cnt_dropped,
+    output wire [31:0]           cnt_seq_gaps,
+    output wire [31:0]           cnt_dup_pkts,
+    output wire [31:0]           cnt_ooo_pkts,
+    output wire [31:0]           cnt_epoch_switches,
+    output wire [31:0]           cnt_overload
 );
 
     localparam int CH_W = $clog2(N_CHANS);
@@ -48,6 +53,7 @@ module af_phonon_stream_top #(
     wire [CH_W-1:0]    u_ch;
     wire [1:0]         u_line_id;
     wire [63:0]        u_sample_idx;
+    wire               u_discont;
 
     wire               cfg_wr_en;
     wire [CH_W-1:0]    cfg_wr_ch;
@@ -62,6 +68,7 @@ module af_phonon_stream_top #(
     wire [15:0]        cfg_coinc_win_us;
     wire [7:0]         cfg_coinc_min_hits;
     wire [7:0]         cfg_glitch_max_raw_width;
+    wire               cfg_flush_pulse;
 
     af_phonon_unpack_i32 #(
         .N_CHANS (N_CHANS),
@@ -80,6 +87,7 @@ module af_phonon_stream_top #(
         .out_ch                   (u_ch),
         .out_line_id              (u_line_id),
         .out_sample_idx           (u_sample_idx),
+        .out_discont              (u_discont),
         .cfg_wr_en                (cfg_wr_en),
         .cfg_wr_ch                (cfg_wr_ch),
         .cfg_wr_i0                (cfg_wr_i0),
@@ -94,10 +102,19 @@ module af_phonon_stream_top #(
         .cfg_coinc_win_us         (cfg_coinc_win_us),
         .cfg_coinc_min_hits       (cfg_coinc_min_hits),
         .cfg_glitch_max_raw_width (cfg_glitch_max_raw_width),
+        .cfg_flush_pulse          (cfg_flush_pulse),
         .cnt_in_pkts              (cnt_in_pkts),
         .cnt_in_samples           (cnt_in_samples),
         .cnt_cfg_writes           (cnt_cfg_writes),
-        .cnt_bad_pkts             (cnt_bad_pkts)
+        .cnt_bad_pkts             (cnt_bad_pkts),
+        .cnt_seq_gaps             (cnt_seq_gaps),
+        .cnt_dup_pkts             (cnt_dup_pkts),
+        .cnt_ooo_pkts             (cnt_ooo_pkts),
+        .cnt_epoch_switches       (cnt_epoch_switches),
+        .first_seq                (),
+        .last_seq                 (),
+        .first_sidx               (),
+        .last_sidx                ()
     );
 
     af_phonon_core #(
@@ -123,13 +140,14 @@ module af_phonon_stream_top #(
         .cfg_coinc_win_us         (cfg_coinc_win_us),
         .cfg_coinc_min_hits       (cfg_coinc_min_hits),
         .cfg_glitch_max_raw_width (cfg_glitch_max_raw_width),
-        .flush_en                 (flush_en),
+        .flush_en                 (flush_en | cfg_flush_pulse),
         .in_valid                 (u_valid),
         .in_i                     (u_i),
         .in_q                     (u_q),
         .in_ch                    (u_ch),
         .in_line_id               (u_line_id),
         .in_sample_idx            (u_sample_idx),
+        .in_discont               (u_discont),
         .m_axis_ev_tdata          (m_axis_ev_tdata),
         .m_axis_ev_tkeep          (m_axis_ev_tkeep),
         .m_axis_ev_tvalid         (m_axis_ev_tvalid),
@@ -141,7 +159,8 @@ module af_phonon_stream_top #(
         .cnt_ev_burst             (cnt_ev_burst),
         .cnt_ev_glitch            (cnt_ev_glitch),
         .cnt_bursts               (cnt_bursts),
-        .cnt_dropped              (cnt_dropped)
+        .cnt_dropped              (cnt_dropped),
+        .cnt_overload             (cnt_overload)
     );
 
 endmodule

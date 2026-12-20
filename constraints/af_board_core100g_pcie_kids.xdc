@@ -70,7 +70,7 @@ set_bus_skew 2.500 -from [get_cells -hier -regexp {.*meter_axiclk/gray_reg\[[0-9
 # ---- Explicit CDC bounds for snapshots & control ----
 set_max_delay -datapath_only 3.000 -from [get_cells snap_data_tx_reg*] -to [get_cells snap_data_sys_reg*]
 set_max_delay -datapath_only 3.000 -from [get_cells snap_pcie_axi_reg*] -to [get_cells snap_pcie_sys_reg*]
-set_max_delay -datapath_only 3.000 -from [get_cells {vio_cmd_r_reg[*] snap_req_sys_reg}] -to [get_cells {ctrl_m1_reg[*] snap_req_m1_reg pcie_ctrl_m1_reg[*] pcie_snap_req_m1_reg}]
+set_max_delay -datapath_only 3.000 -from [get_cells {vio_cmd_r_reg[*] vio_pcie_rst_sys_reg snap_req_sys_reg}] -to [get_cells {ctrl_m1_reg[*] snap_req_m1_reg pcie_ctrl_m1_reg[*] pcie_snap_req_m1_reg}]
 set_max_delay -datapath_only 5.000 -from [get_cells {snap_ack_tx_reg pcie_snap_ack_axi_reg}] -to [get_cells {snap_ack_m1_reg pcie_snap_ack_m1_reg}]
 set_max_delay -datapath_only 5.000 -from [get_cells {live_tx_reg[*]}] -to [get_cells {live_m1_reg[*]}]
 set_false_path -to [get_cells {pg_m1_reg[*] pcie_stat_m1_reg[*]}]

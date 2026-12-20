@@ -2,6 +2,20 @@
 
 > **每次任务先读 [Gemini 开发与 Codex 审阅规范](GEMINI.md)**，再核对[两阶段任务书](docs/kids-continuous-milestones.zh-CN.md)与[最新交接](HANDOFF.zh-CN.md)。在 81 仓库运行 `node scripts/agent-brief.mjs` 可只读汇总。Mac 挂载目录可直接读文件。网页 Gemini 的[固定指令](tools/gemini/apertureforge/SKILL.md)只指向这些实时文件。
 
+## 项目顶层路线规划（2026-12-18 用户定调，首要目标暂冻结）
+
+ApertureForge 围绕 **MicroPhase AntSDR T510（ZU47DR）+ FNIC-KU5P + 100GbE + PCIe XDMA** 通用底座，正式确立以下三大分支格局（当前先完成声子 Phase 3 双线真实 RF 闭环基线验收，随后优先集中推进**分支 2B**）：
+
+1. **最大主分支：8T8R 全工读出（`codex/linux-migration-20261209`）——【当前冻结】**
+   - 单板 T510 8T8R 全工同时运行，8 路 × 1,000 谐振器 × 10 kHz 连续 TOD，作为大通道通用底座与长稳基准。独立工作树 `/home/dingjl/apertureforge/workspaces/codex-linux-20261209-01`（`@ a6a021b`）保持冻结。
+2. **高速声子读出优化（分化为两条独立子线，共用 100GbE / XDMA / FAST_IQ / 安全监控底座）**：
+   - **子线 2A：THz 阵列非热声子线——【路线定型，暂冻结】**
+     - 面向 THz 超导阵列非热声子响应，重点优化**同时读出的谐振器个数**（4–8 线 × 128–256 像元，目标 512–1,024 像元）与**同时读出线通道数**，KU5P 侧采用确定性匹配滤波与大容量跨线符合引擎，追求高像元密度、低功耗与零背压。
+   - **子线 2B：极弱能量探测专用线——【下一步首要集中方向】**
+     - 面向极弱能量超导声子/单光子探测，缩减单读出线谐振器个数（可选 **1–16 频点/线**，含 2–4 个共模噪声监测“暗频点”），最多 **2–4 条读出线**（单板 T510 即可）以 **1–4 MS/s** 高采样率送入 KU5P，将 KU5P 的 DSP48E2 / URAM 资源集中用于 **INT8 CNN-NPU 实时声子识别、共模干扰剔除、堆叠拆解与极弱能量精确提取**。
+
+---
+
 **接手项目**请先读[项目接手指南](HANDOFF.zh-CN.md)，其中有 Ubuntu 81 的路径、最新板卡状态和下一关。
 
 **板卡参考资料**：新下载的微相 Demo 已补齐板载 25 MHz 到 161.1328125 MHz 的时钟配置及 QSFP28 IBERT 参考工程，见[资料索引](docs/fnic-ku5p-demo-reference.zh-CN.md)。

@@ -411,6 +411,11 @@ def check_jtag_process_hygiene(
         if "hw_server" in cmd and "grep" not in cmd:
             hw_servers.append((pid, cmd))
         elif re.search(r"(^|/)xsdb(\s|$)|vivado.*-mode\s+batch", cmd) and "t510_safe_xsdb.py" not in cmd:
+            # Exclude pure offline Vivado synthesis/implementation builds (never touch hw_server/JTAG)
+            if re.search(r"vivado.*-mode\s+batch", cmd) and re.search(
+                r"(-source\s+\S+(_build|task_worker)\.tcl(\s|$)|-log\s+\S+\.(vds|vdi)(\s|$))", cmd
+            ):
+                continue
             jtag_clients.append((pid, cmd))
 
     errors: List[str] = []

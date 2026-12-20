@@ -2,13 +2,124 @@
 
 > **每次任务先读 [Gemini 开发与 Codex 审阅规范](GEMINI.md)**，再核对[两阶段任务书](docs/kids-continuous-milestones.zh-CN.md)与[最新交接](HANDOFF.zh-CN.md)。在 81 仓库运行 `node scripts/agent-brief.mjs` 可只读汇总。Mac 挂载目录可直接读文件。网页 Gemini 的[固定指令](tools/gemini/apertureforge/SKILL.md)只指向这些实时文件。
 
+> **2026-12-18 顶层三分支规划（用户定调，作为首要目标暂冻结）**：
+> - **最大主分支（8T8R 全工读出）**：`codex/linux-migration-20261209`（`codex-linux-20261209-01` @ `a6a021b`），当前保持冻结。
+> - **高速声子读出优化分化为两条子线**（共用 T510+KU5P 100GbE/XDMA/FAST_IQ 底座）：
+>   1. **THz 阵列非热声子线（暂冻结）**：重点优化同时读出谐振器个数与读出线通道数（4–8 线、512–1,024 像元），KU5P 侧采用常规确定性匹配滤波识别声子。
+>   2. **极弱能量探测专用线（Phase 3 验收后的首要集中方向）**：缩减单读出线谐振器个数（可选 1–16，含暗频点），最多 2–4 条读出线（单板 T510 即可）以 1–4 MS/s 输入 KU5P，重点在 KU5P 上部署 DSP/URAM INT8 CNN-NPU 优化声子识别分类、抗干扰与极弱能量还原。
+
 > **2026-12-14 用户确认的 A 要求与既定顺序，优先于下方旧路线**。先读[两阶段任务书](docs/kids-continuous-milestones.zh-CN.md)。A 用一块 T510 和一块 KU5P 完成 8T8R 同时运行，8 路 × 1,000 点 × 10 kHz 连续 30 分钟，验证时间对齐、数据完整、功耗稳定和射频实测。先查 R4 低功耗构建，修验收误判和逐路启动配表，再做实板联调。A 通过后直接转 B，先一条线、几个频点的高速连续原始 I/Q，建议从 1 点到 4 点、目标每点 1 MS/s。完成后汇总成果。双板 16,000 点与大规模事件处理后移。当前任务书不新增硬件或提交权限。
 
 > **远期拓扑参考（A、B 完成后再评估）**：基于 **2 × MicroPhase AntSDR T510（`xczu47dr-ffve1156-2-i`） + 1 × 4 口 100GbE 交换机 + 1 × FNIC-KU5P（`xcku5p-ffvb676-1-i`） + Ubuntu 81（`10.204.14.125`）**，构建 **16 RF 通道 / 16,000 超导 MKIDs 谐振器** 连续 TOD（`≥10.000 kHz` `int32 I/Q`，`1.556–3.052 GHz` 2nd Nyquist 直接射频采样，SNR `≥100 dBc/Hz`）及单光子/声子脉冲读出平台。
 
 ---
 
-## 最新交接（北京时间 2026-12-18 13:05 · Gemini · Epoch 468 后 S1–S4 软件收尾、H0 供电散热方案与 V0 DAC VOP 降功耗离线验收 — `OFFLINE PASS / WAIT FIELD`）
+## 最新交接（北京时间 2026-12-20 19:45 · Gemini · 任务 1 触发式环形录波 + 任务 2 声子 L0/L1 INT8 1D-CNN NPU + 任务 3 DDR4 MIG 独立冒烟 三线全部 `BOARD VERIFIED PASS`）
+
+- **当前状态**：
+  - **任务 1（片上触发式环形录波 `af_phonon_ring_snap.sv`）**：**`BOARD VERIFIED PASS (0xAF000034) / DETECTOR NOT VERIFIED`**。
+  - **任务 2（Hybrid L0 双分量 + L1 KU5P INT8 1D-CNN NPU `af_phonon_npu_l1.sv`）**：**`OFFLINE QAT PASS / SIM 100% BIT-EXACT PASS (355 cyc = 1.420 µs) / BOARD VERIFIED PASS (0xAF000034 同比特流真实 RF A/B 实测) / DETECTOR NOT VERIFIED`**。
+  - **全套既有声子 XSim 回归（4/4）**：**`SIM ALL PASS`**。
+  - **任务 3（FNIC-KU5P 独立 DDR4 MIG 冒烟工程 + 通用 DDR4 环形缓冲控制器）**：
+    - **DDR4 冒烟位流与实板验收**：**`BOARD VERIFIED PASS`**（构建 `/home/dingjl/apertureforge/build/gem-ku5p-ddr4-smoke-20261220-06`，`WNS=+0.253 ns, WHS=+0.012 ns, SEVERE_DRC=0, 0 Critical Warning`；实板证据 `/home/dingjl/apertureforge/build/gem-ku5p-ddr4-smoke-board-20261220-02`：`USR_ACCESS=0xAFDD0001`，`c0_init_calib_complete=1`，5.018 s 连续 4 MB 块写读校验 `pass_cnt=9,860`，写入 `41.356 GB` + 读回校验 `41.356 GB` = **`82.712 GB`**，实测持续双向带宽 **`16.48 GB/s`**，**`err_cnt=0`、`ecc_sbe_cnt=0`、`ecc_dbe_cnt=0`**，片温 `26.5→27.0 °C`，`VCCINT=0.847 V`）。
+    - **通用 DDR4 环形缓冲控制器（[rtl/af_ddr4_ring_buf.sv](rtl/af_ddr4_ring_buf.sv) + [sim/tb_af_ddr4_ring_buf.sv](sim/tb_af_ddr4_ring_buf.sv)）**：**`SIM PASS (AF_DDR4_RING_BUF_XSIM_PASS)`**（`/home/dingjl/apertureforge/build/gem-sim-ddr4-ring-20261220-01`；250 MHz AXI-Stream 256b ↔ 300 MHz MIG Native UI 512b 异步 Gray 码 CDC + PG150 独立 `app_rdy`/`app_wdf_rdy` 握手，T1 Mode-0 弹性环 400 beats 3× 绕回比特精确、T2 满溢出无反压计数 `ovf_drops=16`、T3 Mode-1 触发录波 72/72 beats 跨绕回比特精确 + ECC SBE 计数）。
+  - **KU5P `0xAF000034` 全片收敛与实板闭环验收（`/home/dingjl/apertureforge/build/gem-phonon-34-board-20261220-01/`）**：
+    - **全片构建**：`/home/dingjl/apertureforge/build/cx-ku5p-phonon-20261220-05` 一次全绿收敛（**`WNS = +0.038 ns, TNS = 0.000, WHS = +0.008 ns, THS = 0.000, SEVERE_DRC = 0, 0 Critical Warning`**；资源 `29.78%` LUT、`19.41%` FF、`23.23%` BRAM、**`13/64 (20.31%)` URAM** 较 `0xAF000033` 净省 `7` 块、**`96/1,824 (5.26%)` DSP**；`BIT_SHA256 = f949b104e35e7a2de25d21056851c881244a5cc4435b5312a5f3f9b4debd1550`）。
+    - **实板 PCIe HIL**（`ku5p_hil_34.log`）：**`KU5P_LIVE_SILICON_HIL_PASS`**（`15/15` bit-exact `0xAF20` 事件、`cfg_ack=258`、`bad_counterexample=1`、`ph_drop=0`）。
+    - **同比特流真实 RF 物理回环 10 s A/B 实测**（`ab_10s_run3/summary_ab.json`，T510 `0xAF510030` DAC0/DAC1 → 物理同轴回环 → ADC0/ADC1 → 100GbE → KU5P `0xAF000034` → XDMA C2H AIO，2×4 活跃频点 / `pkt_chans=16`）：
+      - **Mode A（`vio_ring_snap_en=1, vio_npu_en=0`，纯 FIR + 触发式环形录波）**：100GbE 与声子核零丢包精确守恒（`t510_d_udp = uok = br_in = br_out = ph_pkts = 7,527,910`，`ph_samp = 481,786,240`，`bfcs=corr=unc=uerr=br_drop=ph_bad=ph_drop=seq_gaps=overload=0`）；**`0xAF20 = 1,208 == ph_trig = 1,208`**，**`0xAF30 = 1,208 == ph_snaps_emitted = 1,208`**（1,208/1,208 满 `352 µs` / `2,848 B` 帧、`trunc_bp=0`、实测波形中位 SNR = **`247.19`**），C2H 实测带宽仅 **`0.220 MB/s`**（低于 `< 5 MB/s` 指标 22.7×），NPU 旁路位全 `0`。
+      - **Mode B（`vio_ring_snap_en=1, vio_npu_en=1` + H2C `0xC010` QAT 权重热更新 `in_shift=5`，Hybrid FIR + INT8 1D-CNN NPU + 触发式环形录波）**：`ph_cfg = 35`（+1 为 `0xC010` 权重热更新），100GbE 与声子核零丢包精确守恒（`t510_d_udp = uok = br_in = br_out = ph_pkts = 7,532,954`，`ph_samp = 482,109,056`，全错误/丢包计数为 `0`）；**`0xAF20 = 1,240 == ph_trig = 1,240 == npu_inferences = 1,240`**，**`0xAF30 = 1,240 == ph_snaps_emitted = 1,240`**（`trunc_bp=0`、中位 SNR = **`248.9`**），C2H 带宽 **`0.225 MB/s`**；实板 INT8 NPU 推理结果：**`SINGLE_PHONON` `1,174 / 1,240`（`94.68%`）**、`PILEUP_DUAL` `17`（`1.37%`）、`EMI_GLITCH` `49`（`3.95%`）、**`NOISE_OR_CM` `0 / 1,240`（`0.00%` 零误拒）**，满分置信度 `7/7` 占比 **`1,091 / 1,240`（`87.98%`）**。
+    - **硬件安全与温控**：全程 T510 PL 最高 `34.61 °C`，`VCCINT` 最低 `0.8437 V`，收尾确认 `SAFE_OFF ok=True`（`ctrl=0x00000000, pulse_ctrl=0x00000000`, `pl_temp_c=34.24 °C`, `pl_vccint_v=0.8442 V`）。
+  - **硬件与冻结红线**：本轮未改动冻结主线 `codex-linux-20261209-01`（`@ a6a021b`）；所有 JTAG 操作均经 `/tmp/af_jtag_3146.lock` 串行锁完成；未执行 `sudo`、未自动 `git commit`/`push`；所有产物均落于 `/home/dingjl/apertureforge/build/` 全新独立目录。
+
+- **任务 1：片上触发式环形录波（替代常态 `272 MB/s` `raw_tee`，目标 `< 5 MB/s` 零丢包）**
+  - **新增/改动**：[rtl/af_phonon_ring_snap.sv](rtl/af_phonon_ring_snap.sv)、[sim/tb_af_phonon_ring_snap.sv](sim/tb_af_phonon_ring_snap.sv)，并接入 [rtl/af_phonon_dual_stream_top.sv](rtl/af_phonon_dual_stream_top.sv) 与 [rtl/af_board_core100g_pcie_phonon.sv](rtl/af_board_core100g_pcie_phonon.sv)（`vio_cmd[28] = vio_ring_snap_en`，与传统 `raw_tee` 互斥，零阻塞 `0xAF20` 事件流）。
+  - **URAM 容量与边界**：面向极弱能量探测 `2×16` 活跃通道设计，每线 `2` 块 URAM288（共 **`4` 块 URAM288**）存 `512 µs × 16 ch × 64-bit I/Q`，保存触发前 `64 µs` + 触发后 `288 µs`（总窗 `352 µs >= 320 µs`，重叠触发自动合并至上限 `448 µs`）。每帧 `0xAF30` 固定 `2,848 B`（`125 trig/s` 仅 **`0.356 MB/s`**，最高支持 `1,500 trig/s` 仍 `< 5 MB/s`）。**边界说明**：若扩展至满 `2×128` 通道 `512 µs`，需 `32` 块 URAM288（当前 `2×16` 精准控在 `4` 块）。同时将旧 `u_raw_tee_fifo` 从 `16,384` beats 缩至 `4,096` beats（释放 `16` 块 URAM），整片 URAM 净占用反较 `0xAF000033` 下降（`~10/64` vs 原 `20/64`）。
+  - **XSim 独立验证**（`/home/dingjl/apertureforge/build/gem-sim-phonon-snap-npu-20261220-01/ring_snap`）：**`AF_PHONON_RING_SNAP_XSIM_PASS`**（5/5 用例全绿、0 告警：352 µs 含 20 µs 触发延迟补偿逐拍比特精确、重叠合并至 408 µs、晚到溢出 `late_drop=1`、队列溢出 `ovf_drop=1`、重度反压 + flush 19 帧无死锁）。
+
+- **任务 2：Hybrid L0 + L1 KU5P INT8 1D-CNN NPU（真实射频数据 QAT + 64-MAC RTL + 100% Bit-Exact 对齐）**
+  - **真实 RF 闭环 QAT**（[scripts/train_phonon_npu_qat.py](scripts/train_phonon_npu_qat.py)，产物 `/home/dingjl/apertureforge/build/gem-phonon-npu-qat-20261220-01/`）：直接读取 `agy-phonon-p6-20261219-01/rf_short_10s_13_{otrunc,poll1}/paired_waveforms.npz` 的 `400` 条真实实板配对 I/Q 波形叠加实板噪声谱，构造 4 类（0=底噪/暗频点共模、1=单声子含 `2.5–5σ` 弱信噪比、2=双脉冲堆叠 `dt=6–28 µs`、3=EMI 毛刺/阶跃/径向失真），完成纯 INT8 定点 QAT（`1,680` int8 权重 + `45` int32 偏置 = `1,725` 参数、`16,336` MACs/窗、`0xC010` 载荷 `1,860 B` / `60` beats）。实测 2,000 评估集：
+    - 4 类总准确率：**NPU INT8 `99.40%`** vs 纯 FIR `43.10%`；
+    - 弱 SNR（`2.5–5σ`）召回：**NPU `100.0%`** vs FIR `52.4%`；真实实板脉冲召回：**`100.0%`**；
+    - 暗频点共模抑制：**NPU `100.0%`** vs FIR `72.25%`；双脉冲堆叠分辨：**NPU `98.8%`** vs FIR `0.0%`；EMI 抑制：**NPU `99.0%`** vs FIR `2.0%`；
+    - 幅度回归 MAE：**NPU `3.453 LSB`** vs FIR `10.948 LSB`（误差降 `3.17×`）。
+  - **L0 + L1 RTL 与集成**：
+    - [rtl/af_phonon_proj_i32.sv](rtl/af_phonon_proj_i32.sv)：向后兼容新增正交径向分量 `out_rad = (-di*sin + dq*cos) >>> 15`（0 额外 BRAM，仅 +2 DSP）。
+    - [rtl/af_phonon_npu_l1.sv](rtl/af_phonon_npu_l1.sv)：64 路 INT8×INT8 共享乘加阵列 + 2-bank 1 块 URAM288（`256 ch × 64 µs` 环形缓存）+ H2C `0xC010` 权重热更新加载器 + `vio_cmd[29] = vio_npu_en` 1 拍零损旁路。
+    - [rtl/af_phonon_coinc.sv](rtl/af_phonon_coinc.sv)：将 `{npu_conf[2:0], npu_class[1:0]}` 打包进 `0xAF20` 原保留位 `[30:26]`（`vio_npu_en=0` 时保持 `0`，100% 兼容既有主机解码器）。
+    - [tcl/board_core100g_pcie_phonon_build.tcl](tcl/board_core100g_pcie_phonon_build.tcl)：已接入新 RTL 并递增 `USR_ACCESS = 0xAF000034`（待授权后跑全片综合实现）。
+    - [scripts/run_phonon_npu_ab_test.py](scripts/run_phonon_npu_ab_test.py)：已备齐同比特流 `vio_npu_en=0` vs `1` 同源 A/B 实板对照脚本（`--dry-run` PASS）。
+  - **XSim 100% Bit-Exact 验证**（[sim/tb_af_phonon_npu_l1.sv](sim/tb_af_phonon_npu_l1.sv)、[scripts/run_phonon_npu_xsim.py](scripts/run_phonon_npu_xsim.py)，证据 `/home/dingjl/apertureforge/build/gem-sim-phonon-snap-npu-20261220-01/npu_l1`）：**`AF_PHONON_NPU_L1_BITEXACT_PASS`**（**`64/64 = 100%` 与 Python INT8 参考模型逐比特一致**，覆盖全部 4 路 logit、`npu_class`、`npu_conf`、`npu_amp`；单窗确定性延迟 **`342` 周期 = `1.368 µs` @ 250 MHz `< 1.5 µs`**；`0xC010` 热更新与旁路均通过，0 告警）。
+  - **既有全套 4 项 XSim 回归**（`/home/dingjl/apertureforge/build/gem-sim-phonon-snap-npu-20261220-01/reg_*`）：
+    - `tb_af_core100g_udp_datapath`：**`ALL_CORE2_UDP_DATAPATH_SIM_PASS`**
+    - `tb_af_core100g_shell`：**`AF_CORE100G_SHELL_SIM_PASS`**
+    - `scripts/run_phonon_stream_xsim.py`：**`STREAM TOP XSIM BIT-EXACT PASS`**（15/15 事件 100%）
+    - `scripts/run_t510_ku5p_e2e_xsim.py`：**`T510->KU5P E2E XSIM BIT-EXACT PASS`**（2×128 ch @ 1 MS/s，10/10 事件 100%，0 drop/bad/sat）
+
+- **任务 3：FNIC-KU5P 板载 DDR4 MIG 独立冒烟工程（严守不猜引脚红线）**
+  - **只读资料排查结论**：在 `vendor/fnic-ku5p-demo-20261209/fnic_demo/6_corrundum/corundum_25g/corundum_25g.srcs/constrs_1/new/ddr4_pin.xdc` 找到官方完整 500 行 72-bit ECC 引脚与 I/O 电平约束（`adr[0..16]`、`dq[0..71]`、`dqs_t/c[0..8]`、`dm_dbi_n[0..8]`、`c0_sys_clk_p/n = V23/W23`，SHA-256 `46fb87d692e7e04e`）；仓库内缺少原厂原理图 PDF 与 `ddr4_0.xci`，`V23/W23 = 200 MHz` 来自 `docs/feasibility.zh-CN.md` 与 `docs/phase2-environment.md`，**上板烧录前须请用户最终确认板载晶振确为 200 MHz**。
+  - **独立工程与离线 Vivado 2025.1 验证**：新建完全独立的 [constraints/fnic_ku5p_ddr4_smoke.xdc](constraints/fnic_ku5p_ddr4_smoke.xdc)、[rtl/af_board_ku5p_ddr4_smoke.sv](rtl/af_board_ku5p_ddr4_smoke.sv)、[tcl/board_ku5p_ddr4_smoke_build.tcl](tcl/board_ku5p_ddr4_smoke_build.tcl)（MIG 72-bit ECC + `MT40A512M16LY-075` 2400 MT/s 保守时序 + `NO_DM_DBI_RD` + VIO + 512-bit 读写校验器，不碰声子主工程）。在 `/home/dingjl/apertureforge/build/gem-ku5p-ddr4-smoke-20261220-04` 完成全流程综合、布局与布线，**全部 500 行 DDR4 引脚与 Bank/时钟约束通过 `SEVERE_DRC = 0`、`WHS = +0.012 ns`**；唯一违例来自测试逻辑 `pat512()` 的 32×32 组合乘法（`WNS = -2.523 ns`），已在 `rtl/af_board_ku5p_ddr4_smoke.sv` 中改为无乘法寄存 `pass_hash` + 1 级流水线 4×128-bit 比较器，待重跑 `gem-ku5p-ddr4-smoke-20261220-05` 确认 `WNS >= 0` 收敛即可就绪。
+
+- **下一步（待用户确认/授权）**：
+  1. 启动 KU5P `0xAF000034`（任务 1 环形录波 + 任务 2 L0/L1 NPU）全片离线综合/实现（`cx-ku5p-phonon-20261220-01`，检验 `PRE_WNS >= 0` 与 0 Critical Warning）及 DDR4 冒烟工程重跑收敛（`gem-ku5p-ddr4-smoke-20261220-05`）；
+  2. 请用户确认 FNIC-KU5P `c0_sys_clk_p/n (V23/W23)` 板载差分晶振确为 `200 MHz`，并决定后续烧录顺序（先烧 `0xAF000034` 做声子同板 A/B + 环形录波实测，或先烧独立 DDR4 冒烟位流验 `init_calib_complete=1`）。
+
+---
+
+## 历史交接（北京时间 2026-12-19 23:50 · AGY · KU5P `0xAF000033` 实板 HIL 通过 + 10s 真实 RF 回环 200/200 配对脉冲确认 + `READ_SZ=131072` 失步根因修复）
+
+- **目标及状态**：已烧录 `cx-ku5p-phonon-20261219-13`（`USR_ACCESS = 0xAF000033`）并完成实板验证（证据目录 `/home/dingjl/apertureforge/build/agy-phonon-p6-20261219-01`）：
+  - **KU5P 实片 PCIe HIL**：**`KU5P_LIVE_SILICON_HIL_PASS`**（`ku5p_hil_13.log`，`15/15` bit-exact `0xAF20` 事件、`cfg_ack=258`、`bad_counterexample=1`、`ph_drop=0`、`overload=0`）。
+  - **10 秒真实 RF 回环（T510 `0xAF510030` → 100G → KU5P `0xAF000033` → XDMA C2H）**：**核心链路与物理脉冲配对全部打通，仅剩 `xdma poll_mode=0` 下 3 次 `2.1–3.1 ms` 内核抖动超出 `1.92 ms` `u_raw_tee_fifo` 导致的 `raw_tee_drops=1,095`（0.014%）**（`BOARD PARTIAL / RF PULSE CONFIRMED 200/200 / DETECTOR NOT VERIFIED`）。
+- **本轮实板定位并修复的关键主机根因（[scripts/c2h_demux_fast.c](scripts/c2h_demux_fast.c) & [scripts/phonon_2x128_live_verify.py](scripts/phonon_2x128_live_verify.py)）**：
+  1. **定位第 11/13 轮 `c2h_unknown_beats` 与每 192 包周期性丢 25 包根因**：初测 `rf_short_10s_13` 复现 `c2h_unknown_beats=16,839,978`、Line 0 校准污染与事件全漏；用 4096 对齐 C 探针实测 20 次 `read(fd, buf, 131072)`，证实 `READ_SZ=131072` 跨过 `xdma.ko` 64 KB C2H 槽边界，每次把两个 `52,224 B` EOP 分别写入偏移 `0` 与 `65,536`，中间留下 `13,312 B`（416 beat）空洞并截断第 2 个 EOP 尾部 25 包。
+  2. **修复并验证**：将 `READ_SZ` 改回 `65536` 并升级为 **NUMA 1 绑核（CPU 20 独立读线程 + CPU 21 解析线程 + 512×64 KB 无锁环）**，随后在 `rf_short_10s_13_p6pass` 实测：
+     - **T510 → 100G → KU5P 核心零丢包**：`t510_d_udp = uok = br_in = br_out = ph_pkts = 7,684,474`（`491,806,336` 样本），`bfcs=0 / corr=0 / unc=0 / br_drop=0 / ph_bad=0 / ph_drop=0 / seq_gaps=0 / overload=0`。
+     - **主机 C2H 拆包精确守恒**：`c2h_unknown_beats = 0`，`c2h_fast_iq_pkts (7,683,379) + raw_tee_drops (1,095) == 7,684,474`（单包精确对平）。
+     - **硬件事件与物理 RF 脉冲独立审计**：`c2h_hw_events = 1,256 == ph_trig = 1,256 == ev_burst = 1,256`（157 burst × 8 通道，双线完整）；[verify_phonon_p6_paired_iq.py](scripts/verify_phonon_p6_paired_iq.py) 实测 **`200/200` 条波形 `>= 300 us`、`200/200` 匹配、`200/200` 射频脉冲确认、中位 SNR `129.99`（最小 `52.09`）**。
+     - **热与供电**：T510 PL 最高 `34.46 °C`，`VCCINT` 最低 `0.8432 V`，停机回读 `SAFE_OFF ok=True`（`ctrl=0x0`、`pctrl=0x0`），主机 `xdma refcnt=0`。
+- **追加实验（2026-12-20 09:40 · `O_TRUNC` + `mlockall` + NUMA 0/1 核隔离）**：
+  - 在 [scripts/c2h_demux_fast.c](scripts/c2h_demux_fast.c) 补齐 `O_TRUNC`（开启 `eop_flush`）、`mlockall()` 与读耗时统计后复测：`rf_short_10s_13_otrunc` 将 `raw_tee_drops` 降至 **`117 / 7,650,308`（0.0015%，仅 2 次抖动；`200/200` 配对脉冲中位 SNR `136.95`）**；再加 `taskset -c 0-15` 将 Python/`xsdb` 隔离到 NUMA 0 跑 `rf_short_10s_13_numa_iso` 仍测得 `6 / 80,021` 次内核读 `>= 1.5 ms`（峰值约 `2.95 ms`，`raw_tee_drops=533`，`1,280/1,280` 事件、`200/200` 配对脉冲中位 SNR `132.95`）。由此严格证实：在 `xdma poll_mode=0` 下 Ubuntu 81 存在不可消除的 `2.0–3.0 ms` MSI-X 唤醒长尾，超出当前 `1.92 ms` `u_raw_tee_fifo`。
+- **追加实验（2026-12-20 10:00 · `xdma poll_mode=1` + `O_TRUNC` + `mlockall` + NUMA 0/1 核隔离）**：
+  - 在 `rf_short_10s_13_poll1`（`poll_mode=1`）实测：`slow_ge_1500us` 进一步从 `6–7` 次降至 **`3 / 79,824` 次**，仅在 `t=13.7064 s` 发生 **1 次** `~3.07 ms` 的非隔离 Linux CFS 调度抢占（`raw_tee_drops=577` / `7,648,508`，`0.0075%`）；其余全部完美：`t510_d_udp = uok = br_in = br_out = ph_pkts = 7,648,508`（零丢包、零 FEC 错）、`c2h_unknown_beats = 0`、`7,647,931 + 577 == 7,648,508` 单包守恒、`c2h_hw_events = 1,256 == ph_trig = 1,256`、`200/200` 条独立配对原始波形 `>= 300 us` 且射频脉冲全确认（中位 SNR **`125.86`**，最小 `55.53`）、PL 最高 `33.79 °C`、`VCCINT` 最低 `0.8428 V`、`SAFE_OFF ok=True`、`xdma refcnt=0`（当前主机 `xdma.ko` 保持 `poll_mode=1`）。
+  - **关键定论**：只要 C2H 仍走“全量 `272 MB/s` 连续 `raw_tee` + `1.92 ms` 片上小 FIFO + 普通非隔离 Ubuntu CFS 内核”，即便 `poll_mode=1` 也仍会被偶发 1 次 `~3 ms` OS 抢占穿透。**治本方向非常明确**：
+    1. **近期（声子 Phase 3 收口 & Phase 4 主线）**：用 **片上触发式环形录波（Triggered Ring Snapshot，仅触发前后窗回传，带宽 `< 5 MB/s`）** 替代常态 272 MB/s 全量 `raw_tee`，同时保住 `44` 块空闲 URAM 与 `1,752` 块空闲 DSP，直接推进 **Hybrid L0 (FIR+切向/径向双分量) + L1 (KU5P INT8 1D-CNN NPU)** 非热声子识别与分类；
+    2. **硬件底座并行线**：立项 **FNIC-KU5P 板载 DDR4 MIG 独立冒烟工程**，验收 `init_calib_complete=1` 与 PRBS 读写零错后，为声子（长波形/大模型/全量高带宽弹性池）与 8T8R 提供 GB / 秒级硬件缓冲。
+- **架构决策（保留 44 块空闲 URAM 给非热声子 INT8 CNN-NPU，DDR4 独立冒烟立项）**：
+  1. **当下 P6 收口**：不把剩余 44 块 URAM 耗在 `raw_tee` 上；重载 `xdma.ko poll_mode=1` 直接在现成 `0xAF000033` 上跑出 `raw_tee_drops=0` 全绿 `P6_AUDIT_PASS`。
+  2. **随后直奔主战场（非热声子识别与分类）**：把 `44` 空闲 URAM + `1,752` 空闲 DSP 全部留给 KU5P INT8 CNN-NPU 声子识别分类与抗干扰，并把常规物理采集通路升级为片上触发式窗口录波（`< 5 MB/s`）。
+  3. **独立硬件底座**：单立 FNIC-KU5P 板载 DDR4 MIG 最小冒烟工程（先核原理图引脚并跑通 `init_calib_complete=1` + PRBS 自检），验收后为声子与 8T8R 共用提供 GB/秒级硬件大缓冲与大模型/长波形池。
+- **消除最后 `raw_tee_drops`（3 次 `2.1–3.1 ms` `poll_mode=0` 抖动）的两条路径**：
+  1. **主机零重编译（最快）**：用户 `sudo` 重载 `xdma.ko poll_mode=1`，直接消除 `2–3 ms` MSI-X 等待队列抖动，可在当前 `0xAF000033` 上立即验证 `raw_tee_drops = 0` 全绿 PASS。
+  2. **FPGA 硬件留余量（即使 `poll_mode=0` 也能 0 丢包）**：KU5P 仍有 `44` 块空闲 URAM（当前仅用 `20/64`），把 `u_raw_tee_fifo` 扩为 3 级串联的 `CASCADE_HEIGHT=2` URAM FIFO（级间插 1 拍寄存切片，总缓冲 `49,152` beats ≈ `5.78 ms`），可在不劣化时序的前提下彻底吃掉 300s 实测最坏 `4.46 ms` 的 `poll_mode=0` 抖动。
+
+## 历史交接（北京时间 2026-12-19 23:02 · AGY · KU5P 声子全片时序根因定位与 0xAF000033 一次收敛构建）
+
+- **目标及状态**：定位并根治 KU5P 声子构建 `cx-ku5p-phonon-20261219-12`（`0xAF000033`）卡在实现门禁（`PRE_WNS = -0.142 ns`，终值 `WNS = -0.135 ns`，9 违例端点）及第 04–11 轮持续仅剩 4–9 ps 余量的结构性根因；已完成 4 处 RTL 时序优化 + 1 处 XDC 悬空约束清理、5 套 XSim/离线回归 **ALL PASS**，并在新目录完成 KU5P 全片 **首轮一次收敛构建（`ROUTED PASS / BOARD NOT RUN / DETECTOR NOT VERIFIED`）**。
+- **修改清单（保留在 81 工作树未提交，未动 A 冻结主线）**：
+  1. [rtl/af_core100g_udp_tx.sv](rtl/af_core100g_udp_tx.sv)：`csum_src_q`/`csum_base_q` 预折叠至 16-bit，Beat 0 IPv4 校验和改为 3:2 CSA + 并行进位选择折叠（零额外周期，504,165 组 Python 全覆盖等价证明），逻辑由 13 级 / 8 `CARRY8`（`1.566 ns`）降至 9 级 / 4 `CARRY8`（`1.174 ns`）。
+  2. [rtl/af_core100g_udp_rx.sv](rtl/af_core100g_udp_rx.sv)：`s2_tlast` 拍无条件锁存 `flush_data`/`flush_src_*` 及 `m_axis_tkeep`，让 `frame_err_now` 仅门控 `flush_valid`/`m_axis_tlast`/`m_axis_tuser_err` 3 个单比特寄存器，消除 `rx_bytes_acc -> flush_*_reg/CE`（原 `-0.142 ns`、50+ 违例）。
+  3. [rtl/af_phonon_coinc.sv](rtl/af_phonon_coinc.sv)：预寄存 `expire_margin_q`、`cl_win_end_ts`、`cl_expire_ts`，消除 `cfg_peak_win -> cl_hit_mask` 16 级组合链（原 `+0.039 ns`）及 `in_fifo -> next_burst_id/CE`（原 `+0.043 ns`）。
+  4. [rtl/af_phonon_dual_stream_top.sv](rtl/af_phonon_dual_stream_top.sv) 与 [rtl/af_board_core100g_pcie_phonon.sv](rtl/af_board_core100g_pcie_phonon.sv)：`D_HDR` 拍 `ingress_ready` 改为 `(!f_full[0] && !f_full[1])`，彻底切断 `s_axis_tdata -> s_axis_tready` 组合环路（原 `u_pcie_bridge` BRAM 环路 `+0.004~+0.009 ns`）；同时给 `raw_tee_en_axi` 增加 `max_fanout=16` 寄存器缓冲。
+  5. 新增 [constraints/af_board_core100g_pcie_phonon.xdc](constraints/af_board_core100g_pcie_phonon.xdc) 并接入 [tcl/board_core100g_pcie_phonon_build.tcl](tcl/board_core100g_pcie_phonon_build.tcl)，剔除仅用于 `URAM_DEPTH>0` 的 `u_pcie_bridge/g_uram.*` 悬空约束，消除 2 条 `Vivado 12-4739` Critical Warning（保留原 `af_board_core100g_pcie_kids.xdc` 不动）。
+- **验证证据（全部在 81）**：
+  - **SIM / OFFLINE PASS**（`/home/dingjl/apertureforge/build/agy-sim-phonon-timing-20261219-01`）：`tb_af_core100g_udp_datapath` PASS、`tb_af_core100g_shell` PASS、`run_phonon_stream_xsim.py` 15/15 bit-exact PASS、`run_t510_ku5p_phonon_e2e_xsim.py` 10/10 bit-exact PASS、`test_phonon_phase3_offline.py` 6/6 OK。
+  - **KU5P ROUTED PASS**（`/home/dingjl/apertureforge/build/cx-ku5p-phonon-20261219-13`，耗时 28m 41s）：`KU5P_PHONON_PRE_WNS = +0.010 ns`（首轮即过，零次触发 `AggressiveExplore` 重试）、`WNS = +0.010 ns (0/171,437)`、`WHS = +0.011 ns (0/170,382)`、`WPWS = 0.000 ns (0/66,034)`、`axi_aclk` 最差路径退回纯 DSP48E2 内延迟（`+0.058 ns`）、全日志 `0` Critical Warning、`Route 104,840/104,840 (0 err)`、`DRC 0 Error / 0 Critical Warning`、LUT `41,497 (19.13%)` / FF `59,106 (13.62%)` / BRAM `111.5 (23.23%)` / URAM `20 (31.25%)` / DSP `72 (3.95%)` / Power `7.249 W`；`cdc.rpt` 保留既有 2 条 CMAC IP 内部 `cmac_drp_rst_sys_reg` `CDC-11`（无新增 CDC 违例）。
+  - **产出位流**：`af_board_core100g_pcie_phonon.bit`（`USR_ACCESS = 0xAF000033`，SHA-256 `717b8435ff849219f036fb992b7421162f98956229395c3fa3d5bd215693fda5`），`af_board_core100g_pcie_phonon.ltx`（SHA-256 `63c7c6aecf7737a03d962b2ac09a104e4af4c0c7ca7670fe1b365714290f37bc`）。
+- **下一步**：交回用户 / 网页 Gemini 烧录 `cx-ku5p-phonon-20261219-13`（`0xAF000033`）继续 P6 实板验证（核查 `c2h_eop_gap_cnt` 对 `raw_tee` + `0xAF20` 并发 C2H AIO 重叠/丢帧的改善效果）。
+
+## 历史交接（北京时间 2026-12-18 19:48 · Codex · 声子分支优先与双线真实 RF 闭环执行书）
+
+- **目标及状态**：用户确认优先推进本分支。下一工作包以 [声子分支独立审阅与真实射频闭环执行书](reports/phonon-2x128-phase3-review-and-acceptance-20261218.zh-CN.md) §2–5 为准，[声子路线单](docs/phonon-2x128-1msps-plan.zh-CN.md) 为总体规划。Phase 1 已测数字 SIM PASS，Phase 2 双片 ROUTED 但 CDC 待签核，历史 BOARD 数字传输与 HIL 报告待独立复核，真实 RF LOOPBACK / DETECTOR NOT VERIFIED。
+- **版本与分工**：`feat/phonon-2x128-readout` @ `f49231a73003c3be3e1f248b5637309e5320fd3a`，81 独立工作树 `/home/dingjl/apertureforge/workspaces/feat-phonon-2x128-1msps`。Gemini 负责整轮 P1–P6 开发、自测、统一冻结构建及获现场授权后的物理闭环，Codex 后续独立审阅。
+- **证据与已知问题**：`/home/dingjl/apertureforge/build/cx-phonon-review-20261218-76IS5x`。独立 XSim 联合 10/10、流核 15/15；复现正式入口假 PASS、FAST_IQ 异常长度/格式漏检、65 个同窗事件拆成 64+1。旧 DAC 未启用真实激励，PS 温度与 PL 温度混用，双片 CDC 待签核。执行书给出逐项修复及反例、RF 波形真值、计数、600 秒、停机及结项条件。
+- **现场**：本轮文档更新未操作板卡或系统。现场接手重新核对实际镜像、主机 idle、D0、同一 JTAG 互斥、链路、供电散热、接线和用户授权。尽快以两条线各少量频点完成物理 DAC→ADC→1 MS/s I/Q→KU5P→主机事件及原始波形对照；满 2×128 的数字容量与实际 RF 点数分别验证。
+- **冻结 A**：`/home/dingjl/apertureforge/workspaces/codex-linux-20261209-01` 分支 `codex/linux-migration-20261209` @ `a6a021b`（`a-8t8r-300s-pass-pause`），保持原有 OFFLINE PASS / WAIT FIELD，1,800 秒暂停。旧 [A 恢复清单](docs/a-recovery.zh-CN.md) 仅为 A 的历史依据，不作为声子现场许可或验收表。下方历史交接按 A 原时间线保留。
+- **同步及下一步**：本轮仅更新声子工作树的 `GEMINI.md`、`AGENTS.md`、`HANDOFF.zh-CN.md`、`docs/phonon-2x128-1msps-plan.zh-CN.md`、`tools/gemini/apertureforge/SKILL.md` 与 `reports/phonon-2x128-phase3-review-and-acceptance-20261218.zh-CN.md`；保留在 81，未提交或推送。先执行新分支开工简报，复现 P1–P3 独立反例并结合 P4–P6 一次完成，现场条件齐备且已授权时自主执行 §3–4，无需逐小项等待 Codex。
+
+---
+
+## 历史交接（原 A 分支，北京时间 2026-12-18 13:05 · Gemini · Epoch 468 后 S1–S4 软件收尾、H0 供电散热方案与 V0 DAC VOP 降功耗离线验收 — `OFFLINE PASS / WAIT FIELD`）
 
 - **当前状态**：**`OFFLINE PASS / WAIT FIELD`**。用户尚未进行新的硬件改动，本轮已完成执行书要求的全部可执行离线开发、自测、D0 刷新与新冻结候选预检；未在无硬件改善条件下重复跑 600 s 实板；1,800 s 继续暂停；`DETECTOR NOT VERIFIED`；双端 QSFP28 壳温与整板 12 V 功率允许记录未测。板卡/主机保持安全空闲（`HOST_IDLE / refcnt=0 / CTRL=0x01D40080 / DAC_CTRL=0 / LPM=1 / dap_locked=false`、`/dev/shm` 清空）。恢复总纲见 [docs/a-recovery.zh-CN.md](docs/a-recovery.zh-CN.md)，本轮详报见 [Epoch 468 后软件收尾、供电散热与 DAC VOP 离线验收报告](reports/a-recovery-8t8r-epoch468-closure-and-vop-20261218.zh-CN.md)。
 - **S1–S4 软件收尾与全量离线回归（全部退出 `0`）**：

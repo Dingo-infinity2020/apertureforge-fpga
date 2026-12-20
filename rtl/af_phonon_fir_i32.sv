@@ -1,9 +1,11 @@
 `timescale 1ns / 1ps
 `default_nettype none
 
-// ApertureForge Phonon Track (Phase 1): 16-Tap TDM int32 Matched Filter (250 MHz, up to 256 ch)
+// ApertureForge Phonon Track (Phase 3 P2): 16-Tap TDM int32 Matched Filter (250 MHz, up to 256 ch)
 // - Stores per-channel 15-sample int32 history + 15-bit sat mask + 15-bit raw_above_thr mask + 5-bit fill count.
 // - Tracks unfiltered raw_above_thr count across the 16-tap FIR window to enable zero-cost 1-us glitch discrimination.
+// - Supports per-sample in_discont: when asserted, resets that channel's filled count, sat_hist, and raw_hist
+//   so stale pre-gap samples never leak across packet gaps or epoch switches (fir_ready stays 0 for N_TAPS-1 samples).
 // - Bit-exact match to scripts/phonon_1msps_model.py.
 module af_phonon_fir_i32 #(
     parameter int N_CHANS   = 256,
@@ -27,6 +29,7 @@ module af_phonon_fir_i32 #(
     input  wire [CH_W-1:0]       in_ch,
     input  wire [1:0]            in_line_id,
     input  wire [63:0]           in_sample_idx,
+    input  wire                  in_discont = 1'b0,
 
     // Filtered output + unfiltered glitch-discrimination features
     output reg                   out_valid,
@@ -38,7 +41,8 @@ module af_phonon_fir_i32 #(
     output reg  signed [31:0]    out_thr,
     output reg  [CH_W-1:0]       out_ch,
     output reg  [1:0]            out_line_id,
-    output reg  [63:0]           out_sample_idx
+    output reg  [63:0]           out_sample_idx,
+    output reg                   out_discont
 );
 
     localparam int HIST_W  = (N_TAPS - 1) * 32; // 480 bits
@@ -66,6 +70,7 @@ module af_phonon_fir_i32 #(
     reg [CH_W-1:0]    s0_ch;
     reg [1:0]         s0_line_id;
     reg [63:0]        s0_sample_idx;
+    reg               s0_discont;
 
     // Stage 1: DOA_REG aligned
     reg [STATE_W-1:0] s1_state;
@@ -76,6 +81,7 @@ module af_phonon_fir_i32 #(
     reg [CH_W-1:0]    s1_ch;
     reg [1:0]         s1_line_id;
     reg [63:0]        s1_sample_idx;
+    reg               s1_discont;
 
     // Unpack Stage 1 state
     wire [HIST_W-1:0] s1_hist_flat = s1_state[HIST_W-1:0];
@@ -83,25 +89,30 @@ module af_phonon_fir_i32 #(
     wire [RAW_W-1:0]  s1_raw_hist  = s1_state[HIST_W + SAT_W + RAW_W - 1 : HIST_W + SAT_W];
     wire [4:0]        s1_filled    = s1_state[STATE_W-1 : HIST_W + SAT_W + RAW_W];
 
-    wire s1_proj_above = (s1_proj >= s1_thr);
-    wire [4:0] s1_nxt_filled = (s1_filled < 5'(N_TAPS)) ? (s1_filled + 5'd1) : 5'(N_TAPS);
-    wire       s1_fir_ready  = (s1_nxt_filled >= 5'(N_TAPS));
-    wire       s1_win_sat    = s1_sat | (|s1_sat_hist);
+    // Invalidate pre-gap history when s1_discont is asserted
+    wire [4:0]       eff_filled   = s1_discont ? 5'd0           : s1_filled;
+    wire [SAT_W-1:0] eff_sat_hist = s1_discont ? {SAT_W{1'b0}}  : s1_sat_hist;
+    wire [RAW_W-1:0] eff_raw_hist = s1_discont ? {RAW_W{1'b0}}  : s1_raw_hist;
 
-    // Popcount of {s1_raw_hist, s1_proj_above} (16 bits -> 0..16)
+    wire s1_proj_above = (s1_proj >= s1_thr);
+    wire [4:0] s1_nxt_filled = (eff_filled < 5'(N_TAPS)) ? (eff_filled + 5'd1) : 5'(N_TAPS);
+    wire       s1_fir_ready  = (s1_nxt_filled >= 5'(N_TAPS));
+    wire       s1_win_sat    = s1_sat | (|eff_sat_hist);
+
+    // Popcount of {eff_raw_hist, s1_proj_above} (16 bits -> 0..16)
     logic [4:0] s1_raw_popcnt;
     integer pc_i;
     always_comb begin
         s1_raw_popcnt = {4'd0, s1_proj_above};
         for (pc_i = 0; pc_i < RAW_W; pc_i = pc_i + 1) begin
-            s1_raw_popcnt = s1_raw_popcnt + {4'd0, s1_raw_hist[pc_i]};
+            s1_raw_popcnt = s1_raw_popcnt + {4'd0, eff_raw_hist[pc_i]};
         end
     end
 
     // Assemble next BRAM state (shift newest sample into tap 0, dropping oldest)
     wire [HIST_W-1:0] s1_nxt_hist = {s1_hist_flat[HIST_W-33:0], s1_proj};
-    wire [SAT_W-1:0]  s1_nxt_sat  = {s1_sat_hist[SAT_W-2:0], s1_sat};
-    wire [RAW_W-1:0]  s1_nxt_raw  = {s1_raw_hist[RAW_W-2:0], s1_proj_above};
+    wire [SAT_W-1:0]  s1_nxt_sat  = {eff_sat_hist[SAT_W-2:0], s1_sat};
+    wire [RAW_W-1:0]  s1_nxt_raw  = {eff_raw_hist[RAW_W-2:0], s1_proj_above};
     wire [STATE_W-1:0] s1_nxt_state = {s1_nxt_filled, s1_nxt_raw, s1_nxt_sat, s1_nxt_hist};
 
     // Dedicated BRAM write/read block
@@ -128,6 +139,7 @@ module af_phonon_fir_i32 #(
     reg [CH_W-1:0]    s2_ch;
     reg [1:0]         s2_line_id;
     reg [63:0]        s2_sample_idx;
+    reg               s2_discont;
 
     // Stage 3: 4 partial sums of 4 taps -> 50-bit
     reg               s3_valid;
@@ -140,6 +152,7 @@ module af_phonon_fir_i32 #(
     reg [CH_W-1:0]    s3_ch;
     reg [1:0]         s3_line_id;
     reg [63:0]        s3_sample_idx;
+    reg               s3_discont;
 
     // Stage 4: Final 52-bit sum + round-shift + clamp
     reg               s4_valid;
@@ -152,6 +165,7 @@ module af_phonon_fir_i32 #(
     reg [CH_W-1:0]    s4_ch;
     reg [1:0]         s4_line_id;
     reg [63:0]        s4_sample_idx;
+    reg               s4_discont;
 
     logic signed [51:0] s4_rounded;
     logic signed [51:0] s4_shifted;
@@ -186,6 +200,7 @@ module af_phonon_fir_i32 #(
             s3_valid     <= 1'b0;
             s4_valid     <= 1'b0;
             out_valid    <= 1'b0;
+            out_discont  <= 1'b0;
             // Initialize to uniform 1024 (sum=16384) until runtime config loads exact matched filter
             for (k = 0; k < N_TAPS; k = k + 1) begin
                 fir_coeffs[k] <= 16'sd1024;
@@ -213,6 +228,7 @@ module af_phonon_fir_i32 #(
             s0_ch         <= in_ch;
             s0_line_id    <= in_line_id;
             s0_sample_idx <= in_sample_idx;
+            s0_discont    <= in_discont;
 
             // Stage 1
             s1_valid      <= s0_valid;
@@ -222,6 +238,7 @@ module af_phonon_fir_i32 #(
             s1_ch         <= s0_ch;
             s1_line_id    <= s0_line_id;
             s1_sample_idx <= s0_sample_idx;
+            s1_discont    <= s0_discont;
 
             // Stage 2: 16 tap multiplications (tap 0 = newest s1_proj, tap 1..15 = s1_hist_flat)
             s2_valid      <= s1_valid;
@@ -238,6 +255,7 @@ module af_phonon_fir_i32 #(
             s2_ch         <= s1_ch;
             s2_line_id    <= s1_line_id;
             s2_sample_idx <= s1_sample_idx;
+            s2_discont    <= s1_discont;
 
             // Stage 3: 4 partial sums
             s3_valid      <= s2_valid;
@@ -255,6 +273,7 @@ module af_phonon_fir_i32 #(
             s3_ch         <= s2_ch;
             s3_line_id    <= s2_line_id;
             s3_sample_idx <= s2_sample_idx;
+            s3_discont    <= s2_discont;
 
             // Stage 4: Final sum
             s4_valid      <= s3_valid;
@@ -270,6 +289,7 @@ module af_phonon_fir_i32 #(
             s4_ch         <= s3_ch;
             s4_line_id    <= s3_line_id;
             s4_sample_idx <= s3_sample_idx;
+            s4_discont    <= s3_discont;
 
             // Stage 5: Output register
             out_valid             <= s4_valid;
@@ -282,6 +302,7 @@ module af_phonon_fir_i32 #(
             out_ch                <= s4_ch;
             out_line_id           <= s4_line_id;
             out_sample_idx        <= s4_sample_idx;
+            out_discont           <= s4_discont;
         end
     end
 

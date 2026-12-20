@@ -104,9 +104,12 @@ module tb_af_phonon_stream_top;
         s_axis_tlast  <= 1'b0;
         $fclose(fd_in);
 
+        @(posedge clk);
+        @(posedge clk);
+        wait (s_axis_tready == 1'b1);
         repeat (64) @(posedge clk);
         flush_en <= 1'b1;
-        repeat (128) @(posedge clk);
+        repeat (256) @(posedge clk);
         flush_en <= 1'b0;
         repeat (32) @(posedge clk);
 

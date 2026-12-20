@@ -1,13 +1,13 @@
 `timescale 1ns / 1ps
 `default_nettype none
 
-// ApertureForge Phonon Track (Phase 1): Top-Level KU5P int32 Phonon Recognition & Coincidence Core
+// ApertureForge Phonon Track (Phase 3 P2+P3): Top-Level KU5P int32 Phonon Recognition & Coincidence Core
 // Pipeline: af_phonon_proj_i32 -> af_phonon_fir_i32 -> af_phonon_trig_i32 -> af_phonon_coinc
 module af_phonon_core #(
     parameter int N_CHANS     = 256,
     parameter int N_TAPS      = 16,
     parameter int FIR_SHIFT   = 14,
-    parameter int MAX_CLUSTER = 64,
+    parameter int MAX_CLUSTER = 256,
     parameter int CH_W        = $clog2(N_CHANS)
 ) (
     input  wire                  clk,
@@ -42,6 +42,7 @@ module af_phonon_core #(
     input  wire [CH_W-1:0]       in_ch,
     input  wire [1:0]            in_line_id,
     input  wire [63:0]           in_sample_idx,
+    input  wire                  in_discont = 1'b0,
 
     // 256-bit (32-byte) AXI-Stream classified hardware event output
     output wire [255:0]          m_axis_ev_tdata,
@@ -57,11 +58,20 @@ module af_phonon_core #(
     output wire [31:0]           cnt_ev_burst,
     output wire [31:0]           cnt_ev_glitch,
     output wire [31:0]           cnt_bursts,
-    output wire [31:0]           cnt_dropped
+    output wire [31:0]           cnt_dropped,
+    output wire [31:0]           cnt_overload
 );
 
     wire fir_init_done, trig_init_done;
     assign core_ready = fir_init_done & trig_init_done;
+
+    // 5-stage delay matching af_phonon_proj_i32 latency (s0->s1->s2->s3->out)
+    reg [4:0] discont_sr;
+    always @(posedge clk) begin
+        if (rst) discont_sr <= 5'd0;
+        else     discont_sr <= {discont_sr[3:0], in_discont};
+    end
+    wire p_discont = discont_sr[4];
 
     // Proj -> FIR
     wire               p_valid;
@@ -111,6 +121,7 @@ module af_phonon_core #(
     wire [CH_W-1:0]    f_ch;
     wire [1:0]         f_line_id;
     wire [63:0]        f_sample_idx;
+    wire               f_discont;
 
     af_phonon_fir_i32 #(
         .N_CHANS   (N_CHANS),
@@ -129,6 +140,7 @@ module af_phonon_core #(
         .in_ch                 (p_ch),
         .in_line_id            (p_line_id),
         .in_sample_idx         (p_sample_idx),
+        .in_discont            (p_discont),
         .out_valid             (f_valid),
         .out_y                 (f_y),
         .out_fir_ready         (f_ready),
@@ -138,7 +150,8 @@ module af_phonon_core #(
         .out_thr               (f_thr),
         .out_ch                (f_ch),
         .out_line_id           (f_line_id),
-        .out_sample_idx        (f_sample_idx)
+        .out_sample_idx        (f_sample_idx),
+        .out_discont           (f_discont)
     );
 
     // Trig -> Coinc
@@ -171,6 +184,7 @@ module af_phonon_core #(
         .in_ch                (f_ch),
         .in_line_id           (f_line_id),
         .in_sample_idx        (f_sample_idx),
+        .in_discont           (f_discont),
         .ev_valid             (t_valid),
         .ev_ch                (t_ch),
         .ev_line_id           (t_line_id),
@@ -217,7 +231,8 @@ module af_phonon_core #(
         .cnt_ev_burst             (cnt_ev_burst),
         .cnt_ev_glitch            (cnt_ev_glitch),
         .cnt_bursts               (cnt_bursts),
-        .cnt_dropped              (cnt_dropped)
+        .cnt_dropped              (cnt_dropped),
+        .cnt_overload             (cnt_overload)
     );
 
 endmodule

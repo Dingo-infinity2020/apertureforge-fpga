@@ -14,12 +14,14 @@
 module t510_fast128_packer #(
     parameter logic [15:0] STREAM_ID    = 16'h0000,
     parameter logic [15:0] CHAN_OFFSET  = 16'h0000,
-    parameter integer      N_TIME_STEPS = 4
+    parameter integer      N_TIME_STEPS = 4,
+    parameter bit          USE_EXT_SYNC = 1'b0
 ) (
     // RF DSP clock domain (384 MHz)
     input  wire         rf_clk,
     input  wire         rf_rst,
     input  wire         rf_rst_req,
+    input  wire         rf_enable = 1'b0,
 
     input  wire         s_fast_valid,
     input  wire         s_fast_last,
@@ -80,7 +82,7 @@ module t510_fast128_packer #(
 
     // Async data FIFO (512 x 256-bit BRAM = 4 x RAMB36E2) & 8-slot descriptor ring
     (* ram_style = "block" *) reg [255:0] fifo_mem [0:(1<<AW)-1];
-    reg [71:0] desc_mem [0:(1<<DW)-1]; // {n_tones[7:0], first_sample_idx[63:0]}
+    (* ram_style = "registers" *) reg [71:0] desc_mem [0:(1<<DW)-1]; // {n_tones[7:0], first_sample_idx[63:0]}
 
     reg [AW:0] wr_bin = '0, rd_bin = '0;
     (* DONT_TOUCH = "TRUE" *) reg [AW:0] wr_gray = '0, rd_gray = '0;
@@ -91,19 +93,29 @@ module t510_fast128_packer #(
     (* ASYNC_REG = "TRUE", DONT_TOUCH = "TRUE" *) reg [DW:0] wr_pkt_s1 = '0, wr_pkt_s2 = '0;
     (* ASYNC_REG = "TRUE", DONT_TOUCH = "TRUE" *) reg [DW:0] rd_pkt_s1 = '0, rd_pkt_s2 = '0;
 
-    // Sync reset & enable
-    (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg rst_req_m1 = 1'b1, rst_req_tx = 1'b1;
-    always_ff @(posedge tx_clk) begin
-        if (tx_rst) begin rst_req_m1 <= 1'b1; rst_req_tx <= 1'b1; end
-        else        begin rst_req_m1 <= rf_rst_req; rst_req_tx <= rst_req_m1; end
-    end
-    wire tx_all_rst = tx_rst || rst_req_tx;
+    // Sync reset & enable (bypassed when parent module provides single-point CDC sync)
+    wire tx_all_rst;
+    wire en_rf;
+    generate
+        if (USE_EXT_SYNC) begin : gen_ext_sync
+            assign tx_all_rst = tx_rst;
+            assign en_rf      = rf_enable;
+        end else begin : gen_int_sync
+            (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg rst_req_m1 = 1'b1, rst_req_tx = 1'b1;
+            always_ff @(posedge tx_clk) begin
+                if (tx_rst) begin rst_req_m1 <= 1'b1; rst_req_tx <= 1'b1; end
+                else        begin rst_req_m1 <= rf_rst_req; rst_req_tx <= rst_req_m1; end
+            end
+            assign tx_all_rst = tx_rst || rst_req_tx;
 
-    (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg en_rf_m1 = 1'b0, en_rf = 1'b0;
-    always_ff @(posedge rf_clk) begin
-        if (rf_rst) begin en_rf_m1 <= 1'b0; en_rf <= 1'b0; end
-        else        begin en_rf_m1 <= enable; en_rf <= en_rf_m1; end
-    end
+            (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO" *) reg en_rf_m1 = 1'b0, en_rf_r = 1'b0;
+            always_ff @(posedge rf_clk) begin
+                if (rf_rst) begin en_rf_m1 <= 1'b0; en_rf_r <= 1'b0; end
+                else        begin en_rf_m1 <= enable; en_rf_r <= en_rf_m1; end
+            end
+            assign en_rf = en_rf_r;
+        end
+    endgenerate
 
     // External 1 PPS edge sync in tx_clk
     (* ASYNC_REG = "TRUE" *) reg pps_m1 = 1'b0, pps_m2 = 1'b0, pps_prev = 1'b0;
@@ -126,10 +138,12 @@ module t510_fast128_packer #(
     // -------------------------------------------------------------------------
     // RF Clock Domain: Pack 64-bit {Q32, I32} samples into 256-bit beats (4 samples/beat)
     // -------------------------------------------------------------------------
-    wire [AW:0] rd_bin_sync     = gray2bin_a(rd_gray_s2);
-    wire [AW:0] wr_data_free    = (10'd512) - (wr_bin - rd_bin_sync);
-    wire [DW:0] rd_pkt_bin_sync = gray2bin_d(rd_pkt_s2);
-    wire [DW:0] wr_desc_free    = (4'd8) - (wr_pkt_bin - rd_pkt_bin_sync);
+    // Register Gray-to-Binary decoded read pointers and FIFO free counts (1-cycle pipeline)
+    // for 384 MHz RFDAC0_CLK timing closure. Between packets there are >=255 idle rf_clk cycles.
+    reg [AW:0] rd_bin_sync     = '0;
+    reg [DW:0] rd_pkt_bin_sync = '0;
+    reg [AW:0] wr_data_free_r  = 10'd512;
+    reg [DW:0] wr_desc_free_r  = 4'd8;
 
     reg [255:0] word_buf     = 256'd0;
     reg [1:0]   word_lane    = 2'd0;
@@ -148,10 +162,14 @@ module t510_fast128_packer #(
             wr_gray      <= '0;
             wr_pkt_bin   <= '0;
             wr_pkt_gray  <= '0;
-            rd_gray_s1   <= '0;
-            rd_gray_s2   <= '0;
-            rd_pkt_s1    <= '0;
-            rd_pkt_s2    <= '0;
+            rd_gray_s1      <= '0;
+            rd_gray_s2      <= '0;
+            rd_pkt_s1       <= '0;
+            rd_pkt_s2       <= '0;
+            rd_bin_sync     <= '0;
+            rd_pkt_bin_sync <= '0;
+            wr_data_free_r  <= 10'd512;
+            wr_desc_free_r  <= 4'd8;
             word_buf     <= 256'd0;
             word_lane    <= 2'd0;
             step_cnt     <= 8'd0;
@@ -161,10 +179,14 @@ module t510_fast128_packer #(
             pkt_sidx0    <= 64'd0;
             drop_tog_rf  <= 1'b0;
         end else begin
-            rd_gray_s1 <= rd_gray;
-            rd_gray_s2 <= rd_gray_s1;
-            rd_pkt_s1  <= rd_pkt_gray;
-            rd_pkt_s2  <= rd_pkt_s1;
+            rd_gray_s1      <= rd_gray;
+            rd_gray_s2      <= rd_gray_s1;
+            rd_pkt_s1       <= rd_pkt_gray;
+            rd_pkt_s2       <= rd_pkt_s1;
+            rd_bin_sync     <= gray2bin_a(rd_gray_s2);
+            rd_pkt_bin_sync <= gray2bin_d(rd_pkt_s2);
+            wr_data_free_r  <= (10'd512) - (wr_bin - rd_bin_sync);
+            wr_desc_free_r  <= (4'd8) - (wr_pkt_bin - rd_pkt_bin_sync);
 
             if (!en_rf) begin
                 pkt_active   <= 1'b0;
@@ -183,7 +205,7 @@ module t510_fast128_packer #(
                     pkt_sidx0  <= s_fast_sample_idx;
                     step_cnt   <= 8'd0;
                     word_lane  <= 2'd0;
-                    if ((wr_data_free < req_beats) || (wr_desc_free == 4'd0)) begin
+                    if ((wr_data_free_r < req_beats) || (wr_desc_free_r == 4'd0)) begin
                         pkt_dropping <= 1'b1;
                         drop_this     = 1'b1;
                         drop_tog_rf  <= ~drop_tog_rf;
@@ -215,9 +237,10 @@ module t510_fast128_packer #(
                         pkt_active   <= 1'b0;
                         pkt_dropping <= 1'b0;
                         step_cnt     <= 8'd0;
-                        if (!drop_this) begin
-                            desc_mem[wr_pkt_bin[DW-1:0]] <= {start_new ? s_fast_n_tones : pkt_ntones,
-                                                             start_new ? s_fast_sample_idx : pkt_sidx0};
+                        if ((N_TIME_STEPS == 1) ? !drop_this : !pkt_dropping) begin
+                            desc_mem[wr_pkt_bin[DW-1:0]] <= (N_TIME_STEPS == 1)
+                                ? {s_fast_n_tones, s_fast_sample_idx}
+                                : {pkt_ntones, pkt_sidx0};
                             wr_pkt_bin  <= wr_pkt_bin + 1'b1;
                             wr_pkt_gray <= bin2gray_d(wr_pkt_bin + 1'b1);
                         end

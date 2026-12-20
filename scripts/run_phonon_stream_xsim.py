@@ -169,8 +169,8 @@ def main() -> int:
     beats.append((make_hdr_beat(flags=0x0003, n_chans=1000, n_tsteps=1), 0))
     beats.append((0xDEADBEEF, 1))
 
-    # 5. Interleaved 2-line FAST_IQ int32 packets (flags=0x0004)
-    seq = 0
+    # 5. Interleaved 2-line FAST_IQ int32 packets (flags=0x0004, per-line seq_num per ICD v1.2)
+    seq_by_line = [0, 0]
     for t_base in range(0, n_samples, tsteps_per_pkt):
         for line_id in (0, 1):
             ch_off = line_id * n_per_line
@@ -180,7 +180,7 @@ def main() -> int:
                         flags=0x0004,
                         stream_id=line_id,
                         cfg_epoch=1,
-                        seq_num=seq,
+                        seq_num=seq_by_line[line_id],
                         base_idx=t_base,
                         chan_offset=ch_off,
                         n_chans=n_per_line,
@@ -189,7 +189,7 @@ def main() -> int:
                     0,
                 )
             )
-            seq += 1
+            seq_by_line[line_id] += 1
             # Flatten time-major payload: t_base..t_base+tsteps-1, ch_off..ch_off+n_per_line-1
             flat_iq = []
             for dt in range(tsteps_per_pkt):

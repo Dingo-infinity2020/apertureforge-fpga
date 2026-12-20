@@ -69,21 +69,29 @@ set rp1_dst [get_cells -hier -regexp {.*u_phonon_2line/u_pack_l1/rd_pkt_s1_reg\[
 set_max_delay -datapath_only 2.500 -from $rp1_src -to $rp1_dst
 set_bus_skew 2.500 -from $rp1_src -to $rp1_dst
 
-set_false_path -from [get_cells -hier -regexp {.*u_phonon_2line/u_pack_l[01]/desc_mem_reg.*}] -to [get_clocks -of [get_nets txusrclk2]]
+set_max_delay -datapath_only 3.103 -from [get_cells -hier -regexp {.*u_phonon_2line/u_pack_l[01]/desc_mem_reg.*}] -to [get_cells -hier -regexp {.*u_phonon_2line/u_pack_l[01]/(m_axis_tdata|cur_nbeats|m_payload_bytes)_reg.*}]
 
-set_false_path -to [get_cells -hier -regexp {.*u_phonon_2line/u_pack_l[01]/(rst_req_m1|en_rf_m1|drop_tog_m1)_reg}]
+set_false_path -to [get_cells -hier -regexp {.*u_phonon_2line/u_pack_l[01]/drop_tog_m1_reg}]
+set_false_path -to [get_cells -hier -regexp {.*u_phonon_2line/(rst_req_m1|tx_en_rf_m1)_reg}]
 
-# Control & Status 2-FF CDC bounds (s_axi_aclk <-> rf_clk / txusrclk2)
+# Control & Status 2-FF and Toggle-Handshake CDC bounds (s_axi_aclk <-> rf_clk / txusrclk2)
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[[0-6]\]}] -to [get_cells -hier -regexp {.*ctrl_m1_reg\[[0-4]\]}]
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[3\]}] -to [get_cells -hier -regexp {.*tx_en_m1_reg}]
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[5\]}] -to [get_cells -hier -regexp {.*ext_pps_m1_reg}]
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[6\]}] -to [get_cells -hier -regexp {.*ext_clk_m1_reg}]
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[7\]}] -to [get_cells -hier -regexp {.*dst_ku5p_m1_reg}]
-set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*epoch_m1_reg\[[0-9]+\]}]
+set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*(reg_ctrl|reg_cfg_epoch)_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*epoch_m1_reg\[[0-9]+\]}]
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*cfg_tog_axi_reg}] -to [get_cells -hier -regexp {.*cfg_t1_reg}]
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*(reg_cfg_addr|reg_cfg_step)_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*cfg_(ch_sel|lane|slot|bin|step)_out_reg\[[0-9]+\]}]
+set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*pulse_tog_axi_reg}] -to [get_cells -hier -regexp {.*pcfg_t1_reg}]
+set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_pulse_(ctrl|period|t0_l0|t0_l1|gain)_reg\[[0-9]+\]}] -to [get_clocks -of [get_nets rf_clk]]
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*cap_(busy|done)_rf_reg}] -to [get_cells -hier -regexp {.*st_m1_reg\[[0-1]\]}]
-set_false_path -to [get_cells -hier -regexp {.*s_(pkts|drps|csta|cudp|pps)_m1_reg\[[0-9]+\]}]
+set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*tx_snap_req_axi_reg}] -to [get_cells -hier -regexp {.*tx_snap_req_m1_reg}]
+set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*tx_snap_ack_tx_reg}] -to [get_cells -hier -regexp {.*tx_snap_ack_m1_reg}]
+set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*tx_snap_data_tx_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*tx_snap_data_axi_reg\[[0-9]+\]}]
+set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*rf_snap_req_axi_reg}] -to [get_cells -hier -regexp {.*rf_snap_req_m1_reg}]
+set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*rf_snap_ack_rf_reg}] -to [get_cells -hier -regexp {.*rf_snap_ack_m1_reg}]
+set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*rf_snap_data_rf_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*rf_snap_data_axi_reg\[[0-9]+\]}]
 
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[3\]}] -to [get_cells -hier -regexp {.*tx_en_rf_m1_reg}]
 set_max_delay -datapath_only 4.000 -from [get_cells -hier -regexp {.*reg_ctrl_reg\[[0-9]+\]}] -to [get_cells -hier -regexp {.*ch_mask_rf_m1_reg\[[0-7]\]}]

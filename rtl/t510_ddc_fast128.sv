@@ -232,6 +232,7 @@ module t510_ddc_fast128 #(
     reg signed [47:0] sum_lo_i, sum_lo_q;
     reg signed [47:0] f7_acc_i, f7_acc_q;
     reg [63:0]        sample_idx = 64'd0;
+    reg               sat_inc_r  = 1'b0;
 
     // PFB ping-pong write (always_ff with no reset on BRAM array)
     always_ff @(posedge clk) begin
@@ -284,9 +285,14 @@ module t510_ddc_fast128 #(
             m_fast_sample_idx <= 64'd0;
             m_fast_n_tones    <= 8'd128;
             stat_sat_cnt      <= 32'd0;
+            sat_inc_r         <= 1'b0;
         end else begin
             m_fast_valid <= 1'b0;
             m_fast_last  <= 1'b0;
+            sat_inc_r    <= 1'b0;
+            if (sat_inc_r) begin
+                stat_sat_cnt <= stat_sat_cnt + 32'd1;
+            end
             m0_vld       <= 1'b0;
             m1_vld       <= 1'b0;
             m2_vld       <= 1'b0;
@@ -546,7 +552,7 @@ module t510_ddc_fast128 #(
                 m_fast_sample_idx <= sample_idx;
                 m_fast_n_tones    <= f7_nt;
                 if (ri[32] || rq[32]) begin
-                    stat_sat_cnt <= stat_sat_cnt + 32'd1;
+                    sat_inc_r <= 1'b1;
                 end
                 if (f7_last) begin
                     sample_idx <= sample_idx + 64'd1;

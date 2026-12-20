@@ -10,10 +10,10 @@ file mkdir $build
 
 create_project -force af_core100g_phonon [file join $build project] -part xcku5p-ffvb676-1-i
 
-foreach name {af_refclk_meter af_core100g_udp_rx af_core100g_rx_fifo af_core100g_app_mon af_core100g_arp af_core100g_udp_tx af_core100g_shell af_core100g_udp_bench af_core100g_pcie_bridge af_phonon_unpack_i32 af_phonon_proj_i32 af_phonon_fir_i32 af_phonon_trig_i32 af_phonon_coinc af_phonon_dual_stream_top af_board_core100g_pcie_phonon} {
+foreach name {af_refclk_meter af_core100g_udp_rx af_core100g_rx_fifo af_core100g_app_mon af_core100g_arp af_core100g_udp_tx af_core100g_shell af_core100g_udp_bench af_core100g_pcie_bridge af_phonon_unpack_i32 af_phonon_proj_i32 af_phonon_fir_i32 af_phonon_trig_i32 af_phonon_coinc af_phonon_ring_snap af_phonon_npu_l1 af_phonon_dual_stream_top af_board_core100g_pcie_phonon} {
     add_files [file join $source rtl $name.sv]
 }
-add_files -fileset constrs_1 [file join $source constraints af_board_core100g_pcie_kids.xdc]
+add_files -fileset constrs_1 [file join $source constraints af_board_core100g_pcie_phonon.xdc]
 set_property top af_board_core100g_pcie_phonon [get_filesets sources_1]
 
 # 1. Real CMAC IP: CMACE4_X0Y0, Bank 227 (GT X0Y12~X0Y15, QSFP0), RS-FEC ON, PAUSE OFF
@@ -53,10 +53,10 @@ set_property -dict [list \
 generate_target all [get_ips af_xdma_stream]
 create_ip_run [get_ips af_xdma_stream]
 
-# 3. VIO IP in SYS_CLK domain (28 x 32-bit inputs, 1 x 26-bit output init 0x0018C00)
+# 3. VIO IP in SYS_CLK domain (32 x 32-bit inputs, 1 x 30-bit output init 0x00018C00)
 create_ip -name vio -vendor xilinx.com -library ip -version 3.0 -module_name af_core100g_kids_vio
-set props [list CONFIG.C_NUM_PROBE_IN 28 CONFIG.C_NUM_PROBE_OUT 1 CONFIG.C_PROBE_OUT0_WIDTH 26 CONFIG.C_PROBE_OUT0_INIT_VAL 0x0018C00]
-for {set i 0} {$i < 28} {incr i} {
+set props [list CONFIG.C_NUM_PROBE_IN 32 CONFIG.C_NUM_PROBE_OUT 1 CONFIG.C_PROBE_OUT0_WIDTH 30 CONFIG.C_PROBE_OUT0_INIT_VAL 0x00018C00]
+for {set i 0} {$i < 32} {incr i} {
     lappend props CONFIG.C_PROBE_IN${i}_WIDTH 32
 }
 set_property -dict $props [get_ips af_core100g_kids_vio]
@@ -97,6 +97,13 @@ if {$pre_wns < 0} {
     phys_opt_design -directive AggressiveExplore
     route_design -directive AggressiveExplore
     phys_opt_design -directive AggressiveExplore
+    set mid_wns [get_property SLACK [get_timing_paths -delay_type max -max_paths 1]]
+    if {$mid_wns < 0} {
+        puts "INFO: Mid-pass WNS=$mid_wns, running tns_cleanup + AlternateReplication..."
+        route_design -tns_cleanup
+        phys_opt_design -directive AlternateReplication
+        route_design -tns_cleanup
+    }
 }
 foreach {cell count} {CMACE4 1 PCIE40E4 1 GTYE4_CHANNEL 12 IBUFDS_GTE4 2} {
     set actual [llength [get_cells -hier -quiet -filter "REF_NAME==$cell"]]
@@ -131,7 +138,7 @@ foreach type {max min} {
 }
 
 set_property BITSTREAM.CONFIG.UNUSEDPIN Pullnone [current_design]
-set_property BITSTREAM.CONFIG.USR_ACCESS 0xAF000020 [current_design]
+set_property BITSTREAM.CONFIG.USR_ACCESS 0xAF000034 [current_design]
 write_debug_probes -force [file join $build af_board_core100g_pcie_phonon.ltx]
 write_bitstream -force [file join $build af_board_core100g_pcie_phonon.bit]
 puts AF_CORE100G_PHONON_CANDIDATE_READY

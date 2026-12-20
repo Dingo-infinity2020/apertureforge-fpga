@@ -1,0 +1,132 @@
+{
+  "status": "P4_SCIENCE_PASS",
+  "ddc_fast32_audit": {
+    "rom_path": "rtl/r3_rom/ddc_fast32_490khz.mem",
+    "n_taps": 32,
+    "symmetric_linear_phase": true,
+    "fs_in_msps": 3.0,
+    "decimation": 3,
+    "fs_out_msps": 1.0,
+    "group_delay_samples": 15.5,
+    "group_delay_us": 5.166667,
+    "dc_sum_q15": 65538,
+    "response_db": {
+      "100kHz": 0.0,
+      "350kHz": -0.38,
+      "490kHz": -6.02,
+      "750kHz": -76.42,
+      "1000kHz": -86.79
+    },
+    "taps_s16": [
+      -1,
+      15,
+      48,
+      27,
+      -131,
+      -313,
+      -164,
+      509,
+      1155,
+      639,
+      -1438,
+      -3419,
+      -2167,
+      4148,
+      13453,
+      20408,
+      20408,
+      13453,
+      4148,
+      -2167,
+      -3419,
+      -1438,
+      639,
+      1155,
+      509,
+      -164,
+      -313,
+      -131,
+      27,
+      48,
+      15,
+      -1
+    ]
+  },
+  "matched_fir_16tap": {
+    "coeffs_q15": [
+      959,
+      986,
+      1014,
+      1043,
+      1072,
+      1100,
+      1128,
+      1155,
+      1177,
+      1192,
+      1195,
+      1175,
+      1116,
+      992,
+      755,
+      326
+    ],
+    "cal_trig_delay_us": 4,
+    "cal_peak_delay_us": 16,
+    "cal_gain": 0.91607
+  },
+  "linear_high_snr_sweep": {
+    "polarity_ok": true,
+    "max_time_err_us": 0,
+    "threshold_time_err_us": 2.0,
+    "max_amp_rel_err_pct": 0.418,
+    "threshold_amp_rel_err_pct": 10.0
+  },
+  "shape_sweep_25_grid": {
+    "detected": 25,
+    "total": 25,
+    "recall": 1.0
+  },
+  "snr_monte_carlo": {
+    "SNR_8": {
+      "recall": 1.0,
+      "max_time_err_us": 2,
+      "mean_time_err_us": 0.8,
+      "max_amp_rel_err": 0.0747,
+      "mean_amp_rel_err": 0.0302
+    },
+    "SNR_12": {
+      "recall": 1.0,
+      "max_time_err_us": 2,
+      "mean_time_err_us": 0.45,
+      "max_amp_rel_err": 0.043,
+      "mean_amp_rel_err": 0.0185
+    },
+    "SNR_20": {
+      "recall": 1.0,
+      "max_time_err_us": 2,
+      "mean_time_err_us": 0.5,
+      "max_amp_rel_err": 0.0305,
+      "mean_amp_rel_err": 0.0116
+    },
+    "SNR_40": {
+      "recall": 1.0,
+      "max_time_err_us": 1,
+      "mean_time_err_us": 0.6,
+      "max_amp_rel_err": 0.012,
+      "mean_amp_rel_err": 0.0056
+    }
+  },
+  "noise_only_false_alarms": {
+    "ch_us_tested": 320000,
+    "false_alarms": 0
+  },
+  "classification_and_edge_cases": {
+    "total_events": 12,
+    "single_events": 5,
+    "phonon_burst_events": 5,
+    "fast_glitch_events": 2,
+    "saturation_flagged": true,
+    "pileup_resolved_2of2": true
+  }
+}

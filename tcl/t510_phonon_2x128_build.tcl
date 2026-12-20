@@ -24,7 +24,7 @@ foreach name {
     af_core100g_arp
     af_core100g_udp_tx
     af_core100g_shell
-    t510_rfdc_r4_engine
+    t510_rfdc_phonon_engine
     t510_pfb2048_2x_fir
     t510_fft128_sdf
     t510_fft1024_r2c
@@ -35,7 +35,7 @@ foreach name {
 } {
     add_files [file join $repo_root rtl $name.sv]
 }
-add_files [file join $repo_root rtl t510_rfdc_r4_engine_wrap.v]
+add_files [file join $repo_root rtl t510_rfdc_phonon_engine_wrap.v]
 add_files -fileset constrs_1 [file join $repo_root constraints t510_phonon_2x128_100g.xdc]
 
 # Real CMAC IP: CMACE4_X0Y0, GT X0Y4~X0Y7 (Bank 128 / QSFP0), 156.25 MHz, AXIS, RS-FEC INCLUDED
@@ -108,8 +108,8 @@ set_property -dict [list CONFIG.CONST_WIDTH {256} CONFIG.CONST_VAL {0}] [get_bd_
 create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 const_1_1
 set_property -dict [list CONFIG.CONST_WIDTH {1} CONFIG.CONST_VAL {1}] [get_bd_cells const_1_1]
 
-# 4. CSR/DAC/ADC Engine (reused unmodified)
-create_bd_cell -type module -reference t510_rfdc_r4_engine_wrap eng_0
+# 4. Phonon CSR/DAC/ADC + Real-Time RF Pulse Modulator Engine (AF510030)
+create_bd_cell -type module -reference t510_rfdc_phonon_engine_wrap eng_0
 
 # Clock & Reset wiring
 connect_bd_net [get_bd_pins ps_0/pl_clk0] [get_bd_pins ps_0/maxihpm0_lpd_aclk] \
@@ -162,8 +162,9 @@ foreach pin {
     rf_clk_out rf_rstn_out adc0_tdata_out adc0_tvalid_out adc1_tdata_out adc1_tvalid_out
     r3_tx_en_out r3_dsp_rst_out r3_cfg_epoch_out r4_ch_mask_out r4_ext_pps_en_out
     r4_ext_clk_lock_out r4_dst_ku5p_out cfg_we_out cfg_ch_sel_out cfg_lane_out
-    cfg_slot_out cfg_bin_out cfg_step_out r3_tx_pkts_in r3_fifo_drops_in
-    cmac_stat_in cmac_tx_udp_in r4_pps_sec_in
+    cfg_slot_out cfg_bin_out cfg_step_out tx_clk_in tx_rst_in
+    stat_l0_pkts_in stat_l1_pkts_in stat_total_drops_in cmac_stat_in
+    cmac_tx_udp_in stat_total_sat_in
 } {
     make_bd_pins_external -name $pin [get_bd_pins eng_0/$pin]
 }
@@ -250,7 +251,7 @@ foreach type {max min} {
 
 set_property BITSTREAM.GENERAL.COMPRESS TRUE [current_design]
 set_property BITSTREAM.CONFIG.UNUSEDPIN Pullnone [current_design]
-set_property BITSTREAM.CONFIG.USR_ACCESS 0xAF510020 [current_design]
+set_property BITSTREAM.CONFIG.USR_ACCESS 0xAF510030 [current_design]
 write_bitstream -force [file join $build t510_phonon_2x128.bit]
 write_hw_platform -fixed -force -file [file join $build t510_phonon_2x128.xsa]
 puts "T510_PHONON_2X128_CANDIDATE_READY"
