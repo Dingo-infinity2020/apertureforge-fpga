@@ -76,7 +76,13 @@ proc set_cmd {p_out hexv} {
 }
 
 proc dump_vio {vio tag} {
+    global p_out
     refresh_hw_vio $vio
+    set cmd_hex [get_property OUTPUT_VALUE $p_out]
+    set cmd_val [expr {"0x$cmd_hex"}]
+    set ring_snap_en [expr {($cmd_val >> 28) & 1}]
+    set npu_en       [expr {($cmd_val >> 29) & 1}]
+
     set sw     [get_val status_word]
     set refc   [get_val refclk_counts]
     set txu    [get_val txusr_counts]
@@ -117,8 +123,22 @@ proc dump_vio {vio tag} {
     set dup_pkts      [expr {($ph_d_g >> 16) & 0xffff}]
     set ooo_pkts      [expr {$ph_o_o & 0xffff}]
     set overload      [expr {($ph_o_o >> 16) & 0xffff}]
-    set raw_tee_drops [expr {$ph_e_r & 0xffff}]
-    set epoch_sw      [expr {($ph_e_r >> 16) & 0xffff}]
+    set ph_er_lo      [expr {$ph_e_r & 0xffff}]
+    set ph_er_hi      [expr {($ph_e_r >> 16) & 0xffff}]
+    if {$ring_snap_en == 1} {
+        set ph_snaps_emitted $ph_er_lo
+        set raw_tee_drops    0
+    } else {
+        set ph_snaps_emitted 0
+        set raw_tee_drops    $ph_er_lo
+    }
+    if {$npu_en == 1} {
+        set npu_inferences $ph_er_hi
+        set epoch_sw       0
+    } else {
+        set npu_inferences 0
+        set epoch_sw       $ph_er_hi
+    }
 
     set pg       [expr {$sw & 0xf}]
     set lv       [expr {($sw >> 12) & 0xffff}]
@@ -138,8 +158,8 @@ proc dump_vio {vio tag} {
     set txu_mhz  [expr {$txu  / 100000.0}]
     set axi_mhz  [expr {$axic / 100000.0}]
 
-    puts [format "VIO_%s pg=0x%x ref=%.3fM txu=%.3fM axi=%.3fM aln=%d rxs=%d rsf=%d am=0x%x kids=%d lnk=%d rstn=%d uok=%u utx=%u peak=%u uerr=%u bfcs=%u corr=%u unc=%u br_in=%u br_drop=%u br_out=%u br_beats=%u ph_pkts=%u ph_samp=%u ph_cfg=%u ph_bad=%u ph_trig=%u ev_single=%u ev_burst=%u ev_glitch=%u bursts=%u ph_drop=%u seq_gaps=%u dup_pkts=%u ooo_pkts=%u overload=%u epoch_sw=%u raw_tee_drops=%u" \
-        $tag $pg $ref_mhz $txu_mhz $axi_mhz $aln $rxs $rsf $am $kids_en $lnk_up $axi_rstn $uok $utx $peak $uerr $bfcs $corr $unc $brin $brdr $brot $brbt $in_pkts $ph_samp $cfg_wr $bad_pkts $ph_trig $ev_single $ev_burst $ev_glitch $bursts $dropped $seq_gaps $dup_pkts $ooo_pkts $overload $epoch_sw $raw_tee_drops]
+    puts [format "VIO_%s pg=0x%x ref=%.3fM txu=%.3fM axi=%.3fM aln=%d rxs=%d rsf=%d am=0x%x kids=%d lnk=%d rstn=%d uok=%u utx=%u peak=%u uerr=%u bfcs=%u corr=%u unc=%u br_in=%u br_drop=%u br_out=%u br_beats=%u ph_pkts=%u ph_samp=%u ph_cfg=%u ph_bad=%u ph_trig=%u ev_single=%u ev_burst=%u ev_glitch=%u bursts=%u ph_drop=%u seq_gaps=%u dup_pkts=%u ooo_pkts=%u overload=%u ring_snap_en=%d npu_en=%d epoch_sw=%u raw_tee_drops=%u ph_snaps_emitted=%u npu_inferences=%u" \
+        $tag $pg $ref_mhz $txu_mhz $axi_mhz $aln $rxs $rsf $am $kids_en $lnk_up $axi_rstn $uok $utx $peak $uerr $bfcs $corr $unc $brin $brdr $brot $brbt $in_pkts $ph_samp $cfg_wr $bad_pkts $ph_trig $ev_single $ev_burst $ev_glitch $bursts $dropped $seq_gaps $dup_pkts $ooo_pkts $overload $ring_snap_en $npu_en $epoch_sw $raw_tee_drops $ph_snaps_emitted $npu_inferences]
 }
 
 if {$action eq "program_pcie"} {

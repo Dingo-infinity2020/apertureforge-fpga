@@ -222,6 +222,44 @@ def verify_burst_ids(events: Sequence[Dict[str, Any]]) -> Tuple[bool, List[str]]
     return len(errs) == 0, errs
 
 
+def decode_vio_mode_fields(
+    vio: Dict[str, Any],
+    *,
+    ring_snap_en: Optional[bool] = None,
+    npu_en: Optional[bool] = None,
+) -> Dict[str, Any]:
+    """Return a copy of KU5P VIO telemetry with multiplexed 16-bit fields explicitly decoupled.
+
+    In KU5P 0xAF000034:
+      - snap_pcie_sys[15:0]  is `ph_snaps_emitted` when vio_cmd[28] (ring_snap_en)=1, else `raw_tee_drops`.
+      - snap_pcie_sys[31:16] is `npu_inferences`   when vio_cmd[29] (npu_en)=1,       else `epoch_sw`.
+    """
+    out = dict(vio)
+    has_explicit = ("ph_snaps_emitted" in out and "npu_inferences" in out
+                    and "ring_snap_en" in out and "npu_en" in out)
+    eff_ring = bool(out.get("ring_snap_en", 0)) if ring_snap_en is None else bool(ring_snap_en)
+    eff_npu = bool(out.get("npu_en", 0)) if npu_en is None else bool(npu_en)
+
+    if not has_explicit:
+        raw_lo = int(out.get("ph_snaps_emitted", 0)) if eff_ring and "ph_snaps_emitted" in out else int(out.get("raw_tee_drops", 0))
+        raw_hi = int(out.get("npu_inferences", 0)) if eff_npu and "npu_inferences" in out else int(out.get("epoch_sw", 0))
+        if eff_ring:
+            out["ph_snaps_emitted"] = raw_lo
+            out["raw_tee_drops"] = 0
+        else:
+            out["ph_snaps_emitted"] = 0
+            out["raw_tee_drops"] = raw_lo
+        if eff_npu:
+            out["npu_inferences"] = raw_hi
+            out["epoch_sw"] = 0
+        else:
+            out["npu_inferences"] = 0
+            out["epoch_sw"] = raw_hi
+    out["ring_snap_en"] = 1 if eff_ring else 0
+    out["npu_en"] = 1 if eff_npu else 0
+    return out
+
+
 def reconcile_window_counts(
     *,
     t510_d_l0: int,
@@ -270,12 +308,13 @@ def reconcile_window_counts(
         failures.append(f"ku5p_pcie_lnk={ku5p_vio['lnk']}")
     if ku5p_vio["aln"] != 1:
         failures.append(f"ku5p_cmac_aln={ku5p_vio['aln']}")
+    ku5p_dec = decode_vio_mode_fields(ku5p_vio)
     for zero_k in ("bfcs", "unc", "uerr", "br_drop", "ph_bad", "ph_drop", "seq_gaps", "dup_pkts", "ooo_pkts", "overload"):
-        v = ku5p_vio.get(zero_k, 0)
+        v = ku5p_dec.get(zero_k, 0)
         if v != 0:
             failures.append(f"ku5p_{zero_k}={v}")
-    if raw_tee_enabled and ku5p_vio.get("raw_tee_drops", 0) != 0:
-        failures.append(f"ku5p_raw_tee_drops={ku5p_vio.get('raw_tee_drops')}")
+    if raw_tee_enabled and not ku5p_dec.get("ring_snap_en", 0) and ku5p_dec.get("raw_tee_drops", 0) != 0:
+        failures.append(f"ku5p_raw_tee_drops={ku5p_dec.get('raw_tee_drops')}")
 
     uok = ku5p_vio["uok"]
     br_in = ku5p_vio["br_in"]
@@ -710,6 +749,8 @@ def run_ku5p_vio(build_dir: Path, action: str, hw_url: str = DEFAULT_HW_URL) -> 
                         parsed[k] = int(v)
                     else:
                         parsed[k] = v
+    if parsed:
+        parsed = decode_vio_mode_fields(parsed)
     return proc.returncode, out, parsed
 
 

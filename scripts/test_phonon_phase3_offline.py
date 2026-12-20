@@ -206,6 +206,90 @@ class TestPhase3Offline(unittest.TestCase):
         self.assertIn("code != 425", tcl)
         self.assertNotIn("foreach code {600 800 1020}", tcl)
 
+    def test_c2h_sync_dump_no_aio_and_no_tmp_aio_refs(self) -> None:
+        sync_c = (REPO_ROOT / "scripts/c2h_sync_dump.c").read_text(encoding="utf-8")
+        ab_py = (REPO_ROOT / "scripts/run_phonon_npu_ab_test.py").read_text(encoding="utf-8")
+        for forbidden in ("io_setup", "io_submit", "io_getevents", "aio_abi.h", "af_c2h_aio_dump"):
+            self.assertNotIn(forbidden, sync_c, f"Forbidden AIO token {forbidden} in c2h_sync_dump.c")
+            self.assertNotIn(forbidden, ab_py, f"Forbidden AIO token {forbidden} in run_phonon_npu_ab_test.py")
+        for required in ("O_RDONLY | O_TRUNC", "posix_memalign", "mlockall", "sigaction", "sa.sa_flags = 0"):
+            self.assertIn(required, sync_c)
+
+    def test_c2h_sync_dump_fifo_sigterm_immediate_exit(self) -> None:
+        import os
+        import subprocess
+        import tempfile
+        import time
+        import run_phonon_npu_ab_test as ab
+
+        bin_path = ab.ensure_c2h_sync_dump_bin()
+        with tempfile.TemporaryDirectory(prefix="af_c2h_sync_test_") as td:
+            fifo_path = Path(td) / "mock_c2h.fifo"
+            out_path = Path(td) / "out.bin"
+            os.mkfifo(fifo_path)
+
+            proc = subprocess.Popen(
+                [str(bin_path), str(fifo_path), str(out_path)],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            # Open write-end so reader unblocks open(), receives 4096 B, then blocks on next read()
+            wfd = os.open(str(fifo_path), os.O_WRONLY)
+            try:
+                payload = bytes(range(256)) * 16  # 4096 B
+                os.write(wfd, payload)
+                time.sleep(0.1)
+                t0 = time.monotonic()
+                proc.terminate()
+                rc = proc.wait(timeout=1.5)
+                dt = time.monotonic() - t0
+            finally:
+                os.close(wfd)
+
+            self.assertEqual(rc, 0, f"Expected clean exit rc=0 on SIGTERM, got {rc}")
+            self.assertLess(dt, 0.5, f"SIGTERM exit took too long ({dt:.3f}s), read() may have hung")
+            self.assertEqual(out_path.read_bytes(), payload)
+
+    def test_vio_mode_field_decoupling(self) -> None:
+        # Mode 1: raw_tee mode (ring_snap_en=0, npu_en=0) -> raw_tee_drops & epoch_sw active
+        d_raw = lv.decode_vio_mode_fields({"raw_tee_drops": 12, "epoch_sw": 3}, ring_snap_en=False, npu_en=False)
+        self.assertEqual(d_raw["ring_snap_en"], 0)
+        self.assertEqual(d_raw["npu_en"], 0)
+        self.assertEqual(d_raw["raw_tee_drops"], 12)
+        self.assertEqual(d_raw["ph_snaps_emitted"], 0)
+        self.assertEqual(d_raw["epoch_sw"], 3)
+        self.assertEqual(d_raw["npu_inferences"], 0)
+
+        # Mode 2: ring_snap + NPU mode (ring_snap_en=1, npu_en=1) -> ph_snaps_emitted & npu_inferences active
+        d_npu = lv.decode_vio_mode_fields({"raw_tee_drops": 1240, "epoch_sw": 1240}, ring_snap_en=True, npu_en=True)
+        self.assertEqual(d_npu["ring_snap_en"], 1)
+        self.assertEqual(d_npu["npu_en"], 1)
+        self.assertEqual(d_npu["ph_snaps_emitted"], 1240)
+        self.assertEqual(d_npu["raw_tee_drops"], 0)
+        self.assertEqual(d_npu["npu_inferences"], 1240)
+        self.assertEqual(d_npu["epoch_sw"], 0)
+
+        # Mode 3: ring_snap without NPU -> ph_snaps_emitted active, epoch_sw active
+        d_ring = lv.decode_vio_mode_fields({"raw_tee_drops": 1208, "epoch_sw": 2}, ring_snap_en=True, npu_en=False)
+        self.assertEqual(d_ring["ph_snaps_emitted"], 1208)
+        self.assertEqual(d_ring["raw_tee_drops"], 0)
+        self.assertEqual(d_ring["npu_inferences"], 0)
+        self.assertEqual(d_ring["epoch_sw"], 2)
+
+        # Reconcile in ring_snap mode must NOT treat ph_snaps_emitted as raw_tee_drops failure
+        vio_ring = _make_base_vio(n_pkts=1000, n_chans=16)
+        vio_ring.update({"ring_snap_en": 1, "npu_en": 1, "ph_snaps_emitted": 10, "raw_tee_drops": 0, "npu_inferences": 10, "epoch_sw": 0})
+        ok_r, errs_r = lv.reconcile_window_counts(
+            t510_d_l0=500, t510_d_l1=500, t510_d_udp=1000, t510_drops=0, t510_cmac_stat=0x7,
+            ku5p_vio=vio_ring, n_chans_per_pkt=16, raw_tee_enabled=False,
+        )
+        self.assertTrue(ok_r, f"Ring snap mode reconcile failed: {errs_r}")
+
+        # Verify ku5p_phonon_program_vio.tcl outputs all explicit decoupled fields
+        vio_tcl = (REPO_ROOT / "tcl/ku5p_phonon_program_vio.tcl").read_text(encoding="utf-8")
+        for tok in ("ring_snap_en=%d", "npu_en=%d", "ph_snaps_emitted=%u", "npu_inferences=%u"):
+            self.assertIn(tok, vio_tcl)
+
 
 if __name__ == "__main__":
     unittest.main()

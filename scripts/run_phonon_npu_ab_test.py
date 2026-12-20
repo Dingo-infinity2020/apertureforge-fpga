@@ -21,15 +21,34 @@ import math
 import os
 import select
 import struct
+import subprocess
 import sys
 import threading
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
 NPU_CLASS_NAMES = {0: "NOISE_OR_CM", 1: "SINGLE_PHONON", 2: "PILEUP_DUAL", 3: "EMI_GLITCH"}
+REPO_ROOT = Path(__file__).resolve().parent.parent
+C2H_SYNC_SRC = REPO_ROOT / "scripts" / "c2h_sync_dump.c"
+C2H_SYNC_BIN = Path("/tmp/af_c2h_sync_dump")
+
+
+def ensure_c2h_sync_dump_bin(src: Path = C2H_SYNC_SRC, dst: Path = C2H_SYNC_BIN) -> Path:
+    """Auto-compile tracked CH4-safe synchronous C2H dumper by mtime into /tmp/."""
+    if not src.exists():
+        raise FileNotFoundError(f"Missing synchronous C2H dumper source: {src}")
+    need_build = (not dst.exists()) or (src.stat().st_mtime > dst.stat().st_mtime)
+    if need_build:
+        tmp_dst = dst.with_suffix(".tmp")
+        cmd = ["gcc", "-O2", "-Wall", "-Wextra", str(src), "-o", str(tmp_dst)]
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        if proc.returncode != 0:
+            raise RuntimeError(f"Failed to compile {src}: {proc.stderr}")
+        os.replace(tmp_dst, dst)
+    return dst
 
 
 def build_c010_h2c_frame(weights_json: Path, in_shift: int = 10) -> bytes:
@@ -243,7 +262,10 @@ def run_live_ab(args: argparse.Namespace) -> int:
                     sigma = float(np.std(proj_noise))
                     expected_dip = mag * abs(args.pulse_amp) / max(args.g_base, 1)
                     dips.append(expected_dip)
-                    thresh = int(max(expected_dip * 0.35, sigma * 10.0, 300.0))
+                    if args.no_pulse:
+                        thresh = int(max(sigma * args.threshold_sigma, 20.0))
+                    else:
+                        thresh = int(max(expected_dip * args.threshold_frac, sigma * args.threshold_sigma, 20.0))
                     cal_summary[ch_id] = {
                         "i0": i0, "q0": q0, "mag": round(mag, 1), "sigma": round(sigma, 1),
                         "expected_dip": round(expected_dip, 1), "threshold": thresh, "n_cal": n_cal,
@@ -267,14 +289,22 @@ def run_live_ab(args: argparse.Namespace) -> int:
         )
         c010_frame = build_c010_h2c_frame(args.weights, in_shift=eff_in_shift)
 
+        sync_bin = ensure_c2h_sync_dump_bin()
         mode_results: Dict[str, Any] = {}
-        modes = [
+        all_modes = [
             ("mode_a_fir_ringsnap", "phonon_reset_ring_snap", "phonon_flush_ring_snap", False, 2),
             ("mode_b_npu_ringsnap", "phonon_reset_ring_snap_npu", "phonon_flush_ring_snap_npu", True, 3),
         ]
+        if args.modes == "a":
+            modes = [all_modes[0]]
+        elif args.modes == "b":
+            modes = [all_modes[1]]
+        else:
+            modes = all_modes
 
-        for mname, reset_act, flush_act, use_npu, epoch in modes:
-            print(f"\n[LIVE_AB] === Starting {mname} (duration={args.duration}s, npu={use_npu}) ===")
+        for idx_m, (mname, reset_act, flush_act, use_npu, epoch) in enumerate(modes):
+            is_last_mode = (idx_m == len(modes) - 1)
+            print(f"\n[LIVE_AB] === Starting {mname} (duration={args.duration}s, npu={use_npu}, no_pulse={args.no_pulse}) ===")
             rc, _, _ = lv.run_ku5p_vio(ku5p_build, reset_act, hw_url)
             if rc != 0:
                 raise RuntimeError(f"KU5P {reset_act} failed")
@@ -284,23 +314,29 @@ def run_live_ab(args: argparse.Namespace) -> int:
                     fh.write(c010_frame)
             time.sleep(0.1)
             _, _, vio_cfg = lv.run_ku5p_vio(ku5p_build, "read", hw_url)
-            print(f"[{mname}] KU5P cfg ACK: ph_cfg={vio_cfg.get('ph_cfg')}, ph_bad={vio_cfg.get('ph_bad')}")
+            print(f"[{mname}] KU5P cfg ACK: ph_cfg={vio_cfg.get('ph_cfg')}, ph_bad={vio_cfg.get('ph_bad')}, ring_snap_en={vio_cfg.get('ring_snap_en')}, npu_en={vio_cfg.get('npu_en')}")
 
             raw_bin_path = out_dir / f"{mname}_c2h.bin"
             rx_errs: List[str] = []
-            import subprocess
-            aio_proc = subprocess.Popen(["/tmp/af_c2h_aio_dump", "/dev/xdma0_c2h_0", str(raw_bin_path)])
+            c2h_proc = subprocess.Popen([str(sync_bin), "/dev/xdma0_c2h_0", str(raw_bin_path)])
             time.sleep(0.08)
 
             guard = lv.GuardrailState()
-            pulse_ctrl = 0x1 | ((args.rise_us & 0xFF) << 8) | ((args.decay_shift & 0xF) << 16) | (1 << 20)
+            if args.no_pulse:
+                pulse_ctrl = 0x00000001  # keep carrier gain=g_base, pulse_en=0 (pure noise exposure)
+                eff_gain_word = cal_gain_word
+                eff_period = 0
+            else:
+                pulse_ctrl = 0x1 | ((args.rise_us & 0xFF) << 8) | ((args.decay_shift & 0xF) << 16) | (1 << 20)
+                eff_gain_word = gain_word
+                eff_period = args.period_us
             ctrl_prep = lv._make_ctrl_word(pkt_chans, cfg_epoch=epoch, dac_play=True, dsp_rst=False, stream_en=False)
             ctrl_run = lv._make_ctrl_word(pkt_chans, cfg_epoch=epoch, dac_play=True, dsp_rst=False, stream_en=True)
             r_pre = lv._t510_write_regs(hw_url, [
-                (lv.T510_REG_PULSE_PERIOD, args.period_us),
+                (lv.T510_REG_PULSE_PERIOD, eff_period),
                 (lv.T510_REG_PULSE_T0_L0, 500),
                 (lv.T510_REG_PULSE_T0_L1, 500 + args.delay_l1_us),
-                (lv.T510_REG_PULSE_GAIN, gain_word),
+                (lv.T510_REG_PULSE_GAIN, eff_gain_word),
                 (lv.T510_REG_PULSE_CTRL, pulse_ctrl),
                 (lv.T510_REG_CTRL, ctrl_prep),
             ], owner=f"{mname}_prep")
@@ -319,36 +355,33 @@ def run_live_ab(args: argparse.Namespace) -> int:
                 if not ok_g:
                     raise RuntimeError(f"{mname} guardrail abort: {abort_msg}")
 
-            # Pause stream_en ONLY between mode A and B so phase stays locked, or SAFE_OFF on final mode
-            if not use_npu:
-                r_end = lv._t510_write_regs(hw_url, [(lv.T510_REG_CTRL, ctrl_pause_cal)], owner=f"{mname}_pause")
-                safe_ok = True
-            else:
-                safe_ok, r_end = lv._t510_safe_off_verified(hw_url, owner=f"{mname}_stop")
+            # CRITICAL: Always pause stream_en=0 FIRST before clearing PULSE_CTRL=0 in SAFE_OFF,
+            # so T510 does not emit an artificial RF stop-transient into KU5P.
+            r_pause = lv._t510_write_regs(hw_url, [(lv.T510_REG_CTRL, ctrl_pause_cal)], owner=f"{mname}_pause")
             elapsed = time.monotonic() - t_start
-            time.sleep(0.2)
+            time.sleep(0.05)
+            if is_last_mode:
+                safe_ok, r_end = lv._t510_safe_off_verified(hw_url, owner=f"{mname}_stop")
+            else:
+                r_end = r_pause
+                safe_ok = True
+            time.sleep(0.15)
             lv.run_ku5p_vio(ku5p_build, flush_act, hw_url)
-            time.sleep(0.35)
-            # Snapshot final KU5P VIO BEFORE draining pending XDMA C2H AIO descriptors
+            time.sleep(0.25)
             rc_v, _, vio_end = lv.run_ku5p_vio(ku5p_build, "read", hw_url)
-            aio_proc.terminate()
-            time.sleep(0.1)
-            if aio_proc.poll() is None:
-                lv.run_ku5p_vio(ku5p_build, "pcie_lpbk", hw_url)
-                try:
-                    with open("/dev/xdma0_h2c_0", "wb", buffering=0) as fh_drain:
-                        for _ in range(34):
-                            if aio_proc.poll() is not None:
-                                break
-                            fh_drain.write(b"\x00" * 32)
-                            time.sleep(0.002)
-                except OSError:
-                    pass
+            vio_end = lv.decode_vio_mode_fields(vio_end, ring_snap_en=True, npu_en=use_npu)
+
+            t_sig = time.monotonic()
+            c2h_proc.terminate()
             try:
-                aio_proc.wait(timeout=3.0)
+                c2h_rc = c2h_proc.wait(timeout=3.0)
             except subprocess.TimeoutExpired:
-                aio_proc.kill()
-                aio_proc.wait(timeout=2.0)
+                rx_errs.append("c2h_sync_dump_sigterm_timeout")
+                c2h_proc.kill()
+                c2h_rc = c2h_proc.wait(timeout=2.0)
+            c2h_stop_latency_s = round(time.monotonic() - t_sig, 4)
+            if c2h_rc != 0:
+                rx_errs.append(f"c2h_sync_dump_rc={c2h_rc}")
 
             raw_all = raw_bin_path.read_bytes() if raw_bin_path.exists() else b""
             c2h_mb_s = len(raw_all) / (1024.0 * 1024.0) / max(elapsed, 1e-3)
@@ -358,6 +391,9 @@ def run_live_ab(args: argparse.Namespace) -> int:
             npu_cls_hist = dict(collections.Counter(e["npu_class_name"] for e in events))
             npu_conf_hist = dict(collections.Counter(e["npu_conf"] for e in events))
             snap_nsamp_hist = dict(collections.Counter(s["n_samples"] for s in snaps))
+            snap_full_ge_300 = sum(1 for s in snaps if int(s["n_samples"]) >= 300)
+            snap_tail_lt_300 = sum(1 for s in snaps if int(s["n_samples"]) < 300)
+            snap_trunc_flush = sum(1 for s in snaps if s["trunc_flush"])
             snap_trunc_bp = sum(1 for s in snaps if s["trunc_bp"])
             snap_merged = sum(1 for s in snaps if s["merged"])
 
@@ -407,9 +443,13 @@ def run_live_ab(args: argparse.Namespace) -> int:
                 "elapsed_s": round(elapsed, 3),
                 "c2h_total_bytes": len(raw_all),
                 "c2h_bandwidth_mb_s": round(c2h_mb_s, 4),
+                "c2h_stop_latency_s": c2h_stop_latency_s,
                 "rx_errs": rx_errs,
                 "af20_events": len(events),
                 "af30_snaps": len(snaps),
+                "af30_full_snaps_ge_300us": snap_full_ge_300,
+                "af30_tail_trunc_snaps_lt_300us": snap_tail_lt_300,
+                "af30_trunc_flush": snap_trunc_flush,
                 "af30_nsamp_hist": snap_nsamp_hist,
                 "af30_merged": snap_merged,
                 "af30_trunc_bp": snap_trunc_bp,
@@ -423,11 +463,22 @@ def run_live_ab(args: argparse.Namespace) -> int:
                 "t510_r3_drops": end_tel["r3_drops"],
                 "max_pl_temp_c": round(guard.max_pl_temp_c, 2),
                 "min_pl_vccint_v": round(guard.min_pl_vccint_v, 4),
+                "ring_snap_en": vio_end.get("ring_snap_en"),
+                "npu_en": vio_end.get("npu_en"),
+                "ph_snaps_emitted": vio_end.get("ph_snaps_emitted"),
+                "npu_inferences": vio_end.get("npu_inferences"),
+                "raw_tee_drops": vio_end.get("raw_tee_drops"),
+                "epoch_sw": vio_end.get("epoch_sw"),
                 "ku5p_vio_end": vio_end,
                 "safe_ok": safe_ok and (rc_v == 0),
             }
             mode_results[mname] = rec
-            print(f"[{mname}] DONE: c2h={len(raw_all)} B ({c2h_mb_s:.3f} MB/s), af20={len(events)} (hw ph_trig={vio_end.get('ph_trig')}), af30={len(snaps)}, ph_drop={vio_end.get('ph_drop')}, raw_tee_drops={vio_end.get('raw_tee_drops')}")
+            print(
+                f"[{mname}] DONE: c2h={len(raw_all)} B ({c2h_mb_s:.3f} MB/s, stop={c2h_stop_latency_s:.3f}s), "
+                f"af20={len(events)} (hw ph_trig={vio_end.get('ph_trig')}, npu_inf={vio_end.get('npu_inferences')}), "
+                f"af30={len(snaps)} (full>=300us={snap_full_ge_300}, tail<300us={snap_tail_lt_300}, hw snaps={vio_end.get('ph_snaps_emitted')}), "
+                f"ph_drop={vio_end.get('ph_drop')}, raw_tee_drops={vio_end.get('raw_tee_drops')}"
+            )
             print(f"[{mname}] npu_class_hist={npu_cls_hist}, npu_conf_hist={npu_conf_hist}, af30_snr_med={rec['af30_waveform_snr_median']}")
 
         summary = {
@@ -471,6 +522,10 @@ def main() -> None:
     ap.add_argument("--delay-l1-us", type=int, default=5)
     ap.add_argument("--g-base", type=int, default=24000)
     ap.add_argument("--pulse-amp", type=int, default=-12000)
+    ap.add_argument("--no-pulse", action="store_true", help="Pure unpulsed RF carrier noise exposure (FAR test)")
+    ap.add_argument("--threshold-frac", type=float, default=0.35, help="FIR threshold fraction of expected dip")
+    ap.add_argument("--threshold-sigma", type=float, default=10.0, help="FIR threshold minimum in noise sigma")
+    ap.add_argument("--modes", choices=["both", "a", "b"], default="both")
     args = ap.parse_args()
 
     if args.live_ab:

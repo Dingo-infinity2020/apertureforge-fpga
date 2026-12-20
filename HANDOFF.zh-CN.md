@@ -14,7 +14,22 @@
 
 ---
 
-## 最新交接（北京时间 2026-12-20 19:45 · Gemini · 任务 1 触发式环形录波 + 任务 2 声子 L0/L1 INT8 1D-CNN NPU + 任务 3 DDR4 MIG 独立冒烟 三线全部 `BOARD VERIFIED PASS`）
+## 最新交接（北京时间 2026-12-20 21:20 · Gemini · KU5P `0xAF000034` AGY 4 项审阅整改闭环与全场景实板复验）
+
+- **当前状态**：**`BOARD RF / BOARD HIL REMEDIATED PASS (0xAF000034, 0xC010 热更新, 免重烧) / DETECTOR NOT VERIFIED`**；`rtl/af_ddr4_ring_buf.sv` 维持 **`SIM PASS / NOT YET INTEGRATED`**；改动留在 81 工作树（基于 `78d4b38`，未自动 `commit`/`push`，待 AGY/Codex 独立复核）；冻结主线 `codex-linux-20261209-01`（`@ a6a021b`）未触碰。
+- **详细复验报告**：[reports/phonon-34-remediation-20261220.zh-CN.md](reports/phonon-34-remediation-20261220.zh-CN.md)，全新独立证据目录 `/home/dingjl/apertureforge/build/gem-phonon-34-remediation-20261220-01/`。
+- **4 项整改结果摘要**：
+  1. **P0 · 移除 Linux AIO 与 `/tmp/` 未入库二进制**：新增并入库 [scripts/c2h_sync_dump.c](scripts/c2h_sync_dump.c)（单发同步阻塞 `open(O_RDONLY | O_TRUNC)` + `read(65536)` + `posix_memalign(4096, 65536)` + `mlockall()` + `sigaction(sa_flags=0)`，零 `io_setup`/`io_submit`/`io_getevents`），[scripts/run_phonon_npu_ab_test.py](scripts/run_phonon_npu_ab_test.py) 自动按 mtime 编译并清理 `/tmp/af_c2h_aio_dump*`；[scripts/test_phonon_phase3_offline.py](scripts/test_phonon_phase3_offline.py) 离线回归 **9/9 PASS**（含无 AIO 静态检查与 POSIX FIFO `SIGTERM` 即时退出），实板全场景 `SIGTERM` 退出仅 **`0.007–0.032 s`** 零卡死。*工程发现*：单通道间隔触发（Scenario D）`42/42` 100% 零丢包，但 8 通道 `< 5 µs` 并发小包 `tlast=1` 在 `xdma.ko` `O_TRUNC` 单发 `read()` 下存在驱动启停丢包，建议在下一代 `0xAF000035` 聚合 EOP 打包。
+  2. **P1 · 5.3% 误分根因 + QAT v2 + 全场景实板 A/B**：
+     - 诊断 `ab_10s_run3`（Python 模型与实片 `399/400 = 99.75%` 一致）：`32/49` `EMI_GLITCH` 为原脚本先清 `PULSE_CTRL=0` 后停 `stream_en` 的真实停机 RF 瞬态（已修脚本）；`17/49` 为 RFDC 载波缓慢相漂引起的稳态径向偏置；`17/17` `ch=131` `PILEUP_DUAL` 源自 **`0xAF000034` RTL `take_start_lo = take_trig_idx[5:0] - 16` 因果环形缓冲在 `trig+16..24 µs` 后回绕至触发前基线**（已记入 `0xAF000035` 改进，本轮未重烧 KU5P）。
+     - [scripts/train_phonon_npu_qat.py](scripts/train_phonon_npu_qat.py) 纳入真实 RFDC 波形、径向相漂与因果回绕重训 `qat_v2`：离线回放 `ab_10s_run3` 1,208 条非停机脉冲达 **`1,208/1,208 (100.00%)` `SINGLE_PHONON` 且 `conf=7` 占 100%**；XSim 验证 **`AF_PHONON_NPU_L1_BITEXACT_PASS`（64/64 = 100% 逐比特一致，`355 cyc = 1.420 µs`）**。
+     - 实板 `0xAF000034`（`0xC010` 热更新）四场景 A/B：**场景 A（高 SNR `BOARD RF`）** `SINGLE_PHONON` 跃升至 **`304/304 (100.00%)`（`conf=7` 占 100%，`NOISE_OR_CM=0`）**，5 s 复验 `512/512 (100.00%)`；**场景 B（低 SNR `BOARD RF`, `pulse_amp=-650`）** `SINGLE_PHONON=297/316 (93.99%)`、`NOISE_OR_CM=0`；**场景 C2（10 s 纯底噪 `BOARD RF`）** Mode A/B 均 `0` 误报（`FAR=0.00 Hz`）；**场景 D（四类混合 `BOARD HIL` 实片注入）** `42/42` 零丢包，NPU 相对纯 FIR 在双脉冲堆叠（**`91.7%` vs `0%`**）、2 µs 窄毛刺（**`50.0%` vs `0%`**）、暗频点共模拦截（**`41.7%` vs `0%`**）均显著占优。
+  3. **P1 · VIO 复用字段解耦 + 尾窗显式口径 + 工作树清洁**：[tcl/ku5p_phonon_program_vio.tcl](tcl/ku5p_phonon_program_vio.tcl)、[scripts/phonon_2x128_live_verify.py](scripts/phonon_2x128_live_verify.py) 与 [scripts/run_phonon_npu_ab_test.py](scripts/run_phonon_npu_ab_test.py) 按模式位 `[28]`/`[29]` 独立输出 `ph_snaps_emitted`/`raw_tee_drops` 与 `npu_inferences`/`epoch_sw`；`summary_ab.json` 显式拆分 `af30_full_snaps_ge_300us` 与 `af30_tail_trunc_snaps_lt_300us`（历史 `ab_10s_run3` Mode B 为 `1,232 × 352 µs` 完整窗 + `8 × 216 µs` 停机尾窗冲刷）；已删除 `clockInfo.txt` 与 `tight_setup_hold_pins.txt`。
+  4. **硬件安全收尾**：全部实板测试结束核验 `SAFE_OFF ok=True`（T510 PL `33.47–34.23 °C`，`VCCINT = 0.8431–0.8446 V`），`lsmod | grep xdma` 确认 **`refcnt = 0`**。
+
+---
+
+## 历史交接（北京时间 2026-12-20 19:45 · Gemini · 任务 1 触发式环形录波 + 任务 2 声子 L0/L1 INT8 1D-CNN NPU + 任务 3 DDR4 MIG 独立冒烟 三线全部 `BOARD VERIFIED PASS`）
 
 - **当前状态**：
   - **任务 1（片上触发式环形录波 `af_phonon_ring_snap.sv`）**：**`BOARD VERIFIED PASS (0xAF000034) / DETECTOR NOT VERIFIED`**。

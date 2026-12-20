@@ -39,7 +39,20 @@ CONF_SHIFT = 8
 REAL_RF_NPZ_PATHS = [
     Path("/home/dingjl/apertureforge/build/agy-phonon-p6-20261219-01/rf_short_10s_13_otrunc/paired_waveforms.npz"),
     Path("/home/dingjl/apertureforge/build/agy-phonon-p6-20261219-01/rf_short_10s_13_poll1/paired_waveforms.npz"),
+    Path("/home/dingjl/apertureforge/build/gem-phonon-34-board-20261220-01/ab_10s_run3/mode_b_npu_ringsnap_af30_snaps.npz"),
 ]
+
+
+def apply_af34_causal_wrap(sig: np.ndarray, end_off: int) -> np.ndarray:
+    """Model KU5P 0xAF000034 causal ring-buffer read wrap:
+    samples [0 .. 16+end_off] hold [trig_idx-16 .. trig_idx+end_off],
+    while samples [17+end_off .. 63] wrap back to quiet pre-trigger baseline."""
+    cut = max(24, min(WIN, 17 + int(end_off)))
+    if cut >= WIN:
+        return sig
+    out = sig.copy()
+    out[:, cut:] = 0.0
+    return out
 
 
 def load_real_rf_templates() -> Tuple[np.ndarray, np.ndarray, Dict[str, float]]:
@@ -172,10 +185,18 @@ def generate_dataset(
         elif mode == "glitch_only":
             cls = 3
 
-        noise = make_colored_noise(rng, real_noise, sigma_lsb)
+        noise_sigma = float(rng.uniform(0.4, 4.5)) if cls != 0 else float(rng.uniform(1.0, 4.5))
+        if mode == "weak_only":
+            noise_sigma = 4.0
+        noise = make_colored_noise(rng, real_noise, noise_sigma)
         sig = np.zeros((2, WIN), dtype=np.float64)
         amp_lsb = 0.0
         tag = 0
+        use_wrap = (rng.random() < 0.65)
+        wrap_end_off = int(rng.integers(15, 27))
+        # Slow RFDC carrier phase drift causes steady radial DC baseline offset on live board
+        rad_dc = float(rng.uniform(-28.0, 28.0)) if rng.random() < 0.60 else 0.0
+        tan_dc = float(rng.uniform(-5.0, 5.0)) if rng.random() < 0.40 else 0.0
 
         if cls == 0:
             # Class 0: Pure noise OR Dark-tone common-mode slow drift / correlated radial-dominant shift
@@ -190,94 +211,110 @@ def generate_dataset(
                 sig[1] = 0.90 * a * ramp
                 tag = 1
             else:
+                # Pure noise with optional steady radial DC offset
+                sig[1] += rad_dc * 0.5
                 tag = 0
             amp_lsb = 0.0
 
         elif cls == 1:
-            # Class 1: Single non-thermal phonon
+            # Class 1: Single non-thermal phonon (weak 2.5-5s, real RFDC pulses, medium/high SNR)
             u = rng.random()
-            if mode == "weak_only" or (mode == "train" and u < 0.40) or (mode == "eval" and u < 0.35):
-                snr = rng.uniform(2.5, 5.0)
-                t0 = rng.uniform(10.0, 26.0)
-                tau_r = rng.uniform(1.8, 4.5)
-                tau_f = rng.uniform(14.0, 42.0)
+            if mode == "weak_only" or (mode == "train" and u < 0.32) or (mode == "eval" and u < 0.30):
+                snr = rng.uniform(2.5, 5.5)
+                t0 = rng.uniform(12.0, 22.0) if use_wrap else rng.uniform(10.0, 26.0)
+                tau_r = rng.uniform(1.5, 4.5)
+                tau_f = rng.uniform(14.0, 45.0)
                 p = synth_mkid_pulse(t, t0, tau_r, tau_f)
-                amp_lsb = snr * sigma_lsb
+                amp_lsb = max(10.0, snr * noise_sigma)
                 sig[0] = amp_lsb * p
-                sig[1] = amp_lsb * rng.uniform(-0.12, 0.12) * p
+                sig[1] = amp_lsb * rng.uniform(-0.14, 0.14) * p
                 tag = 2
-            elif mode == "real_rf_only" or u < 0.72:
-                # Real RF board pulse template scaled to realistic operational range (4..26 sigma)
+            elif mode == "real_rf_only" or u < 0.74:
+                # Real RF board pulse template scaled to realistic operational range (12..118 LSB)
                 ridx = int(rng.integers(0, real_pulses.shape[0]))
                 rp = real_pulses[ridx]
-                shift = int(rng.integers(-6, 10))
+                shift = int(rng.integers(-4, 10))
                 rp_s = np.zeros_like(rp)
                 if shift >= 0:
                     rp_s[:, shift:] = rp[:, :WIN - shift]
                 else:
                     rp_s[:, :WIN + shift] = rp[:, -shift:]
-                snr = rng.uniform(4.0, 26.0) if mode != "real_rf_only" else rng.uniform(5.0, 28.0)
-                amp_lsb = snr * sigma_lsb
+                amp_lsb = float(rng.uniform(14.0, 118.0))
                 sig[0] = amp_lsb * rp_s[0]
-                sig[1] = amp_lsb * rp_s[1] * 0.5
+                sig[1] = amp_lsb * rp_s[1] * rng.uniform(0.3, 1.0)
                 tag = 4
             else:
-                snr = rng.uniform(5.0, 26.0)
-                t0 = rng.uniform(8.0, 28.0)
-                tau_r = rng.uniform(1.5, 5.0)
+                t0 = rng.uniform(11.0, 22.0) if use_wrap else rng.uniform(8.0, 28.0)
+                tau_r = rng.uniform(1.2, 5.0)
                 tau_f = rng.uniform(15.0, 48.0)
                 p = synth_mkid_pulse(t, t0, tau_r, tau_f)
-                amp_lsb = snr * sigma_lsb
+                amp_lsb = float(rng.uniform(18.0, 118.0))
                 sig[0] = amp_lsb * p
                 sig[1] = amp_lsb * rng.uniform(-0.15, 0.15) * p
                 tag = 3
+            if use_wrap:
+                sig = apply_af34_causal_wrap(sig, wrap_end_off)
+            sig[0] += tan_dc
+            sig[1] += rad_dc
 
         elif cls == 2:
-            # Class 2: Pile-up dual phonon (dt = 6..28 us)
-            t1 = rng.uniform(6.0, 18.0)
-            dt = rng.uniform(7.0, 26.0)
+            # Class 2: Pile-up dual phonon (dt = 6..20 us when wrapped, 6..26 us unwrapped)
+            t1 = rng.uniform(8.0, 16.0)
+            dt = rng.uniform(6.0, 18.0) if use_wrap else rng.uniform(7.0, 26.0)
             t2 = t1 + dt
             tau_r = rng.uniform(1.5, 4.0)
             tau_f = rng.uniform(12.0, 34.0)
-            snr1 = rng.uniform(4.5, 18.0)
-            snr2 = snr1 * rng.uniform(0.45, 1.15)
+            a1 = float(rng.uniform(18.0, 75.0))
+            a2 = a1 * float(rng.uniform(0.45, 1.15))
             p1 = synth_mkid_pulse(t, t1, tau_r, tau_f)
             p2 = synth_mkid_pulse(t, t2, tau_r * rng.uniform(0.8, 1.2), tau_f * rng.uniform(0.8, 1.2))
-            a1 = snr1 * sigma_lsb
-            a2 = snr2 * sigma_lsb
             sig[0] = a1 * p1 + a2 * p2
             sig[1] = rng.uniform(-0.12, 0.12) * sig[0]
+            if use_wrap:
+                sig = apply_af34_causal_wrap(sig, wrap_end_off)
+            sig[0] += tan_dc
+            sig[1] += rad_dc
             # Target amplitude = primary pulse amplitude a1 (de-pileup recovery)
             amp_lsb = a1
             tag = 5
 
         else:
-            # Class 3: EMI Glitch / Step / Pure-Radial Artifact
+            # Class 3: EMI Glitch (incl. T510 rise_us=1, decay_shift=0 narrow RF spike) / Step / Radial Transient
             u = rng.random()
-            if u < 0.45:
-                # Narrow 1-3 us EMI spike (positive or bipolar)
-                t0 = int(rng.integers(10, 48))
-                w = int(rng.integers(1, 4))
-                a = rng.uniform(5.0, 26.0) * sigma_lsb
-                sig[0, t0:t0 + w] = a
-                if rng.random() < 0.5 and t0 + w + 1 < WIN:
-                    sig[0, t0 + w:t0 + w + 1] = -0.6 * a
-                sig[1, t0:t0 + w] = rng.uniform(-0.8, 0.8) * a
+            if u < 0.50:
+                # Narrow 1-4 us EMI spike (positive, bipolar, or fast 1-2 us exponential decay)
+                t0 = int(rng.integers(10, 34)) if use_wrap else int(rng.integers(10, 48))
+                a = float(rng.uniform(16.0, 115.0))
+                if rng.random() < 0.45:
+                    # Fast hardware glitch (rise=1 us, decay_shift=0 -> tau_f ~ 1.5-3.5 us)
+                    p_gl = synth_mkid_pulse(t, float(t0), rng.uniform(0.5, 1.2), rng.uniform(1.2, 3.8))
+                    sig[0] = a * p_gl
+                    sig[1] = a * rng.uniform(-0.4, 0.4) * p_gl
+                else:
+                    w = int(rng.integers(1, 4))
+                    sig[0, t0:t0 + w] = a
+                    if rng.random() < 0.5 and t0 + w + 1 < WIN:
+                        sig[0, t0 + w:t0 + w + 1] = -0.6 * a
+                    sig[1, t0:t0 + w] = rng.uniform(-0.8, 0.8) * a
+                if use_wrap:
+                    sig = apply_af34_causal_wrap(sig, wrap_end_off)
                 tag = 6
             elif u < 0.75:
                 # Abrupt DC step jump (no exponential decay)
-                t0 = int(rng.integers(10, 44))
-                a = rng.uniform(5.0, 22.0) * sigma_lsb
+                t0 = int(rng.integers(10, 32)) if use_wrap else int(rng.integers(10, 44))
+                a = float(rng.uniform(20.0, 100.0))
                 sig[0, t0:] = a
                 sig[1, t0:] = rng.uniform(-0.4, 0.4) * a
                 tag = 7
             else:
-                # Radial-dominant non-phonon artifact (orthogonal to tangent)
-                t0 = rng.uniform(10.0, 30.0)
+                # Radial-dominant transient non-phonon artifact (orthogonal to tangent)
+                t0 = rng.uniform(10.0, 26.0)
                 p = synth_mkid_pulse(t, t0, rng.uniform(1.5, 4.0), rng.uniform(12.0, 35.0))
-                a = rng.uniform(6.0, 24.0) * sigma_lsb * rng.choice([-1.0, 1.0])
+                a = float(rng.uniform(24.0, 100.0)) * rng.choice([-1.0, 1.0])
                 sig[0] = 0.15 * a * p
                 sig[1] = a * p
+                if use_wrap:
+                    sig = apply_af34_causal_wrap(sig, wrap_end_off)
                 tag = 7
             amp_lsb = 0.0
 
